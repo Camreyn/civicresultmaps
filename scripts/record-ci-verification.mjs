@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { buildVerificationIdentity } from "../tools/civicresultmaps-mcp/verification-plan.ts";
 import { createRuntimeContext } from "../tools/civicresultmaps-mcp/runtime.ts";
 
-const required = ["Public-API", "Validate-job", "Typecheck", "Analytics-contract", "MCP", "Layout", "API-contract", "Security", "Equipment-catalog", "ETL", "Native-ETL", "Sources", "Turnout", "Acquisition", "Integrity", "Integrity-requests", "Maps", "Build", "Equipment-browser", "Browser", "Analytics-browser", "Numeric-browser"];
+const required = ["Public-API", "Validate-job", "Typecheck", "County-votes", "Connections", "Admin-packages", "Analytics-contract", "MCP", "Layout", "API-contract", "Security", "Equipment-catalog", "ETL", "Native-ETL", "Sources", "Turnout", "Acquisition", "Integrity", "Integrity-requests", "Maps", "Build", "Equipment-browser", "Browser", "Analytics-browser", "Numeric-browser"];
 const args = process.argv.slice(2);
 if (args.some(value => !/^[A-Za-z-]{1,40}=(success|failure|skipped|cancelled)$/.test(value))) throw new Error("Only fixed gate outcomes are accepted.");
 const steps = args.map(value => { const [name, outcome] = value.split("="); return { name, outcome }; });

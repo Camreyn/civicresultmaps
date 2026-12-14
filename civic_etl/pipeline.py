@@ -22,6 +22,18 @@ PRODUCTION_WRITE_STATUSES = {"promoted"}
 SOURCE_STATUSES = {"loaded", "candidate", "needs_data", "superseded", "documented_exclusion"}
 
 
+def native_parser_digest() -> str:
+    """Fingerprint the native reader tree, not just the dispatch entry point."""
+    root = Path(__file__).parent
+    paths = [root / name for name in ("native.py", "models.py", "xlsx.py", "wyoming.py")]
+    paths.extend((root / "parsers").rglob("*.py"))
+    manifest = {
+        path.relative_to(root).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in paths
+    }
+    return hashlib.sha256(json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
 def artifact_metadata(local_file: str) -> dict[str, Any]:
     paths = [entry.strip() for entry in str(local_file or "").split(";") if entry.strip()]
     artifacts = []
@@ -227,7 +239,7 @@ def build_staging_artifact(config: EtlConfig, report: ValidationReport) -> dict[
             "schemaVersion": 1,
             "generatedAt": datetime.now(timezone.utc).isoformat(),
             "parser": native_payload["parser"],
-            "parserCodeSha256": hashlib.sha256(Path(__file__).with_name("native.py").read_bytes()).hexdigest(),
+            "parserCodeSha256": native_parser_digest(),
             "configCanonicalSha256": hashlib.sha256(json.dumps(config.raw, sort_keys=True, separators=(",", ":")).encode()).hexdigest(),
             "sourceArtifacts": {source["id"]: source["metadata"]["artifacts"] for source in artifact["sources"]},
             "reviewStatus": "observed_at_staging_not_editorially_reviewed",

@@ -9,7 +9,7 @@ test("semantic directories render without JavaScript and expose canonical crawl 
   const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
   const page = await context.newPage();
   for (const path of ["/states", "/states/wisconsin", "/counties", "/counties/wisconsin", "/counties/wisconsin/outagamie", "/elections", "/elections/2024/president", "/datasets", "/developers", "/readiness", "/privacy"]) {
-    expect((await page.goto(path))?.status()).toBe(200);
+    expect((await page.goto(path))?.status(), path).toBe(200);
     await expect(page.locator("h1")).toHaveCount(1);
     await expect(page.locator('link[rel="canonical"]')).toHaveCount(1);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", origin + path);
@@ -65,12 +65,26 @@ test("public county landing HTML does not assign or embed a layout visitor", asy
   const marker = "e32cac43-9d41-47eb-9e60-66636cbbcead";
   const returning = await request.get(path, { headers: { cookie: `crm_layout_visitor=${marker}` } });
   for (const response of [first, returning]) {
-    expect(response.status()).toBe(200);
+    expect(response.status(), response.url()).toBe(200);
     expect(response.headers()["set-cookie"] ?? "").not.toContain("crm_layout_visitor");
     const html = await response.text();
     expect(html).toContain("55087");
     expect(html).not.toContain(marker);
   }
+});
+
+test("a county miss does not hide the same slug in its correct state", async ({ request }) => {
+  const invalid = "/counties/wisconsin/hennepin";
+  const valid = "/counties/minnesota/hennepin";
+  expect((await request.get(invalid)).status(), invalid).toBe(404);
+  for (const visit of ["first", "repeat"]) {
+    const response = await request.get(valid, { maxRedirects: 0 });
+    expect(response.status(), `${visit} visit to ${valid}`).toBe(200);
+    const html = await response.text();
+    expect(html).toContain("county:27053");
+    expect(html).toContain(`rel="canonical" href="${origin}${valid}"`);
+  }
+  expect((await request.get(invalid)).status(), invalid).toBe(404);
 });
 
 test("invalid semantic routes are real 404s", async ({ request }) => {
@@ -113,7 +127,8 @@ test("sitemap uses canonical 200 routes without artificial modification dates", 
   expect(new Set(urls).size).toBe(urls.length);
   expect(urls.filter((url) => !url.startsWith(origin + "/") || url.includes("?"))).toEqual([]);
   for (const path of ["/states", "/datasets", "/counties/wisconsin/outagamie"]) {
-    expect(urls).toContain(origin + path); expect((await request.get(path)).status()).toBe(200);
+    expect(urls).toContain(origin + path);
+    expect((await request.get(path)).status(), path).toBe(200);
   }
 });
 
