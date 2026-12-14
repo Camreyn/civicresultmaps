@@ -8,8 +8,25 @@ import { promisify } from "node:util";
 
 const execFile = promisify(execFileCallback);
 const scriptPath = await realpath(path.join(process.cwd(), "scripts", "record-ci-verification.mjs"));
-const requiredGates = ["Public-API", "Validate-job", "Typecheck", "Analytics-contract", "MCP", "Layout", "API-contract", "Security", "Equipment-catalog", "ETL", "Native-ETL", "Sources", "Turnout", "Acquisition", "Integrity", "Integrity-requests", "Maps", "Build", "Equipment-browser", "Browser", "Analytics-browser", "Numeric-browser"];
+const requiredGates = ["Public-API", "Validate-job", "Typecheck", "County-votes", "Connections", "Admin-packages", "Analytics-contract", "MCP", "Layout", "API-contract", "Security", "Equipment-catalog", "ETL", "Native-ETL", "Sources", "Turnout", "Acquisition", "Integrity", "Integrity-requests", "Maps", "Build", "Equipment-browser", "Browser", "Analytics-browser", "Numeric-browser"];
 const successfulOutcomes = requiredGates.map((name) => `${name}=success`);
+
+test("CI runs and records the required workspace regression suites", async () => {
+  const workflow = await readFile(".github/workflows/ci.yml", "utf8");
+  const outcomes = [...workflow.matchAll(/"([A-Za-z-]+)=\$\{\{ needs\.[^"]+\}\}"/g)];
+  assert.deepEqual(outcomes.map(([, name]) => name).sort(), [...requiredGates].sort());
+  for (const [id, script] of [
+    ["county_votes", "test:county-votes"], ["connections", "test:connections"],
+    ["analytics_contract", "test:analytics"], ["equipment_catalog", "test:equipment-catalog"],
+    ["admin_packages", "validate:admin-packages"],
+  ]) {
+    assert.match(workflow, new RegExp(`id: ${id}\\s+run: npm run ${script}\\s`));
+    assert.ok(workflow.includes(id + ": ${{ steps." + id + ".outcome }}"));
+    const gate = id.replaceAll("_", "-");
+    assert.ok(outcomes.some(([expression, name]) =>
+      name.toLowerCase() === gate && expression.includes("needs.validate.outputs." + id + " ")));
+  }
+});
 
 async function git(root, args) {
   await execFile("git", args, { cwd: root, windowsHide: true });
