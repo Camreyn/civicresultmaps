@@ -40,7 +40,11 @@ export async function readCompletePublicRows<T extends { id: string }>(deps: Pag
       seen.add(row.id);
       rows.push(row);
     }
-    if (!page.meta.hasMore) return rows;
+    if (!page.meta.hasMore) {
+      // A previous page's lookahead promised at least one more row.
+      if (page.meta.total !== rows.length) throw new PublicPageError("incomplete_public_rows", 503);
+      return rows;
+    }
     if (rows.length >= 200_000) throw new PublicPageError("complete_read_limit_exceeded", 503);
   }
 }
@@ -58,6 +62,7 @@ export async function readStablePublicPage<T>(input: PublicPageInput, deps: Page
     source: "database", paginationVersion: 1, dataRevision: before,
     offset: input.offset, limit: input.limit, hasMore,
     nextOffset: hasMore ? input.offset + data.length : null,
-    ...(hasMore ? {} : { total: input.offset + data.length }),
+    // An empty page beyond the first only gives an upper bound on the total.
+    ...(!hasMore && (input.offset === 0 || data.length > 0) ? { total: input.offset + data.length } : {}),
   } };
 }

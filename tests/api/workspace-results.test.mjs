@@ -208,6 +208,14 @@ test("workspace rows include the last page, including exact boundaries and more 
   }
 });
 
+test("workspace rejects an empty continuation after the previous page found another row", async () => {
+  const { readCompletePublicRows, PublicPageError } = await import("../../src/lib/public-data-pagination.ts");
+  await assert.rejects(readCompletePublicRows({
+    revision: async () => "public:7",
+    rows: async ({ offset, limit }) => offset ? [] : Array.from({ length: limit }, (_, i) => ({ id: String(i) })),
+  }), error => error instanceof PublicPageError && error.code === "incomplete_public_rows" && error.status === 503);
+});
+
 test("workspace never returns partial rows on duplicates, a changed revision or a failed page", async () => {
   const { readCompletePublicRows } = await import("../../src/lib/public-data-pagination.ts");
   for (const failure of ["duplicate", "revision", "error"]) {
