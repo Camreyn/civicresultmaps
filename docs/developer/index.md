@@ -214,6 +214,17 @@ A state is strong when it has:
 
 A state may still be acceptable with gaps, but the gaps must be documented in source inventories and website-facing caveats.
 
+## Native reader boundaries
+
+`civic_etl/native.py` dispatches by state and certified-results format,
+attaches historical rows and validates expected metrics. Readers in
+`civic_etl/parsers/` return results, review rows, turnout rows, optionally
+historical rows, then metrics. Keep the parser identifier stable when moving
+code. The Texas staging fingerprint covers the dispatcher, parser tree and
+shared reader dependencies; it does not retroactively attest older artifacts.
+Run `python -m unittest discover -s tests/python` for parser fixtures,
+dispatch and staging checks.
+
 ## Common Commands
 
 ```powershell
