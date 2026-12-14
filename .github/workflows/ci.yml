@@ -29,6 +29,9 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       typecheck: ${{ steps.typecheck.outcome }}
+      county_votes: ${{ steps.county_votes.outcome }}
+      connections: ${{ steps.connections.outcome }}
+      admin_packages: ${{ steps.admin_packages.outcome }}
       analytics_contract: ${{ steps.analytics_contract.outcome }}
       layout: ${{ steps.layout.outcome }}
       mcp: ${{ steps.mcp.outcome }}
@@ -70,7 +73,12 @@ jobs:
       - name: SEO contracts
         run: node --experimental-strip-types tests/api/seo.test.mjs
 
+      - name: County vote and map preview tests
+        id: county_votes
+        run: npm run test:county-votes
+
       - name: Connections research contract tests
+        id: connections
         run: npm run test:connections
 
       - name: News and shared navigation contracts
@@ -115,6 +123,10 @@ jobs:
       - name: Turnout source package validation
         id: turnout
         run: npm run validate:turnout-packages
+
+      - name: Administrative source package validation
+        id: admin_packages
+        run: npm run validate:admin-packages
 
       - name: Source acquisition tier validation
         id: acquisition
@@ -193,6 +205,9 @@ jobs:
           "Public-API=${{ needs.api-integration.result }}"
           "Validate-job=${{ needs.validate.result }}"
           "Typecheck=${{ needs.validate.outputs.typecheck || 'skipped' }}"
+          "County-votes=${{ needs.validate.outputs.county_votes || 'skipped' }}"
+          "Connections=${{ needs.validate.outputs.connections || 'skipped' }}"
+          "Admin-packages=${{ needs.validate.outputs.admin_packages || 'skipped' }}"
           "Analytics-contract=${{ needs.validate.outputs.analytics_contract || 'skipped' }}"
           "MCP=${{ needs.validate.outputs.mcp || 'skipped' }}"
           "Layout=${{ needs.validate.outputs.layout || 'skipped' }}"
