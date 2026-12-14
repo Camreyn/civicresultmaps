@@ -1,3 +1,6 @@
+import { calculateVotes } from "./election-calculations.ts";
+import { presidentialCandidates } from "./state-year-results.ts";
+
 export const nationalComparisonYears = [2016, 2020, 2024] as const;
 
 export type NationalComparisonYear = (typeof nationalComparisonYears)[number];
@@ -122,12 +125,6 @@ export type NationalComparisonResult = {
   summary: NationalComparisonSummary;
 };
 
-const candidateLabels: Record<NationalComparisonYear, { dem: string; rep: string }> = {
-  2016: { dem: "Hillary Clinton", rep: "Donald Trump" },
-  2020: { dem: "Joe Biden", rep: "Donald Trump" },
-  2024: { dem: "Kamala Harris", rep: "Donald Trump" },
-};
-
 const confidenceRank: Record<CountyDataConfidence, number> = {
   exact: 0,
   derived: 1,
@@ -138,10 +135,6 @@ const confidenceRank: Record<CountyDataConfidence, number> = {
 function round(value: number, digits = 4) {
   const scale = 10 ** digits;
   return Math.round((value + Number.EPSILON) * scale) / scale;
-}
-
-function finiteOrNull(value: number | null | undefined) {
-  return value == null || !Number.isFinite(value) ? null : value;
 }
 
 function percentage(numerator: number, denominator: number) {
@@ -157,21 +150,12 @@ export function dataConfidenceForPath(input: {
   sourceStatus?: string | null;
   totalVotes: number | null;
 }): CountyDataConfidence {
+  const outcome = calculateVotes(input);
   if (
-    input.demVotes == null
-    || input.repVotes == null
-    || input.totalVotes == null
+    !outcome?.complete
+    || !input.totalVotes
     || input.sourceStatus === "needs_data"
     || input.sourceStatus === "candidate"
-  ) {
-    return "partial";
-  }
-  if (
-    input.demVotes < 0
-    || input.repVotes < 0
-    || (input.otherVotes ?? 0) < 0
-    || input.totalVotes <= 0
-    || input.totalVotes < input.demVotes + input.repVotes + (input.otherVotes ?? 0)
   ) {
     return "partial";
   }
@@ -202,46 +186,29 @@ export function makeNationalCountySnapshot(input: {
   turnout?: CountyTurnoutSnapshot | null;
   year: NationalComparisonYear;
 }): NationalCountyElectionSnapshot {
-  const demVotes = finiteOrNull(input.demVotes);
-  const repVotes = finiteOrNull(input.repVotes);
-  let otherVotes = finiteOrNull(input.otherVotes);
-  let totalVotes = finiteOrNull(input.totalVotes);
-
-  if (otherVotes == null && totalVotes != null && demVotes != null && repVotes != null) {
-    otherVotes = Math.max(totalVotes - demVotes - repVotes, 0);
-  }
-  if (totalVotes == null && demVotes != null && repVotes != null && otherVotes != null) {
-    totalVotes = demVotes + repVotes + otherVotes;
-  }
-
-  const hasMajorPartyVotes = demVotes != null && repVotes != null && totalVotes != null && totalVotes > 0;
-  const winner: CountyWinner = !hasMajorPartyVotes
-    ? "unavailable"
-    : demVotes > repVotes
-      ? "blue"
-      : repVotes > demVotes
-        ? "red"
-        : "tie";
-  const demMarginVotes = hasMajorPartyVotes ? demVotes - repVotes : null;
-  const labels = candidateLabels[input.year];
+  const outcome = calculateVotes(input);
+  const winner: CountyWinner = outcome?.leader === "dem" ? "blue" : outcome?.leader === "rep" ? "red"
+    : outcome?.leader === "tie" ? "tie" : "unavailable";
+  const labels = presidentialCandidates[input.year];
+  const comparisonPct = (value?: number | null) => value == null ? null : round(value);
 
   return {
     caveat: input.caveat?.trim() || null,
-    confidence: input.confidence,
+    confidence: outcome?.complete && outcome.total ? input.confidence : "partial",
     demCandidate: labels.dem,
-    demMarginPct: demMarginVotes != null && totalVotes != null ? percentage(demMarginVotes, totalVotes) : null,
-    demMarginVotes,
-    demSharePct: demVotes != null && totalVotes != null ? percentage(demVotes, totalVotes) : null,
-    demVotes,
-    otherVotes,
+    demMarginPct: comparisonPct(outcome?.signedMarginPct),
+    demMarginVotes: outcome?.signedMargin ?? null,
+    demSharePct: comparisonPct(outcome?.demSharePct),
+    demVotes: outcome ? input.demVotes : null,
+    otherVotes: outcome?.other ?? null,
     repCandidate: labels.rep,
-    repSharePct: repVotes != null && totalVotes != null ? percentage(repVotes, totalVotes) : null,
-    repVotes,
+    repSharePct: comparisonPct(outcome?.repSharePct),
+    repVotes: outcome ? input.repVotes : null,
     sourceAuthority: input.sourceAuthority?.trim() || null,
     sourceConfidence: input.sourceConfidence?.trim() || null,
     sourceId: input.sourceId,
     sourceUrl: input.sourceUrl?.trim() || null,
-    totalVotes,
+    totalVotes: outcome?.total ?? null,
     turnout: input.turnout ?? null,
     winner,
     year: input.year,

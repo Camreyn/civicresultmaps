@@ -8,6 +8,10 @@ import {
   type CanonicalJurisdiction,
 } from "./jurisdiction-tags.ts";
 import { stateNameForCode } from "./us-states.ts";
+import { calculateVotes, type VoteCounts } from "./election-calculations.ts";
+import {
+  historicalSourceId, presidentialCandidates, presidentialCounts, presidentialRows, uniqueHistoricalCounties,
+} from "./state-year-results.ts";
 import type {
   AnalysisIndicator,
   EquipmentRowSummary,
@@ -103,22 +107,12 @@ export type CountyProfileBuildInput = {
   voteMethodRows: VoteMethodRowSummary[];
 };
 
-const candidateLabels: Record<CountyProfileYear, { dem: string; rep: string }> = {
-  2016: { dem: "Hillary Clinton", rep: "Donald Trump" },
-  2020: { dem: "Joe Biden", rep: "Donald Trump" },
-  2024: { dem: "Kamala Harris", rep: "Donald Trump" },
-};
-
 function uniqueStrings(values: Array<string | null | undefined>) {
   return Array.from(new Set(values.map((value) => value?.trim()).filter((value): value is string => Boolean(value))));
 }
 
 function roundedPct(numerator: number, denominator: number) {
   return denominator > 0 ? Number(((numerator / denominator) * 100).toFixed(2)) : null;
-}
-
-function normalizeTotal(value: number | null | undefined) {
-  return typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null;
 }
 
 function sourceReference(
@@ -195,52 +189,30 @@ function metricCaveats(metrics: Record<string, unknown>) {
   );
 }
 
-function historyMath(input: {
-  demVotes: number | null;
-  otherVotes: number | null;
-  repVotes: number | null;
-  totalVotes: number | null;
-}) {
-  const demVotes = normalizeTotal(input.demVotes);
-  const repVotes = normalizeTotal(input.repVotes);
-  let otherVotes = normalizeTotal(input.otherVotes);
-  let totalVotes = normalizeTotal(input.totalVotes);
-
-  if (totalVotes === null && demVotes !== null && repVotes !== null && otherVotes !== null) {
-    totalVotes = demVotes + repVotes + otherVotes;
-  }
-  if (otherVotes === null && totalVotes !== null && demVotes !== null && repVotes !== null) {
-    otherVotes = Math.max(totalVotes - demVotes - repVotes, 0);
-  }
-
-  const available = demVotes !== null && repVotes !== null && totalVotes !== null;
-  const leader = !available
-    ? null
-    : demVotes === repVotes
-      ? "Tie" as const
-      : demVotes > repVotes
-        ? "Democratic" as const
-        : "Republican" as const;
-  const marginVotes = available ? Math.abs(demVotes - repVotes) : null;
-
+function historyMath(input: VoteCounts) {
+  const outcome = calculateVotes(input);
+  const leader = outcome?.leader === "dem" ? "Democratic" as const
+    : outcome?.leader === "rep" ? "Republican" as const
+    : outcome?.leader === "tie" ? "Tie" as const : null;
+  const displayPct = (value?: number | null) => value == null ? null : Number(value.toFixed(2));
   return {
-    available,
-    demSharePct: available ? roundedPct(demVotes!, totalVotes!) : null,
-    demVotes,
+    available: outcome?.complete ?? false,
+    demSharePct: displayPct(outcome?.demSharePct),
+    demVotes: outcome ? input.demVotes : null,
     leader,
-    marginPct: available && marginVotes !== null ? roundedPct(marginVotes, totalVotes!) : null,
-    marginVotes,
-    otherVotes,
-    repSharePct: available ? roundedPct(repVotes!, totalVotes!) : null,
-    repVotes,
-    totalVotes,
+    marginPct: displayPct(outcome?.marginPct),
+    marginVotes: outcome?.margin ?? null,
+    otherVotes: outcome?.other ?? null,
+    repSharePct: displayPct(outcome?.repSharePct),
+    repVotes: outcome ? input.repVotes : null,
+    totalVotes: outcome?.total ?? null,
   };
 }
 
 function unavailableHistory(year: CountyProfileYear, caveat: string): CountyElectionHistory {
   return {
     available: false,
-    candidateLabels: candidateLabels[year],
+    candidateLabels: presidentialCandidates[year],
     caveats: [caveat],
     confidence: classifyDataConfidence({ available: false, caveat }),
     demSharePct: null,
@@ -261,14 +233,13 @@ function unavailableHistory(year: CountyProfileYear, caveat: string): CountyElec
 function historyForYear(input: CountyProfileBuildInput, year: CountyProfileYear): CountyElectionHistory {
   const { county, sources } = input;
   if (year === 2024) {
-    const row = input.currentResults.find((candidate) => tagForRow(candidate) === county.jurisdictionTag);
-    if (!row) {
-      return unavailableHistory(year, `No 2024 presidential result is joined to ${county.jurisdictionTag}.`);
+    const rows = presidentialRows(input.currentResults, county.state, year)
+      .filter(candidate => candidate.level === "county" && tagForRow(candidate) === county.jurisdictionTag);
+    if (rows.length !== 1) {
+      return unavailableHistory(year, `No unique 2024 presidential result is joined to ${county.jurisdictionTag}.`);
     }
-
-    const demVotes = normalizeTotal(row.votes.Harris ?? row.votes.Biden ?? row.votes.Clinton ?? row.votes.Obama);
-    const repVotes = normalizeTotal(row.votes.Trump ?? row.votes.Romney ?? row.votes.McCain);
-    const result = historyMath({ demVotes, otherVotes: row.votes.Other, repVotes, totalVotes: row.totalVotes });
+    const [row] = rows;
+    const result = historyMath(presidentialCounts(row, year));
     const source = sourceReference(row.sourceId, sources);
     const caveats = uniqueStrings([
       !result.available ? "The current result row does not expose both major-party vote buckets and a total." : "",
@@ -285,7 +256,7 @@ function historyForYear(input: CountyProfileBuildInput, year: CountyProfileYear)
 
     return {
       ...result,
-      candidateLabels: candidateLabels[year],
+      candidateLabels: presidentialCandidates[year],
       caveats,
       confidence,
       source,
@@ -294,18 +265,19 @@ function historyForYear(input: CountyProfileBuildInput, year: CountyProfileYear)
     };
   }
 
-  const row = input.historicalRows.find(
-    (candidate) => candidate.electionYear === year && tagForRow({ ...candidate, level: candidate.sourceLevel }) === county.jurisdictionTag,
-  );
-  if (!row) {
-    return unavailableHistory(year, `No ${year} presidential baseline is joined to ${county.jurisdictionTag}.`);
+  const rows = uniqueHistoricalCounties(input.historicalRows.filter(candidate =>
+    candidate.state === county.state && candidate.electionYear === year && candidate.jurisdictionTag === county.jurisdictionTag,
+  ));
+  if (rows.length !== 1) {
+    return unavailableHistory(year, `No unique ${year} presidential baseline is joined to ${county.jurisdictionTag}.`);
   }
+  const [row] = rows;
 
   const result = historyMath(row);
   const metricsSourceUrl = typeof row.metrics.sourceUrl === "string"
     ? row.metrics.sourceUrl
     : typeof row.metrics.source_url === "string" ? row.metrics.source_url : "";
-  const source = sourceReference(row.sourceDocumentId !== "database" ? row.sourceDocumentId : row.sourceId, sources, {
+  const source = sourceReference(historicalSourceId(row), sources, {
     sourceUrl: metricsSourceUrl,
   });
   const caveats = uniqueStrings([
@@ -325,7 +297,7 @@ function historyForYear(input: CountyProfileBuildInput, year: CountyProfileYear)
 
   return {
     ...result,
-    candidateLabels: candidateLabels[year],
+    candidateLabels: presidentialCandidates[year],
     caveats,
     confidence,
     source,

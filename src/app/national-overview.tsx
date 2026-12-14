@@ -3,14 +3,14 @@
 import { CheckCircle2, ChevronDown, CircleDashed, Database, FileWarning, MapIcon } from "lucide-react";
 import { useState } from "react";
 import { Eli5 } from "./eli5";
-import type { CompletenessSummary } from "@/lib/types";
+import type { StateCompletenessSummary } from "@/lib/types";
 
 type NationalOverviewProps = {
-  report: CompletenessSummary[];
+  report: StateCompletenessSummary[];
   year: number;
 };
 
-function statusLabel(status: CompletenessSummary["status"]) {
+function statusLabel(status: StateCompletenessSummary["status"]) {
   return {
     complete: "Complete",
     needs_sources: "Needs sources",
@@ -20,11 +20,11 @@ function statusLabel(status: CompletenessSummary["status"]) {
   }[status];
 }
 
-function statusClass(status: CompletenessSummary["status"]) {
+function statusClass(status: StateCompletenessSummary["status"]) {
   return `overview-status status-${status.replace("_", "-")}`;
 }
 
-function sourceTierLabel(tier: CompletenessSummary["sourceTier"]) {
+function sourceTierLabel(tier: StateCompletenessSummary["sourceTier"]) {
   return {
     legacy_bundle: "Legacy bundle",
     mixed: "Mixed",
@@ -34,7 +34,7 @@ function sourceTierLabel(tier: CompletenessSummary["sourceTier"]) {
   }[tier];
 }
 
-function advisoryFlagLabel(state: CompletenessSummary) {
+function advisoryFlagLabel(state: StateCompletenessSummary) {
   if (state.reviewRowCount === 0) {
     return "Not reviewed";
   }
@@ -42,7 +42,7 @@ function advisoryFlagLabel(state: CompletenessSummary) {
   return (state.countyIndicatorCount ?? state.indicatorCount).toLocaleString();
 }
 
-function advisoryFlagTitle(state: CompletenessSummary) {
+function advisoryFlagTitle(state: StateCompletenessSummary) {
   if (state.reviewRowCount === 0) {
     return "No local review rows are loaded, so advisory flags have not been evaluated for this state.";
   }

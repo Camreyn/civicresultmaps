@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+const crmNotes = readFileSync("src/app/workspace/data-notes.ts", "utf8");
+
 function test(name, fn) {
   fn();
   console.log("ok - " + name);
@@ -106,9 +108,8 @@ test("Nevada config and source inventory expose request matrix and packets as pr
 });
 
 test("Nevada public data note reflects Humboldt and the 14 remaining jurisdictions", () => {
-  const tabs = readFileSync("src/app/workspace-tabs.tsx", "utf8");
-  assert.match(tabs, /Clark County, Washoe County, and Humboldt County official CVR precinct/);
-  assert.match(tabs, /the other 14 Nevada jurisdictions remain county-only/);
+  assert.match(crmNotes, /Clark County, Washoe County, and Humboldt County official CVR precinct/);
+  assert.match(crmNotes, /the other 14 Nevada jurisdictions remain county-only/);
 });
 
 test("Nevada Wave 24 source checks preserve and sharpen remaining-county blockers", () => {

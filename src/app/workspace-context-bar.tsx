@@ -1,7 +1,7 @@
 "use client";
 
 import { SlidersHorizontal } from "lucide-react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { StateSummary } from "@/lib/types";
 import type { WorkspaceTabId } from "@/lib/workspace-layout";
@@ -68,6 +68,7 @@ export function WorkspaceContextBar({
   const [selectedFips, setSelectedFips] = useState(validInitialFips ?? "");
   const [selectedMapMode, setSelectedMapMode] = useState<WorkspaceMapMode>(initialMapMode ?? "winner");
   const search = useSearchParams();
+  const router = useRouter();
   const in3D = selectedMapMode === "votes-3d";
   const contest = in3D ? races.find(r => r.id === search.get("race"))?.label ?? "President" : "President";
   const fallbackContext: WorkspaceNavigationContext = {
@@ -138,7 +139,7 @@ export function WorkspaceContextBar({
       ? { ...context, fips: undefined }
       : context;
   };
-  const navigate = (href: string) => window.location.assign(href);
+  const navigate = (href: ReturnType<typeof workspaceNavigationHref>) => router.push(href, { scroll: false });
 
   return (
     <section aria-label="Election workspace context" className="workspace-context-bar">

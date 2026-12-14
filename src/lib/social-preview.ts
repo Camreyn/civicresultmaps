@@ -1,8 +1,10 @@
 import { listCompletenessReport, listResults, listStates } from "./api";
+import { loadPresidentialDisplay } from "./election-data";
+import type { CompletenessSummary, ResultRow } from "./types";
 
 export const socialPreviewYear = 2024;
 export const socialPreviewSiteUrl = "https://www.civicresultmaps.org";
-export const socialPreviewImageVersion = "map-v7";
+export const socialPreviewImageVersion = "map-v8";
 export const socialPreviewCaveat =
   "Advisory indicators mark source-reconciliation checks, not findings of fraud or misconduct.";
 
@@ -12,6 +14,8 @@ type PreviewMetric = {
 };
 
 export type StateSocialPreview = {
+  nationalReport: CompletenessSummary[];
+  mapRows: ResultRow[];
   advisoryCaveat: string;
   description: string;
   imageAlt: string;
@@ -33,32 +37,24 @@ function metric(label: string, value: number): PreviewMetric {
   return { label, value: formatNumber(value) };
 }
 
-function selectedResultRows(rowsByLevel: Awaited<ReturnType<typeof listResults>>[]) {
-  return rowsByLevel.find((rows) => rows.length > 0) ?? [];
-}
-
 export async function buildStateSocialPreview(input: {
   state?: string;
   year?: number;
 }): Promise<StateSocialPreview> {
   const stateCode = (input.state ?? "").slice(0, 2).toUpperCase();
   const year = input.year ?? socialPreviewYear;
-  const [states, completenessReport, countyResults, cityResults, cityTownResults, townResults, stateResults, federalPrecinctResults, nonGeographicResults] = await Promise.all([
+  const [states, completenessReport, display] = await Promise.all([
     listStates(),
     listCompletenessReport({ year }),
-    listResults({ state: stateCode, year, level: "county" }),
-    listResults({ state: stateCode, year, level: "city" }),
-    listResults({ state: stateCode, year, level: "city_town" }),
-    listResults({ state: stateCode, year, level: "town" }),
-    listResults({ state: stateCode, year, level: "state" }),
-    listResults({ state: stateCode, year, level: "federal_precincts" }),
-    listResults({ state: stateCode, year, level: "non_geographic" }),
+    stateCode && stateCode !== "US" ? loadPresidentialDisplay({ state: stateCode, year }, listResults) : null,
   ]);
   const selectedState = states.find((state) => state.code === stateCode);
   const completeness = completenessReport.find((state) => state.state === stateCode);
 
-  if (!selectedState) {
+  if (!selectedState || !display) {
     return {
+      mapRows: [],
+      nationalReport: completenessReport,
       advisoryCaveat: socialPreviewCaveat,
       description:
         "Explore official election result maps, source provenance, turnout context, historical baselines, and advisory review indicators.",
@@ -79,20 +75,8 @@ export async function buildStateSocialPreview(input: {
     };
   }
 
-  const geographicRows = selectedResultRows([countyResults, cityResults, cityTownResults, townResults, stateResults]);
-  const rows = geographicRows[0]?.level === "state"
-    ? geographicRows
-    : Array.from(
-        new Map(
-          [...geographicRows, ...federalPrecinctResults, ...nonGeographicResults].map((row) => [
-            `${row.level}:${row.jurisdictionCode}`,
-            row,
-          ] as const),
-        ).values(),
-      );
-  const totalVotes = rows.reduce((sum, row) => sum + row.totalVotes, 0);
-  const resultRows = completeness?.resultRows ?? rows.length;
-  const resultJurisdictions = completeness?.resultJurisdictions ?? new Set(rows.map((row) => row.jurisdictionCode)).size;
+  const { results: mapRows, summary: { totalVotes, loadedJurisdictions: resultJurisdictions } } = display;
+  const resultRows = mapRows.length;
   const sourceCount = completeness?.sourceCount ?? 0;
   const reviewRowCount = completeness?.reviewRowCount ?? 0;
   const turnoutRowCount = completeness?.turnoutRowCount ?? 0;
@@ -108,6 +92,8 @@ export async function buildStateSocialPreview(input: {
   ];
 
   return {
+    mapRows,
+    nationalReport: [],
     advisoryCaveat: socialPreviewCaveat,
     description: `${selectedState.name} ${year} president data: ${descriptionParts.join(", ")}. ${socialPreviewCaveat}`,
     imageAlt: `${selectedState.name} ${year} election data from Civic Result Maps`,

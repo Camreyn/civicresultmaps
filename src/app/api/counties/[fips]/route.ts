@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { apiEnvelope, apiErrorEnvelope, publicApiErrorHeaders, publicDataCacheHeaders } from "@/lib/api";
 import { loadCountyProfile } from "@/lib/county-profile";
+import { publicReadResponse } from "@/lib/public-data-page-response";
 
 type RouteContext = { params: Promise<{ fips: string }> };
 
@@ -13,6 +14,10 @@ export async function GET(_request: Request, context: RouteContext) {
     );
   }
 
+  return publicReadResponse(() => profileResponse(fips));
+}
+
+async function profileResponse(fips: string) {
   const profile = await loadCountyProfile(fips);
   if (!profile) {
     return NextResponse.json(

@@ -35,6 +35,18 @@ test("readStablePublicPage calls uncached strict loader between before/after rev
   assert.deepEqual(result.data, [{ id: "a" }, { id: "b" }]);
 });
 
+test("readStablePublicPage reports known totals for an empty first page and a nonempty last page", async () => {
+  for (const [offset, rows, total] of [[0, [], 0], [4, [row("last", 4)], 5]]) {
+    const result = await readStablePublicPage({ limit: 2, offset, revision: "public:12" }, {
+      revision: async () => "public:12",
+      rows: async () => rows,
+    });
+    assert.equal(result.meta.hasMore, false);
+    assert.equal(result.meta.nextOffset, null);
+    assert.equal(result.meta.total, total);
+  }
+});
+
 test("readStablePublicPage never fabricates a total for an empty out-of-range page", async () => {
   const result = await readStablePublicPage({ limit: 1000, offset: 200_000, revision: "public:12" }, {
     revision: async () => "public:12",

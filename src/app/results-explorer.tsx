@@ -1,33 +1,15 @@
 "use client";
 
-import {
-  ArrowDown,
-  ArrowDownAZ,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
-  ArrowUpDown,
-  ExternalLink,
-  RotateCcw,
-  Search,
-  X,
-  ZoomIn,
-  ZoomOut,
-} from "lucide-react";
-import type { PointerEvent } from "react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Eli5 } from "./eli5";
-import { aggregateVoteMethod, countyFill, equipmentFeatureGroupLabel, equipmentFill, equipmentGroupLabel, featureJurisdictionTag, featureName, isDemocraticWinner, isRepublicanWinner, methodShare, normalizeName, resultNameForFeature, type GeoFeature } from "@/lib/workspace-map-paint";
 import dynamic from "next/dynamic";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ExternalLink, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
+import { type PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Eli5 } from "./eli5";
+import { countyFill, equipmentFeatureGroupLabel, equipmentFill, equipmentGroupLabel, featureJurisdictionTag, featureName, isDemocraticWinner, isRepublicanWinner, methodShare, normalizeName, resultNameForFeature, type GeoFeature } from "@/lib/workspace-map-paint";
 import type { CountyVoteRace } from "@/lib/county-vote-races";
 import { ResultSourceChain } from "./result-source-chain";
-import { PrecinctDetailMap } from "./precinct-detail-map";
+import type { VoteMethodAggregate, VoteMethodLayer } from "@/lib/vote-method-summary";
 import type { SupportedPresidentialYear } from "@/lib/api-version";
-import {
-  formatIndicatorScopeSummary,
-  presentIndicatorScope,
-  summarizeIndicatorScopes,
-} from "@/lib/indicator-presentation";
+import { formatIndicatorScopeSummary, presentIndicatorScope, summarizeIndicatorScopes } from "@/lib/indicator-presentation";
 import { hasBaseResultGeometry } from "@/lib/map-geometry";
 import { activeMapSelection } from "@/lib/map-selection";
 import {
@@ -39,8 +21,18 @@ import {
   threatCountText,
 } from "@/lib/security-incident-summary";
 import { candidateNamesForYear } from "@/lib/state-year-results";
-import type { AnalysisIndicator, EquipmentRowSummary, ResultRow, ReviewRowSummary, SecurityIncidentSummary, SourceSummary, VoteMethodRowSummary } from "@/lib/types";
+import type {
+  AnalysisIndicator,
+  EquipmentRowSummary,
+  ResultRow,
+  ReviewRowSummary,
+  SecurityIncidentSummary,
+  SourceSummary,
+} from "@/lib/types";
 import { notifyWorkspaceContextChange, type WorkspaceMapMode } from "@/lib/workspace-navigation";
+import { outcomeText, indexResultIndicators } from "./results/table-model";
+import { ResultsTable } from "./results/results-table";
+
 type ResultsExplorerProps = {
   countyVoteRaces: CountyVoteRace[];
   countyLabel: string;
@@ -55,13 +47,13 @@ type ResultsExplorerProps = {
   reviewRows: ReviewRowSummary[];
   selectedState: string;
   sources: SourceSummary[];
-  voteMethodRows: VoteMethodRowSummary[];
+  voteMethodLayers: VoteMethodLayer[];
 };
 
-type SortKey = "jurisdiction" | "winner" | "total" | "margin";
 type MapMode = WorkspaceMapMode;
 type MapPan = { x: number; y: number };
 const CountyVoteMap = dynamic(() => import("./county-vote-map").then(mod => mod.CountyVoteMap));
+const PrecinctDetailMap = dynamic(() => import("./precinct-detail-map").then(mod => mod.PrecinctDetailMap));
 
 function updateExplorerUrl(key: "fips" | "mode", value: string | null) {
   const url = new URL(window.location.href);
@@ -162,183 +154,6 @@ function isNonGeographicResultRow(state: string, name: string) {
   );
 }
 
-function compareRows(a: ResultRow, b: ResultRow, sortKey: SortKey) {
-  if (sortKey === "winner") {
-    return a.winner.localeCompare(b.winner) || a.jurisdictionName.localeCompare(b.jurisdictionName);
-  }
-
-  if (sortKey === "total") {
-    return b.totalVotes - a.totalVotes;
-  }
-
-  if (sortKey === "margin") {
-    return b.marginPct - a.marginPct;
-  }
-
-  return a.jurisdictionName.localeCompare(b.jurisdictionName);
-}
-
-function metricNumber(metrics: Record<string, unknown>, key: string) {
-  const value = metrics[key];
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
-function voteShareFallbackBenefit(row: ResultRow | undefined, hasVoteShareReviewRows: boolean) {
-  if (!row || !hasVoteShareReviewRows || (!isDemocraticWinner(row.winner) && !isRepublicanWinner(row.winner))) {
-    return null;
-  }
-
-  return {
-    label: `${row.winner} share`,
-    title:
-      "Vote-share-only advisory screen. Local review rows are loaded for this jurisdiction, but no stronger directional advisory indicator was generated. This label follows the certified local presidential winner and does not infer candidate benefit.",
-  };
-}
-
-function reviewRowIsVoteShareOnly(row: ReviewRowSummary) {
-  const coverageMode = row.metrics && typeof row.metrics.coverageMode === "string" ? row.metrics.coverageMode : "";
-  return (
-    coverageMode === "voteShareOnly" ||
-    ((row.demShare ?? row.harrisShare) !== null &&
-      (row.repShare ?? row.trumpShare) !== null &&
-      (row.demDropoff === null || row.demDropoff === 0) &&
-      (row.repDropoff === null || row.repDropoff === 0))
-  );
-}
-
-function metricString(metrics: Record<string, unknown>, key: string) {
-  const value = metrics[key];
-  return typeof value === "string" && value.trim() ? value.trim() : null;
-}
-
-function shortCandidateName(value: string | null, fallback: string) {
-  const source = (value ?? fallback).replace(/\([^)]*\)/g, "").trim();
-  const commaName = source.split(",")[0]?.trim();
-  const parts = (commaName || source).split(/\s+/).filter(Boolean);
-  const label = parts[parts.length - 1] ?? fallback;
-  return label.length > 1 ? `${label[0].toUpperCase()}${label.slice(1).toLowerCase()}` : label;
-}
-
-function possibleFlagBenefit(indicators: AnalysisIndicator[], row?: ResultRow, hasVoteShareReviewRows = false) {
-  if (!indicators.length) {
-    return voteShareFallbackBenefit(row, hasVoteShareReviewRows) ?? { label: "-", title: "No advisory indicators are loaded for this jurisdiction." };
-  }
-
-  const demCandidate = shortCandidateName(
-    indicators.map((indicator) => metricString(indicator.metrics, "demCandidate")).find(Boolean) ?? null,
-    "Harris",
-  );
-  const repCandidate = shortCandidateName(
-    indicators.map((indicator) => metricString(indicator.metrics, "repCandidate")).find(Boolean) ?? null,
-    "Trump",
-  );
-  let demSignals = 0;
-  let repSignals = 0;
-  let demShareSignals = 0;
-  let repShareSignals = 0;
-  const evidence: string[] = [];
-  const shareEvidence: string[] = [];
-  const coverageModes = new Set<string>();
-  let lowConfidenceDirectional = false;
-  let lowConfidenceReason = "";
-
-  for (const indicator of indicators) {
-    const coverageMode = indicator.metrics.comparisonCoverageMode;
-    if (typeof coverageMode === "string" && coverageMode) {
-      coverageModes.add(coverageMode);
-    }
-    if (indicator.metrics.directionalScreenConfidence === "low") {
-      lowConfidenceDirectional = true;
-      const reason = indicator.metrics.directionalScreenReason;
-      if (!lowConfidenceReason && typeof reason === "string") {
-        lowConfidenceReason = reason;
-      }
-    }
-
-    const demAverageDropoff = metricNumber(indicator.metrics, "demAverageDropoff");
-    const repAverageDropoff = metricNumber(indicator.metrics, "repAverageDropoff");
-    if (indicator.type.includes("down_ballot")) {
-      if (demAverageDropoff !== null && demAverageDropoff !== 0) {
-        const points = Math.abs(demAverageDropoff);
-        if (demAverageDropoff > 0) {
-          demSignals += points;
-        } else {
-          repSignals += points;
-        }
-        evidence.push(`DEM presidential-vs-comparison gap ${demAverageDropoff.toFixed(2)} points`);
-      }
-
-      if (repAverageDropoff !== null && repAverageDropoff !== 0) {
-        const points = Math.abs(repAverageDropoff);
-        if (repAverageDropoff > 0) {
-          repSignals += points;
-        } else {
-          demSignals += points;
-        }
-        evidence.push(`REP presidential-vs-comparison gap ${repAverageDropoff.toFixed(2)} points`);
-      }
-    }
-
-    if (indicator.type === "vote_share_pattern") {
-      const demCorrelation = metricNumber(indicator.metrics, "demCorrelation")
-        ?? metricNumber(indicator.metrics, "harrisCorrelation");
-      const repCorrelation = metricNumber(indicator.metrics, "repCorrelation")
-        ?? metricNumber(indicator.metrics, "trumpCorrelation");
-      if (demCorrelation !== null) {
-        demShareSignals += Math.max(0, demCorrelation);
-        shareEvidence.push(`${demCandidate} share r=${demCorrelation.toFixed(3)}`);
-      }
-      if (repCorrelation !== null) {
-        repShareSignals += Math.max(0, repCorrelation);
-        shareEvidence.push(`${repCandidate} share r=${repCorrelation.toFixed(3)}`);
-      }
-    }
-  }
-
-  const hasHouseComparison = Array.from(coverageModes).some((mode) => /house/i.test(mode));
-
-  if (demSignals > 0 || repSignals > 0) {
-    const caveat = hasHouseComparison
-      ? "U.S. House races are district- and candidate-specific controls, so this label names presidential-over-House dropoff direction instead of candidate benefit."
-      : lowConfidenceDirectional
-        ? `The loaded comparison mode is limited, so this label should not be treated as a candidate-benefit inference${lowConfidenceReason ? `: ${lowConfidenceReason}` : ""}.`
-        : "It summarizes which candidate's same-party presidential total is higher relative to the comparison contest in loaded review rows.";
-    const title = `Advisory directional screen only. ${caveat} It is not proof of interference, causation, or actual benefit. ${evidence.slice(0, 3).join("; ")}.`;
-
-    if (demSignals > repSignals * 1.2) {
-      if (hasHouseComparison) return { label: "DEM pres > House", title };
-      if (demCandidate === "Harris") return { label: lowConfidenceDirectional ? "Harris / DEM (low)" : "Harris / DEM", title };
-      return { label: `${demCandidate} / DEM${lowConfidenceDirectional ? " (low)" : ""}`, title };
-    }
-
-    if (repSignals > demSignals * 1.2) {
-      if (hasHouseComparison) return { label: "REP pres > House", title };
-      if (repCandidate === "Trump") return { label: lowConfidenceDirectional ? "Trump / REP (low)" : "Trump / REP", title };
-      return { label: `${repCandidate} / REP${lowConfidenceDirectional ? " (low)" : ""}`, title };
-    }
-
-    return { label: hasHouseComparison ? "Mixed House gap" : "Mixed", title };
-  }
-
-  if (demShareSignals > 0 || repShareSignals > 0) {
-    const title = `Vote-share-only advisory screen. No same-row down-ballot comparison is loaded for this jurisdiction, so this does not infer candidate benefit; it only names which candidate-share correlation is stronger in the loaded vote-share flag. ${shareEvidence.slice(0, 3).join("; ")}.`;
-
-    if (demShareSignals > repShareSignals * 1.2) {
-      return { label: demCandidate === "Harris" ? "Harris share pattern" : `${demCandidate} share pattern`, title };
-    }
-
-    if (repShareSignals > demShareSignals * 1.2) {
-      return { label: repCandidate === "Trump" ? "Trump share pattern" : `${repCandidate} share pattern`, title };
-    }
-
-    return { label: "Mixed share pattern", title };
-  }
-
-  return (
-    voteShareFallbackBenefit(row, hasVoteShareReviewRows) ??
-    { label: "Unclear", title: "The loaded advisory metrics do not support even a directional review inference." }
-  );
-}
 function flattenPositions(coordinates: unknown): number[][] {
   if (!Array.isArray(coordinates)) {
     return [];
@@ -542,7 +357,7 @@ function FlatResultsExplorer({
   reviewRows,
   selectedState,
   sources,
-  voteMethodRows,
+  voteMethodLayers,
 }: Omit<ResultsExplorerProps, "countyVoteRaces"> & { mapMode: MapMode; setMapMode: (mode: MapMode) => void }) {
   const [features, setFeatures] = useState<GeoFeature[]>([]);
   const [equipmentFeatures, setEquipmentFeatures] = useState<GeoFeature[]>([]);
@@ -554,9 +369,6 @@ function FlatResultsExplorer({
   const [selectedVoteMethod, setSelectedVoteMethod] = useState("in_person_early");
   const [selectedMapName, setSelectedMapName] = useState<string | null>(null);
   const [pinnedMapName, setPinnedMapName] = useState<string | null>(null);
-  const [query, setQuery] = useState("");
-  const [showFlaggedOnly, setShowFlaggedOnly] = useState(false);
-  const [sortKey, setSortKey] = useState<SortKey>("jurisdiction");
   const [isPanning, setIsPanning] = useState(false);
   const mapWrapRef = useRef<HTMLDivElement | null>(null);
   const mapSvgRef = useRef<SVGSVGElement | null>(null);
@@ -582,12 +394,6 @@ function FlatResultsExplorer({
   useEffect(() => {
     const controller = new AbortController();
     setGeoStatus("loading");
-    if (electionYear === 2024) {
-      setEquipmentGeoStatus("loading");
-    } else {
-      setEquipmentFeatures([]);
-      setEquipmentGeoStatus("ready");
-    }
     setSelectedMapName(null);
     setPinnedMapName(null);
     setMapPan({ x: 0, y: 0 });
@@ -619,47 +425,8 @@ function FlatResultsExplorer({
       setGeoStatus("ready");
     }
 
-    if (electionYear === 2024) {
-      fetch(`${geoBaseUrl}/${verifiedVotingAreaPath(selectedState)}`, {
-      cache: "no-store",
-      signal: controller.signal,
-    })
-      .then((response) => {
-        if (!response.ok) {
-          throw new Error(`Verifier area GeoJSON request failed with ${response.status}`);
-        }
-
-        return response.json() as Promise<FeatureCollection>;
-      })
-      .then((collection) => {
-        setEquipmentFeatures(collection.features ?? []);
-        setEquipmentGeoStatus("ready");
-      })
-      .catch((error) => {
-        if (error.name !== "AbortError") {
-          setEquipmentFeatures([]);
-          setEquipmentGeoStatus("error");
-        }
-      });
-    }
-
     return () => controller.abort();
   }, [electionYear, selectedState]);
-
-  useEffect(() => {
-    if (
-      electionYear === 2024 &&
-      mapMode !== "equipment" &&
-      !stateLevelOnlyResults &&
-      (results.length === 0 || geoStatus === "error" || (geoStatus === "ready" && features.length === 0)) &&
-      equipmentGeoStatus === "ready" &&
-      equipmentFeatures.length > 0 &&
-      equipmentRows.length > 0
-    ) {
-      setMapMode("equipment");
-      updateExplorerUrl("mode", "equipment");
-    }
-  }, [electionYear, equipmentFeatures.length, equipmentGeoStatus, equipmentRows.length, features.length, geoStatus, mapMode, results.length, stateLevelOnlyResults]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -739,58 +506,9 @@ function FlatResultsExplorer({
     }
     return map;
   }, [mapIndicators]);
-  const indicatorsByJurisdiction = useMemo(() => {
-    const map = new Map<string, AnalysisIndicator[]>();
-    for (const indicator of indicators) {
-      map.set(indicator.jurisdictionCode, [
-        ...(map.get(indicator.jurisdictionCode) ?? []),
-        indicator,
-      ]);
-    }
-    return map;
-  }, [indicators]);
-
-  const indicatorsByTag = useMemo(() => {
-    const map = new Map<string, AnalysisIndicator[]>();
-    for (const indicator of indicators) {
-      if (!indicator.jurisdictionTag) continue;
-      map.set(indicator.jurisdictionTag, [
-        ...(map.get(indicator.jurisdictionTag) ?? []),
-        indicator,
-      ]);
-    }
-    return map;
-  }, [indicators]);
-  const indicatorsByName = useMemo(() => {
-    const map = new Map<string, AnalysisIndicator[]>();
-    for (const indicator of indicators) {
-      map.set(normalizeName(indicator.jurisdictionName), [
-        ...(map.get(normalizeName(indicator.jurisdictionName)) ?? []),
-        indicator,
-      ]);
-    }
-    return map;
-  }, [indicators]);
-
-  const voteShareReviewByJurisdiction = useMemo(() => {
-    const map = new Set<string>();
-    for (const row of reviewRows) {
-      if (reviewRowIsVoteShareOnly(row)) {
-        map.add(row.jurisdictionCode);
-      }
-    }
-    return map;
-  }, [reviewRows]);
-
-  const voteShareReviewByName = useMemo(() => {
-    const map = new Set<string>();
-    for (const row of reviewRows) {
-      if (reviewRowIsVoteShareOnly(row)) {
-        map.add(normalizeName(row.jurisdictionName));
-      }
-    }
-    return map;
-  }, [reviewRows]);
+  const { indicatorsByTag, indicatorsByName, forRow: indicatorsForRow } = useMemo(
+    () => indexResultIndicators(indicators), [indicators],
+  );
 
   const sourceById = useMemo(() => {
     const map = new Map<string, SourceSummary>();
@@ -847,13 +565,7 @@ function FlatResultsExplorer({
     () => mapResults.reduce((max, row) => Math.max(max, row.totalVotes), 0),
     [mapResults],
   );
-  const voteMethodOptions = useMemo(() => {
-    const options = new Map<string, string>();
-    for (const row of voteMethodRows) {
-      options.set(row.method, row.methodLabel);
-    }
-    return Array.from(options.entries()).map(([method, label]) => ({ label, method }));
-  }, [voteMethodRows]);
+  const voteMethodOptions = voteMethodLayers;
 
   useEffect(() => {
     if (!voteMethodOptions.length) {
@@ -864,9 +576,10 @@ function FlatResultsExplorer({
     );
   }, [voteMethodOptions]);
 
-  const voteMethodByCounty = useMemo(() => {
-    return aggregateVoteMethod(voteMethodRows, selectedVoteMethod);
-  }, [selectedVoteMethod, voteMethodRows]);
+  const voteMethodByCounty = useMemo(
+    () => new Map(voteMethodLayers.find(layer => layer.method === selectedVoteMethod)?.counties),
+    [selectedVoteMethod, voteMethodLayers],
+  );
   const equipmentByCounty = useMemo(() => {
     const rows = new Map<string, EquipmentRowSummary>();
     for (const row of equipmentRows) {
@@ -971,7 +684,7 @@ function FlatResultsExplorer({
         ? equipmentGroupLabel(selectedMapEquipment)
         : "No joined equipment row"
       : selectedMapResult
-        ? `${selectedMapResult.winner} by ${selectedMapResult.marginPct.toFixed(2)}% - ${selectedMapResult.totalVotes.toLocaleString()} votes`
+        ? `${outcomeText(selectedMapResult)} - ${selectedMapResult.totalVotes.toLocaleString()} votes`
         : "Winner, margin, and review flags appear here.";
   const selectedSource = selectedMapResult ? sourceById.get(selectedMapResult.sourceId) : undefined;
   const selectedSupplementalSource =
@@ -1037,8 +750,6 @@ function FlatResultsExplorer({
       ?? indicatorsByName.get(normalizeName(pinnedMapName))
       ?? []
     : [];
-  const pinnedMapIndicatorSummary = summarizeIndicatorScopes(pinnedMapIndicators);
-  const pinnedSource = pinnedMapResult ? sourceById.get(pinnedMapResult.sourceId) : undefined;
 
   const mapJoinStats = useMemo(() => {
     const featureNames = new Set(
@@ -1065,31 +776,6 @@ function FlatResultsExplorer({
     return { joinedRows, missingResults, unmappedRows };
   }, [features, mapResults, mapResultsByName, selectedState]);
 
-  const visibleResults = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-    return results
-      .filter((row) => {
-        const rowIndicators = (row.jurisdictionTag ? indicatorsByTag.get(row.jurisdictionTag) : undefined)
-          ?? indicatorsByJurisdiction.get(row.jurisdictionCode)
-          ?? indicatorsByName.get(normalizeName(row.jurisdictionName))
-          ?? [];
-        if (showFlaggedOnly && !rowIndicators.length) {
-          return false;
-        }
-
-        if (!normalizedQuery) {
-          return true;
-        }
-
-        return (
-          row.jurisdictionName.toLowerCase().includes(normalizedQuery) ||
-          row.winner.toLowerCase().includes(normalizedQuery) ||
-          row.sourceId.toLowerCase().includes(normalizedQuery)
-        );
-      })
-      .sort((a, b) => compareRows(a, b, sortKey));
-  }, [indicatorsByJurisdiction, indicatorsByName, indicatorsByTag, query, results, showFlaggedOnly, sortKey]);
-
   const resultBoundaryGeometryUnavailable =
     baseGeometryUnavailable ||
     (stateLevelOnlyResults && !supplementalMapAvailable) ||
@@ -1101,33 +787,60 @@ function FlatResultsExplorer({
     geoStatus === "ready" &&
     (mapJoinStats.missingResults.length > 0 || mapJoinStats.unmappedRows.length > 0);
 
+  // Keep the automatic equipment fallback when no result boundaries join.
+  // A working county map needs no second GeoJSON download.
+  const needsEquipmentFallback = mapMode !== "security" && !supplementalMapAvailable &&
+    (results.length === 0 || resultBoundaryGeometryUnavailable);
+  const needsEquipmentGeometry = electionYear === 2024 && equipmentRows.length > 0 &&
+    (mapMode === "equipment" || needsEquipmentFallback);
+
   useEffect(() => {
-    if (
-      mapMode !== "equipment" &&
-      mapMode !== "security" &&
-      resultBoundaryGeometryUnavailable &&
-      !supplementalMapAvailable &&
-      equipmentGeoStatus === "ready" &&
-      equipmentFeatures.length > 0 &&
-      equipmentRows.length > 0
-    ) {
+    if (!needsEquipmentGeometry || equipmentGeoStatus !== "loading") return;
+    const controller = new AbortController();
+    fetch(`${geoBaseUrl}/${verifiedVotingAreaPath(selectedState)}`, {
+      cache: "no-store",
+      signal: controller.signal,
+    })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`Verifier area GeoJSON request failed with ${response.status}`);
+        }
+
+        return response.json() as Promise<FeatureCollection>;
+      })
+      .then((collection) => {
+        if (controller.signal.aborted) return;
+        setEquipmentFeatures(collection.features ?? []);
+        setEquipmentGeoStatus("ready");
+      })
+      .catch((error) => {
+        if (error.name !== "AbortError") {
+          setEquipmentFeatures([]);
+          setEquipmentGeoStatus("error");
+        }
+      });
+    return () => controller.abort();
+  }, [equipmentGeoStatus, needsEquipmentGeometry, selectedState]);
+
+  useEffect(() => {
+    if (mapMode !== "equipment" && needsEquipmentFallback && equipmentGeometryAvailable) {
       setMapMode("equipment");
       updateExplorerUrl("mode", "equipment");
     }
-  }, [equipmentFeatures.length, equipmentGeoStatus, equipmentRows.length, mapMode, resultBoundaryGeometryUnavailable, supplementalMapAvailable]);
+  }, [equipmentGeometryAvailable, mapMode, needsEquipmentFallback, setMapMode]);
 
   useEffect(() => {
-    if (mapMode === "security" && securityIncidents.length === 0) {
+    if ((mapMode === "security" && securityIncidents.length === 0) ||
+        (mapMode === "equipment" && (electionYear !== 2024 || !equipmentRows.length))) {
       setMapMode("winner");
       updateExplorerUrl("mode", "winner");
     }
-  }, [mapMode, securityIncidents.length]);
+  }, [electionYear, equipmentRows.length, mapMode, securityIncidents.length, setMapMode]);
 
   useEffect(() => {
     setMapPan((current) => clampPan(current, mapZoom));
   }, [mapZoom]);
 
-  const selectedSourceUrl = (sourceId: string) => sourceById.get(sourceId)?.sourceUrl;
   const mapTransform = `translate(${mapViewBox.width / 2 + mapPan.x} ${mapViewBox.height / 2 + mapPan.y}) scale(${mapZoom}) translate(${-mapViewBox.width / 2} ${-mapViewBox.height / 2})`;
 
   const zoomMap = useCallback((nextZoom: number, anchor?: MapPan) => {
@@ -1313,8 +1026,8 @@ function FlatResultsExplorer({
                 data-tour={mode === "method" ? "method-mode-button" : mode === "security" ? "security-mode-button" : undefined}
                 disabled={
                   (resultGeometryRequiredModes.has(mode as MapMode) && (resultBoundaryGeometryUnavailable || mapResults.length === 0)) ||
-                  (mode === "method" && (electionYear !== 2024 || voteMethodRows.length === 0)) ||
-                  (mode === "equipment" && (electionYear !== 2024 || equipmentRows.length === 0 || !equipmentGeometryAvailable)) ||
+                  (mode === "method" && (electionYear !== 2024 || voteMethodLayers.length === 0)) ||
+                  (mode === "equipment" && (electionYear !== 2024 || equipmentRows.length === 0 || (equipmentGeoStatus !== "loading" && !equipmentGeometryAvailable))) ||
                   (mode === "security" && (electionYear !== 2024 || baseGeometryUnavailable))
                 }
                 key={mode}
@@ -1525,7 +1238,7 @@ function FlatResultsExplorer({
                 const featureResultText = mapMode === "security"
                   ? securitySummary(countySecurityIncidents)
                   : row
-                    ? `${row.winner} by ${row.marginPct.toFixed(2)} percent`
+                    ? outcomeText(row, "percent")
                     : "";
                 const featureAriaLabel = [name, featureResultText, countyIndicatorText].filter(Boolean).join(", ");
                 const rings = polygonRings(feature);
@@ -1591,7 +1304,7 @@ function FlatResultsExplorer({
                                 ? equipmentGroupLabel(equipmentRow)
                                 : equipmentFeatureGroupLabel(feature) || "No equipment row"
                               : row
-                                ? `${row.winner} by ${row.marginPct.toFixed(2)}%`
+                                ? outcomeText(row)
                                 : "No result row"}
                         {mapMode !== "security" && countyIndicators.length
                           ? `; ${countyIndicatorText}`
@@ -1719,7 +1432,7 @@ function FlatResultsExplorer({
                     ? `No county record is loaded here. ${threatCountText(statewideSecurityTotals)} were reported only at the state level and are not assigned to this county.`
                     : "No county record is loaded here. This does not establish that no incident occurred."
                 : selectedMapResult
-                  ? `${selectedMapResult.winner} won by ${selectedMapResult.marginVotes.toLocaleString()} votes (${selectedMapResult.marginPct.toFixed(2)}%).`
+                  ? `${outcomeText(selectedMapResult, "votes")}.`
                   : "Click a county, district, or reporting boundary to inspect vote totals, review indicators, and source provenance."}
             </p>
           </div>
@@ -1728,11 +1441,11 @@ function FlatResultsExplorer({
               <dl className="jurisdiction-stats" data-crm-drawer-jurisdiction={selectedMapResult.jurisdictionCode}>
                 <div>
                   <dt>{yearCandidates.dem}</dt>
-                  <dd data-crm-field="demVotes">{(selectedMapResult.votes[yearCandidates.dem] ?? 0).toLocaleString()}</dd>
+                  <dd data-crm-field="demVotes">{selectedMapResult.votes[yearCandidates.dem]?.toLocaleString() ?? "Unavailable"}</dd>
                 </div>
                 <div>
                   <dt>{yearCandidates.rep}</dt>
-                  <dd data-crm-field="repVotes">{(selectedMapResult.votes[yearCandidates.rep] ?? 0).toLocaleString()}</dd>
+                  <dd data-crm-field="repVotes">{selectedMapResult.votes[yearCandidates.rep]?.toLocaleString() ?? "Unavailable"}</dd>
                 </div>
                 <div>
                   <dt>Total</dt>
@@ -1947,256 +1660,33 @@ function FlatResultsExplorer({
         </aside>
       </div>
 
-      <PrecinctDetailMap
-        electionYear={electionYear}
-        parentGeoid={pinnedCountyGeoid}
-        parentName={pinnedMapResult?.jurisdictionName ?? null}
+      {pinnedCountyGeoid ? (
+        <PrecinctDetailMap
+          electionYear={electionYear}
+          parentGeoid={pinnedCountyGeoid}
+          parentName={pinnedMapResult?.jurisdictionName ?? null}
+          selectedState={selectedState}
+        />
+      ) : (
+        <p className="pending">Pin a county to check for reviewed precinct detail for this election.</p>
+      )}
+
+      <ResultsTable
         selectedState={selectedState}
+        countyLabel={countyLabel}
+        yearCandidates={yearCandidates}
+        results={results}
+        reviewRows={reviewRows}
+        indicatorsEvaluated={indicatorsEvaluated}
+        indicatorsForRow={indicatorsForRow}
+        sourceById={sourceById}
+        selectedMapName={selectedMapName}
+        pinnedMapName={pinnedMapName}
+        pinnedMapResult={pinnedMapResult}
+        pinnedMapIndicators={pinnedMapIndicators}
+        inspectJurisdiction={inspectJurisdiction}
+        clearPinnedJurisdiction={clearPinnedJurisdiction}
       />
-
-      <section className="panel" aria-label={`${selectedState} county results table`}>
-        <div className="panel-header">
-          <div>
-            <h2>{countyLabel} Results</h2>
-            <span>{visibleResults.length} visible reporting jurisdictions</span>
-          </div>
-          <div className="header-actions">
-            <Eli5>
-              This table is the spreadsheet version of the map. Each row is one jurisdiction, and sorting or filtering
-              helps find the biggest margins, highest vote totals, or places with advisory flags.
-            </Eli5>
-            <span className="status-pill">
-              <ArrowUpDown aria-hidden size={14} />
-              Sort
-            </span>
-          </div>
-        </div>
-        {results.length > 0 ? (
-          <>
-            <div className="table-tools">
-              <label className="table-search" htmlFor="result-search">
-                <Search aria-hidden size={16} />
-                <input
-                  autoComplete="off"
-                  id="result-search"
-                  onChange={(event) => setQuery(event.target.value)}
-                  placeholder={`Filter ${countyLabel.toLowerCase()} results`}
-                  type="search"
-                  value={query}
-                />
-              </label>
-              <label className="sort-select-label" htmlFor="result-sort">
-                <ArrowDownAZ aria-hidden size={16} />
-                <select
-                  aria-label="Sort results"
-                  className="sort-select"
-                  id="result-sort"
-                  onChange={(event) => setSortKey(event.target.value as SortKey)}
-                  value={sortKey}
-                >
-                  <option value="jurisdiction">Jurisdiction A-Z</option>
-                  <option value="margin">Margin (high to low)</option>
-                  <option value="total">Total votes (high to low)</option>
-                  <option value="winner">Winner A-Z</option>
-                </select>
-              </label>
-              <label className="toggle-label" htmlFor="flagged-only">
-                <input
-                  checked={showFlaggedOnly}
-                  id="flagged-only"
-                  onChange={(event) => setShowFlaggedOnly(event.target.checked)}
-                  type="checkbox"
-                />
-                Flagged only
-              </label>
-            </div>
-            <details className="review-direction-notice">
-              <summary>About the directional review column</summary>
-              <div className="review-direction-notice-body">
-                <p>
-                  The column below is not a finding that interference occurred, and it does not prove that any candidate
-                  actually received extra votes. It is a rough advisory screen from the loaded review indicators. For
-                  down-ballot comparison flags, the app compares same-party presidential votes against a comparison race
-                  such as U.S. Senate or Governor, then labels the direction with the larger relative gap. Governor-only
-                  comparisons are marked low confidence because they can mostly reflect ordinary race-specific ticket
-                  splitting. When the comparison is U.S. House, the column names presidential-over-House dropoff direction
-                  instead of candidate benefit because House races are district- and candidate-specific controls.
-                </p>
-                <p>
-                  That direction can be affected by split-ticket voting, incumbency, local candidate strength, undervotes,
-                  uncontested races, one-sided comparison races, reporting-unit definitions, missing comparison rows, or ordinary political geography.
-                  Treat it as "if this pattern needs review, this is the side the math points toward," not as a causal claim
-                  or a conclusion.
-                </p>
-              </div>
-            </details>
-            {pinnedMapName && pinnedMapResult && (
-              <div className="selected-result-callout" role="status">
-                <div>
-                  <span className="section-label">Selected From Map</span>
-                  <strong>{pinnedMapName}</strong>
-                  <span>
-                    {pinnedMapResult.winner} by {pinnedMapResult.marginVotes.toLocaleString()} votes (
-                    {pinnedMapResult.marginPct.toFixed(2)}%) · {pinnedMapResult.totalVotes.toLocaleString()} total votes
-                  </span>
-                </div>
-                <div className="selected-result-actions">
-                  <span>{formatIndicatorScopeSummary(pinnedMapIndicatorSummary)}</span>
-                  {pinnedSource?.sourceUrl && (
-                    <a href={pinnedSource.sourceUrl} rel="noreferrer" target="_blank">
-                      <ExternalLink aria-hidden size={14} />
-                      Source
-                    </a>
-                  )}
-                  <button aria-label="Clear selected county" onClick={clearPinnedJurisdiction} type="button">
-                    <X aria-hidden size={15} />
-                  </button>
-                </div>
-              </div>
-            )}
-            <div className="table-wrap" data-tour="results-table">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Jurisdiction</th>
-                    <th>Indicators / scope</th>
-                    <th>Directional screen</th>
-                    <th>Winner</th>
-                    <th>{yearCandidates.dem}</th>
-                    <th>{yearCandidates.rep}</th>
-                    <th>Total</th>
-                    <th>Margin</th>
-                    <th>Source</th>
-                    <th>Inspect</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleResults.map((row) => {
-                    const isPinnedRow = pinnedMapName && normalizeName(row.jurisdictionName) === normalizeName(pinnedMapName);
-                    const isPreviewRow =
-                      !isPinnedRow && selectedMapName && normalizeName(row.jurisdictionName) === normalizeName(selectedMapName);
-                    const rowIndicators = (row.jurisdictionTag ? indicatorsByTag.get(row.jurisdictionTag) : undefined)
-                      ?? indicatorsByJurisdiction.get(row.jurisdictionCode)
-                      ?? indicatorsByName.get(normalizeName(row.jurisdictionName))
-                      ?? [];
-                    const hasVoteShareReviewRows =
-                      voteShareReviewByJurisdiction.has(row.jurisdictionCode) ||
-                      voteShareReviewByName.has(normalizeName(row.jurisdictionName));
-                    const benefit = indicatorsEvaluated
-                      ? possibleFlagBenefit(rowIndicators, row, hasVoteShareReviewRows)
-                      : {
-                          label: "Not evaluated",
-                          title: "Same-grain comparison rows are not loaded for this state-year, so advisory indicators were not calculated.",
-                        };
-                    const rowClassName = [
-                      "clickable-row",
-                      isPinnedRow ? "selected-row" : isPreviewRow ? "preview-row" : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" ");
-                    const handleRowInspect = (target: EventTarget | null) => {
-                      if (target instanceof HTMLElement && target.closest("a, button, input, select, textarea")) {
-                        return;
-                      }
-
-                      inspectJurisdiction(row.jurisdictionName);
-                    };
-
-                    return (
-                    <tr
-                      aria-label={`Inspect ${row.jurisdictionName}`}
-                      data-crm-jurisdiction={row.jurisdictionCode}
-                      data-crm-jurisdiction-tag={row.jurisdictionTag ?? ""}
-                      className={rowClassName}
-                      key={row.jurisdictionCode}
-                      onClick={(event) => handleRowInspect(event.target)}
-                      onKeyDown={(event) => {
-                        if (event.key !== "Enter" && event.key !== " ") {
-                          return;
-                        }
-
-                        if (event.target instanceof HTMLElement && event.target.closest("a, button, input, select, textarea")) {
-                          return;
-                        }
-
-                        event.preventDefault();
-                        inspectJurisdiction(row.jurisdictionName);
-                      }}
-                      tabIndex={0}
-                      title={`Inspect ${row.jurisdictionName}`}
-                    >
-                      <td data-crm-field="jurisdictionName">{row.jurisdictionName}</td>
-                      <td>
-                        {rowIndicators.length > 0 ? (
-                          <div className="indicator-stack">
-                            {rowIndicators.map((indicator) => {
-                              const scope = presentIndicatorScope(indicator);
-                              return (
-                                <span
-                                  className="indicator-table-entry"
-                                  key={indicator.id}
-                                  title={`${scope.label}. ${indicator.detail}`}
-                                >
-                                  <span className="indicator-pill">! {indicator.label}</span>
-                                  <small className="indicator-scope-inline">{scope.label}</small>
-                                </span>
-                              );
-                            })}
-                          </div>
-                        ) : (
-                                                    <span
-                            className="no-indicator"
-                            title={indicatorsEvaluated ? "No advisory flag crossed a threshold." : "Advisory indicators not evaluated for this state-year."}
-                          >
-                            {indicatorsEvaluated ? "-" : "N/E"}
-                          </span>
-                        )}
-                      </td>
-                      <td className="benefit-cell" title={benefit.title}>{benefit.label}</td>
-                      <td data-crm-field="winner" className={isDemocraticWinner(row.winner) ? "winner-harris" : "winner-trump"}>
-                        {row.winner}
-                      </td>
-                      <td data-crm-field="demVotes" className="mono">{(row.votes[yearCandidates.dem] ?? 0).toLocaleString()}</td>
-                      <td data-crm-field="repVotes" className="mono">{(row.votes[yearCandidates.rep] ?? 0).toLocaleString()}</td>
-                      <td data-crm-field="totalVotes" className="mono">{row.totalVotes.toLocaleString()}</td>
-                      <td data-crm-field="margin" className="mono">
-                        {row.marginVotes.toLocaleString()} ({row.marginPct.toFixed(2)}%)
-                      </td>
-                      <td className="mono">
-                        {selectedSourceUrl(row.sourceId) ? (
-                          <a className="table-source-link" href={selectedSourceUrl(row.sourceId)} rel="noreferrer" target="_blank">
-                            {row.sourceId}
-                          </a>
-                        ) : (
-                          row.sourceId
-                        )}
-                      </td>
-                      <td className="mono">
-                        <button
-                          className="table-link-button"
-                          onClick={() => inspectJurisdiction(row.jurisdictionName)}
-                          type="button"
-                        >
-                          Inspect
-                        </button>
-                      </td>
-                    </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </>
-        ) : (
-          <div className="empty-panel" data-tour="results-table">
-            <strong>No certified result rows loaded for {selectedState}</strong>
-            <span>
-              Advisory flags and directional screening require certified result rows plus review indicators. Turnout
-              and equipment context may still be available in Data & Sources.
-            </span>
-          </div>
-        )}
-      </section>
     </section>
   );
 }

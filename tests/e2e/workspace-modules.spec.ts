@@ -1,0 +1,156 @@
+import { readFile } from "node:fs/promises";
+import { expect, test, type Page } from "@playwright/test";
+import JSZip from "jszip";
+import type { ResultRow } from "../../src/lib/types";
+import { prepareWorkspacePage } from "./workspace-page";
+
+test.beforeEach(prepareWorkspacePage);
+
+async function openMap(page: Page, query = "") {
+  await page.route("**/wi-counties.geojson", route => route.fulfill({ json: {
+    type: "FeatureCollection",
+    features: ["Dane", "Waukesha"].map((NAME, i) => ({
+      type: "Feature", properties: { NAME },
+      geometry: { type: "Polygon", coordinates: [[[i, 0], [i + 1, 0], [i, 1], [i, 0]]] },
+    })),
+  } }));
+  await page.goto("/?state=WI&year=2024&tab=map" + query);
+  // The table is server-rendered. The county SVG appears only after hydration.
+  await expect(page.locator('[data-tour="county-map"]')).toBeVisible({ timeout: 15000 });
+}
+
+test("tab and state transitions preserve the document and restore map context on Back", async ({ page }) => {
+  const documents: string[] = [];
+  page.on("request", request => {
+    if (request.resourceType() === "document" && request.frame() === page.mainFrame()) documents.push(request.url());
+  });
+  await openMap(page, "&mode=margin&fips=55025");
+  const geography = page.getByLabel("Workspace geography", { exact: true });
+  const layer = page.getByLabel("Workspace map layer", { exact: true });
+  await expect(geography).toHaveValue("55025");
+  await page.getByRole("tab", { name: "History", exact: true }).click();
+  await expect(page.getByText("No historical baseline rows loaded for Wisconsin")).toBeVisible();
+  await expect(page).not.toHaveURL(/mode=|fips=/);
+  await expect(layer.locator('option[value="method"]')).toBeEnabled();
+  await page.goBack();
+  await expect(geography).toHaveValue("55025");
+  await expect(layer).toHaveValue("margin");
+  await expect(page.getByRole("tab", { name: "Map", exact: true })).toHaveAttribute("aria-selected", "true");
+  await page.goForward();
+  await expect(page.getByRole("heading", { name: "Historical Baselines" })).toBeVisible();
+  await layer.selectOption("method");
+  await expect(page.locator('[data-tour="vote-method-layer"]')).toBeVisible();
+  await page.getByLabel("Workspace state", { exact: true }).selectOption("MN");
+  await expect(page.getByRole("region", { name: "MN county results table" })).toContainText("Hennepin");
+  await expect(geography).toHaveValue("");
+  await expect(layer).toHaveValue("method");
+  expect(documents).toHaveLength(1);
+});
+
+test("an unavailable equipment deep link falls back without requesting a second geometry", async ({ page }) => {
+  const requests: string[] = [];
+  await page.route("**/*equipment-areas.geojson", route => {
+    requests.push(route.request().url());
+    return route.fulfill({ json: { features: [] } });
+  });
+  await openMap(page, "&mode=equipment");
+  await expect(page.getByLabel("Workspace map layer", { exact: true })).toHaveValue("winner");
+  await expect(page).toHaveURL(/mode=winner/);
+  expect(requests).toEqual([]);
+});
+
+test("a guided tour resumes the chosen step after a tab transition", async ({ page }) => {
+  await openMap(page);
+  await page.locator('[data-tour="tour-launch"]').click();
+  const step = page.getByLabel("Jump to tour step");
+  await expect(step.locator('option[value="tabs"]')).toContainText("Orientation:");
+  await step.selectOption("history-empty");
+  await expect(page.getByRole("heading", { name: "Historical Baselines" })).toBeVisible();
+  await expect(step).toHaveValue("history-empty");
+  await expect(step.locator("option:checked")).toContainText("History:");
+  await step.selectOption("map-controls");
+  await expect(page.locator('[data-tour="map-controls"]')).toBeVisible();
+  await expect(step).toHaveValue("map-controls");
+  await expect(step.locator("option:checked")).toContainText("Map:");
+});
+
+test("empty review and history views keep their advisory and availability messages", async ({ page }) => {
+  await page.goto("/?state=WI&tab=review");
+  const views = page.getByRole("tablist", { name: "Review Center views" });
+  await views.getByRole("tab", { name: /Screening/ }).click();
+  await expect(page.getByRole("region", { name: "Screening charts" })).toContainText(
+    "No statistical screening rows loaded for Wisconsin",
+  );
+  await views.getByRole("tab", { name: /Overview/ }).click();
+  await expect(page.getByRole("region", { name: "Screening charts" })).toHaveCount(0);
+  await page.goto("/?state=WI&tab=history");
+  await expect(page.getByText("No historical baseline rows loaded for Wisconsin")).toBeVisible();
+});
+
+test("results table keeps its filter when a row is pinned or cleared on the map", async ({ page }) => {
+  const manifests: URL[] = [];
+  await page.route("**/api/geography-manifests?*", async route => {
+    manifests.push(new URL(route.request().url()));
+    await route.fulfill({ json: { data: [] } });
+  });
+  await openMap(page);
+  const table = page.getByRole("region", { name: "WI county results table" });
+  const rows = table.locator("tbody tr");
+  await expect(rows).toHaveCount(2);
+  await table.locator("#result-search").fill("Waukesha");
+  await expect(rows).toHaveCount(1);
+  expect(manifests).toHaveLength(0);
+  await rows.getByRole("button", { name: "Inspect", exact: true }).click();
+  await expect(table.getByText("Selected From Map")).toBeVisible();
+  const detail = page.getByRole("region", { name: "WI local reporting unit detail map" });
+  await expect(detail).toContainText("Summary map remains active");
+  expect(manifests).toHaveLength(1);
+  expect(manifests[0].searchParams.get("state")).toBe("WI");
+  expect(manifests[0].searchParams.get("electionDate")).toBe("2024-11-05");
+  await table.getByRole("button", { name: "Clear selected county" }).click();
+  await expect(detail).toHaveCount(0);
+  await expect(table.locator("#result-search")).toHaveValue("Waukesha");
+  await table.locator("#result-search").clear();
+  await table.locator("#result-sort").selectOption("total");
+  await expect(rows.first().locator('[data-crm-field="jurisdictionName"]')).toHaveText("Dane");
+});
+
+test("API, rendered table, individual CSV and review packet agree county by county", async ({ page, request }) => {
+  const response = await request.get("/api/results?state=WI&level=county&year=2024&office=president");
+  expect(response.ok()).toBe(true);
+  const { data, meta } = await response.json() as { data: ResultRow[]; meta: { source: string } };
+  expect(meta.source).toBe("seed-fallback");
+  expect(data).toHaveLength(2);
+  await openMap(page);
+  const table = page.getByRole("region", { name: "WI county results table" });
+  await expect(table.locator("tbody tr")).toHaveCount(data.length);
+  for (const result of data) {
+    const row = table.locator(`[data-crm-jurisdiction="${result.jurisdictionCode}"]`);
+    const field = (name: string) => row.locator(`[data-crm-field="${name}"]`);
+    await expect(field("jurisdictionName")).toHaveText(result.jurisdictionName);
+    await expect(field("winner")).toHaveText(result.winner);
+    await expect(field("demVotes")).toHaveText(result.votes.Harris.toLocaleString("en-US"));
+    await expect(field("repVotes")).toHaveText(result.votes.Trump.toLocaleString("en-US"));
+    await expect(field("totalVotes")).toHaveText(result.totalVotes.toLocaleString("en-US"));
+    await expect(field("margin")).toHaveText(`${result.marginVotes.toLocaleString("en-US")} (${result.marginPct.toFixed(2)}%)`);
+    await expect(row).toContainText(result.sourceId);
+  }
+  await page.locator('summary[aria-label="More workspace sections"]').click();
+  await page.locator("#workspace-tab-exports").click();
+  const csvDownload = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Results CSV", exact: true }).click();
+  const csv = await csvDownload;
+  expect(csv.suggestedFilename()).toBe("wi-2024-president-results.csv");
+  const zipDownload = page.waitForEvent("download");
+  await page.locator('[data-tour="export-review-packet"]').click();
+  const packet = await zipDownload;
+  const zip = await JSZip.loadAsync(await readFile(await packet.path()));
+  const bytes = await readFile(await csv.path());
+  expect(await zip.file("results.csv")!.async("nodebuffer")).toEqual(bytes);
+  const expected = data.map(r => [r.jurisdictionName, r.winner, r.votes.Harris, r.votes.Trump, r.votes.Other,
+    r.totalVotes, r.marginVotes, r.marginPct, r.sourceId].map(value => `"${value}"`).join(","));
+  const [header, ...lines] = bytes.toString().trimEnd().split("\r\n");
+  expect(header).toBe('"jurisdiction","winner","harris","trump","other","total","margin_votes","margin_pct","source"');
+  expect(lines.sort()).toEqual(expected.sort());
+  expect(JSON.parse(await zip.file("review-packet-manifest.json")!.async("string")).rowCounts.results).toBe(data.length);
+});

@@ -170,6 +170,7 @@ test("confidence classification distinguishes exact, derived, proxy, and partial
   assert.equal(dataConfidenceForPath({ ...base, sourceParser: "officialPrecinctCountyAggregate" }), "derived");
   assert.equal(dataConfidenceForPath({ ...base, sourceParser: "wikipediaCountyPresidentialTable" }), "proxy");
   assert.equal(dataConfidenceForPath({ ...base, demVotes: null, sourceParser: "officialCountyWorkbook" }), "partial");
+  assert.equal(dataConfidenceForPath({ ...base, otherVotes: 1 }), "partial");
   assert.equal(snapshot(2024, 0, 0, 0).winner, "unavailable");
 });
 

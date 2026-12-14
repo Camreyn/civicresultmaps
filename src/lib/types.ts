@@ -59,14 +59,17 @@ export type SourceSummary = {
   status: "loaded" | "candidate" | "needs_data" | "superseded" | "documented_exclusion";
 };
 
+export type CoverageStatus = "verified" | "partial" | "unverified" | "unavailable" | "sample";
+
 export type CoverageSummary = {
   state: string;
   year: number;
-  expectedJurisdictions: number;
+  expectedJurisdictions: number | null;
   loadedJurisdictions: number;
   resultRows: number;
   sourceCount: number;
   validation: {
+    status: CoverageStatus;
     passed: boolean;
     warnings: string[];
     errors: string[];
@@ -114,6 +117,8 @@ export type CompletenessSummary = {
   status: "complete" | "review_ready" | "results_only" | "needs_sources" | "pending";
   gaps: string[];
 };
+
+export type StateCompletenessSummary = Omit<CompletenessSummary, "latestImportSummary" | "latestNativeImportSummary">;
 
 export type ImportRunSummary = {
   id: string;

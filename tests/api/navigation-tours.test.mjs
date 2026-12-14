@@ -52,7 +52,8 @@ assert.match(guidedTour, /civicresultmaps:guided-tour:/);
 assert.match(guidedTour, /tourStartEventName/);
 assert.match(guidedTour, /previousFocusRef/);
 assert.match(workspace, /launcher={false}/);
-assert.match(workspace, /tourChapterLabels/);
+assert.match(workspace, /buildWorkspaceTourSteps\(/);
+assert.match(workspace, /steps=\{workspaceTourSteps\}/);
 
 for (const target of [
   "equipment-index-hero",

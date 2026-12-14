@@ -1,5 +1,8 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
+import type { VoteMethodLayer } from "@/lib/vote-method-summary";
 import {
   Activity,
   BarChart3,
@@ -27,27 +30,34 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import type { ComponentType, CSSProperties, ReactNode, SVGProps } from "react";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { WorkspaceGuidedLinks } from "./workspace-guided-links";
-import { WorkspaceSourceCatalog } from "./workspace-source-catalog";
+import {
+  type ComponentType,
+  type CSSProperties,
+  type ReactNode,
+  type SVGProps,
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { WisconsinAuditReportNote } from "./wi-audit-report-note";
+import { workspaceTabSupportsHistoricalYear } from "@/lib/workspace-navigation";
+const KlimekFingerprint = dynamic(() => import("./klimek-fingerprint").then(mod => mod.KlimekFingerprint));
+const ShpilkinHistogram = dynamic(() => import("./shpilkin-histogram").then(mod => mod.ShpilkinHistogram));
+import { WorkspaceGuidedLinks } from "./workspace-guided-links";
 import { Eli5 } from "./eli5";
 import { GuidedTour, type TourStep } from "./guided-tour";
 import { ResultsExplorer } from "./results-explorer";
-import { KlimekFingerprint } from "./klimek-fingerprint";
-import { ShpilkinHistogram } from "./shpilkin-histogram";
 import { WorkspaceContextBar } from "./workspace-context-bar";
 import { WorkspaceLayoutBlockV2 } from "./workspace-layout-v2-blocks";
 import { WorkspaceLayoutGroupsV3 } from "./workspace-layout-v3-groups";
-import { rowsToCsv } from "@/lib/csv";
+import { coverageLabels } from "@/lib/result-coverage";
+import { candidateNamesForYear } from "@/lib/state-year-results";
 import type { SupportedPresidentialYear } from "@/lib/api-version";
 import { equipmentClusterDiagnostics } from "@/lib/equipment-diagnostics";
-import { candidateNamesForYear } from "@/lib/state-year-results";
-import {
-  type WorkspaceSectionId,
-  type WorkspaceTabId,
-} from "@/lib/workspace-layout";
+import type { WorkspaceSectionId, WorkspaceTabId } from "@/lib/workspace-layout";
 import {
   workspaceAccentForeground,
   workspaceViewportVisibilityAttributes,
@@ -61,15 +71,8 @@ import {
   workspaceProductionNodeV2,
   workspaceSectionStateV2 as workspaceSectionState,
 } from "@/lib/workspace-layout-v2-runtime";
-import type {
-  WorkspaceLayoutManifestV3,
-  WorkspaceProductionNodeV3,
-} from "@/lib/workspace-layout-v3";
-import {
-  workspaceLayoutSettingsV3,
-  workspaceRuntimeGroupsV3,
-} from "@/lib/workspace-layout-v3-runtime";
-import { workspaceTabSupportsHistoricalYear } from "@/lib/workspace-navigation";
+import type { WorkspaceLayoutManifestV3, WorkspaceProductionNodeV3 } from "@/lib/workspace-layout-v3";
+import { workspaceLayoutSettingsV3, workspaceRuntimeGroupsV3 } from "@/lib/workspace-layout-v3-runtime";
 import type {
   AnalysisIndicator,
   AdminSourceStatusSummary,
@@ -78,7 +81,6 @@ import type {
   ElectronicIntegrityStateSummary,
   ElectronicIntegrityRequestOperationSummary,
   SourceRecordsRequestOperationSummary,
-  SourceRecordsRequestSummary,
   EquipmentClusterDiagnostic,
   EquipmentRowSummary,
   HistoricalResultRowSummary,
@@ -91,6 +93,56 @@ import type {
   TurnoutRowSummary,
   VoteMethodRowSummary,
 } from "@/lib/types";
+import { buildWorkspaceTourSteps } from "./workspace/tour";
+import {
+  flagMethodologyGuides,
+  reviewerChecklist,
+  guidedWorkflowCards,
+  glossaryEntries,
+  methodologyGuides,
+} from "./workspace/guides";
+import {
+  indicatorLabel,
+  indicatorExplanation,
+  indicatorScopeLabel,
+  auditContextSummary,
+  denominatorContextSummary,
+  buildEvidenceReadinessDimensions,
+  buildFlagExplanation,
+  severityBucket,
+  countyLevelReviewIssue,
+} from "./workspace/review";
+import {
+  formatCapability,
+  statusLabel,
+  pct,
+  summaryValue,
+  hasNativeImport,
+  hasLegacyImport,
+  dateLabel,
+} from "./workspace/format";
+import {
+  adminStatusLabel,
+  adminQualityStatus,
+  adminFamilyWhy,
+  electronicQualityStatus,
+  electronicArtifactLabel,
+  evidenceStatusLabel,
+  buildDataNoteSections,
+} from "./workspace/data-notes";
+import { staticChartDiagnostic } from "./workspace/diagnostics";
+import { QualityBadge, ChartQualityNotice, ChartGate } from "./workspace/quality";
+import { DataNotesPanel, SourceProvenanceList, SourceProvenanceDetails } from "./workspace/sources";
+import { buildReportIssueUrl, buildRecordsResponseUrl } from "./workspace/issues";
+import { useHistorySelection } from "./workspace/history-selection";
+import { downloadBlob, downloadTextFile } from "./workspace/downloads";
+import type { ScreeningGraphType } from "./workspace/screening";
+
+const WorkspaceSourceCatalog = dynamic(() => import("./workspace-source-catalog").then(mod => mod.WorkspaceSourceCatalog));
+const ReviewScreening = dynamic(() => import("./workspace/screening").then(mod => mod.ReviewScreening));
+const HistorySummary = dynamic(() => import("./workspace/history").then(mod => mod.HistorySummary));
+const HistoryCharts = dynamic(() => import("./workspace/history").then(mod => mod.HistoryCharts));
+const noHistory: HistoricalResultRowSummary[] = [];
 
 type WorkspaceTabsProps = {
   countyVoteRaces: import("@/lib/county-vote-races").CountyVoteRace[];
@@ -100,13 +152,13 @@ type WorkspaceTabsProps = {
   countyLabel: string;
   electronicIntegrityStatus: ElectronicIntegrityStateSummary | undefined;
   electionYear: SupportedPresidentialYear;
+  historicalBroadSignalWarning?: string;
   electronicIntegrityRequests: ElectronicIntegrityRequestOperationSummary;
   sourceRecordsRequests: SourceRecordsRequestOperationSummary;
   equipmentExplorerEnabled: boolean;
   equipmentRows: EquipmentRowSummary[];
   securityIncidents: SecurityIncidentSummary[];
   historicalRows: HistoricalResultRowSummary[];
-  historicalBroadSignalWarning?: string;
   initialFips?: string;
   initialMapMode?: import("@/lib/workspace-navigation").WorkspaceMapMode;
   initialTab?: string;
@@ -119,7 +171,7 @@ type WorkspaceTabsProps = {
   layoutManifestV3?: WorkspaceLayoutManifestV3;
   reviewRows: ReviewRowSummary[];
   results: ResultRow[];
-  statewideResultRows: ResultRow[];
+  candidateTotals: [string, number][];
   selectedCompleteness: CompletenessSummary | undefined;
   selectedState: StateSummary | undefined;
   selectedStateCode: string;
@@ -128,153 +180,14 @@ type WorkspaceTabsProps = {
   totalVotes: number;
   turnoutRows: TurnoutRowSummary[];
   voteMethodRows: VoteMethodRowSummary[];
+  voteMethodCount: number;
+  voteMethodLayers: VoteMethodLayer[];
+  hasSecurityRecords: boolean;
 };
 
 type TabKey = WorkspaceTabId;
-type ScreeningGraphType = "voteShareScatter" | "dropoffHistogram";
-type HistoricalGraphType = "share" | "margin" | "movement" | "klimek" | "shpilkin";
-type ReviewView = "overview" | "tools" | "screening" | "indicators" | "methodology";
-type ChartQualityStatus = "ready" | "acknowledgement_required" | "blocked";
-type QualityBadgeStatus = "ready" | "partial" | "proxy" | "missing" | "blocked";
-type GraphReadinessStatus = "ready" | "partial" | "proxy" | "blocked";
-type ChartQualityDiagnostic = {
-  acknowledgementKey: string;
-  actionHref?: string;
-  actionLabel?: string;
-  checked: string[];
-  issues: string[];
-  readiness: GraphReadinessStatus;
-  rowCount: number;
-  status: ChartQualityStatus;
-  summary: string;
-  title: string;
-};
-type DataNoteSection = {
-  detail: string;
-  evidence: string;
-  key: string;
-  label: string;
-  status: QualityBadgeStatus;
-  why: string;
-};
-type EvidenceReviewDimension = {
-  detail: string;
-  label: string;
-  score: number;
-  status: QualityBadgeStatus;
-  why: string;
-};
-type FlagExplanation = {
-  auditContext: string;
-  denominatorContext: string;
-  formulaThreshold: string;
-  jurisdiction: string;
-  label: string;
-  missingEvidence: string[];
-  nextReviewAction: string;
-  normalExplanations: string;
-  priority: string;
-  scope: string;
-  sourceContext: string;
-  summary: string;
-  whyItAppeared: string;
-};
-type GuidedWorkflowCard = {
-  body: string;
-  key: string;
-  label: string;
-};
-type SourceDrawerPayload = {
-  authority: string;
-  caveats: string[];
-  category: string;
-  confidence: string;
-  endpoint: string;
-  localArtifact: string;
-  parser: string;
-  reportIssueHref: string;
-  sourceId: string;
-  sourceUrl: string;
-  status: string;
-  title: string;
-};
-type ExportPacketManifest = {
-  caveats: DataNoteSection[];
-  generatedAt: string;
-  indicatorSummary: {
-    flaggedAreas: number;
-    flaggedCountyCount: number;
-    indicatorCount: number;
-    indicatorTypes: string[];
-  };
-  issueLinks: {
-    dataIssue: string;
-    recordsResponse: string;
-    reviewIssue: string;
-    sourceRecordsResponse: string;
-  };
-  missingDataChecklist: DataNoteSection[];
-  readinessSummary: {
-    blockerCount: number;
-    label: string;
-    scorePct: number;
-  };
-  state: string;
-  stateName: string;
-  year: number;
-};
-type StateDataNoteOverride = Partial<Pick<DataNoteSection, "detail" | "evidence" | "status" | "why">> & {
-  key: DataNoteSection["key"];
-};
-type GlossaryEntry = {
-  definition: string;
-  term: string;
-};
-type ReviewerChecklistItem = {
-  item: string;
-};
-type WorkspaceTourContext = {
-  hasCoverage: boolean;
-  hasElectronicDraft: boolean;
-  hasElectronicRequestRows: boolean;
-  hasSourceRecordsDraft: boolean;
-  hasSourceRecordsRequestRows: boolean;
-  hasEquipmentRows: boolean;
-  hasHistoricalRows: boolean;
-  hasImportRuns: boolean;
-  hasResults: boolean;
-  hasReviewRows: boolean;
-  hasSources: boolean;
-  hasTurnoutRows: boolean;
-  hasVoteMethodRows: boolean;
-  stateName: string;
-};
-type TourFeature = {
-  build: (context: WorkspaceTourContext) => TourStep[];
-  key: string;
-};
-type MethodologySourceLink = {
-  detail: string;
-  href: string;
-  label: string;
-};
-type MethodologyGuide = {
-  caveat: string;
-  guide: string[];
-  id: string;
-  links: MethodologySourceLink[];
-  summary: string;
-  title: string;
-};
-type FlagMethodologyGuide = {
-  alternativeExplanations: string;
-  calculatedFrom: string;
-  id: string;
-  label: string;
-  threshold: string;
-  validation: string;
-};
 
+type ReviewView = "overview" | "tools" | "screening" | "indicators" | "methodology";
 const tabs: Array<{ icon: ComponentType<SVGProps<SVGSVGElement> & { size?: number }>; key: TabKey; label: string }> = [
   { icon: MapIcon, key: "map", label: "Map" },
   { icon: BarChart3, key: "review", label: "Review Center" },
@@ -322,2409 +235,6 @@ const reviewViewBySectionId = {
   methodology: "methodology",
 } as const;
 
-const flagMethodologyGuides: FlagMethodologyGuide[] = [
-  {
-    alternativeExplanations:
-      "Large and small reporting units can differ by population composition, urban or rural geography, campus or military populations, registration mix, vote method mix, or how local units are grouped.",
-    calculatedFrom:
-      "Vote-share correlation: computes Pearson correlation between local candidate vote count and that candidate's vote share across the county's imported local rows.",
-    id: "vote-share-pattern",
-    label: "Vote-share pattern",
-    threshold:
-      "Flags when either major candidate's absolute correlation is at least 0.35, after the county has at least 8 local rows.",
-    validation:
-      "Compare against precinct demographics, urban/rural split, vote method reporting, historical baselines, and the source workbook's reporting-unit definitions.",
-  },
-  {
-    alternativeExplanations:
-      "Split-ticket voting, uncontested or weak comparison races, candidate incumbency, local campaign effects, and undervotes can create real down-ballot gaps.",
-    calculatedFrom:
-      "Averages the percent gap between presidential votes and same-party comparison-contest votes across imported local rows.",
-    id: "average-down-ballot-difference",
-    label: "Average down-ballot difference",
-    threshold:
-      "Flags when the Democratic or Republican average gap reaches 6 percent. Vote-share-only imports do not emit this flag.",
-    validation:
-      "Check the comparison contest, undervote totals, local candidate strength, recount/canvas notes, and whether every local row has the same contest coverage.",
-  },
-  {
-    alternativeExplanations:
-      "Localized split-ticket behavior, incomplete comparison contests, small local rows, reporting-unit boundaries, or data-entry quirks can make individual rows look unusual.",
-    calculatedFrom:
-      "Counts local rows where same-party presidential-versus-comparison difference is at least 15 percent and the candidate has at least 100 votes in that row.",
-    id: "down-ballot-outliers",
-    label: "Down-ballot outliers",
-    threshold:
-      "Flags when outlier rows reach at least 3 rows or 5 percent of the county's imported local rows, whichever is larger. Vote-share-only imports do not emit this flag.",
-    validation:
-      "Open the source rows, check candidate and contest coverage, compare neighboring units, and look for official correction notes before drawing conclusions.",
-  },
-];
-
-const reviewerChecklist: ReviewerChecklistItem[] = [
-  { item: "Open the official source link or local artifact reference before sharing a finding." },
-  { item: "Check whether the relevant chart or table is ready, partial, proxy, missing, or blocked." },
-  { item: "Read the selected state's Data Notes and import caveats." },
-  { item: "Consider normal explanations such as geography, demographics, vote method, contest differences, and reporting-unit grouping." },
-  { item: "Compare against historical baselines, nearby jurisdictions, or official canvass notes when those records are available." },
-  { item: "Save the exact state, jurisdiction, chart/table name, source document, and date reviewed." },
-];
-
-const guidedWorkflowCards: GuidedWorkflowCard[] = [
-  {
-    body: "Start in Data Notes and Review Center, check readiness badges, inspect sources, then compare any advisory flags against normal explanations and missing evidence.",
-    key: "review-state-workflow",
-    label: "Review a state",
-  },
-  {
-    body: "Use Electronic Integrity or Source Records request drafts, verify the custodian, then send the request outside the app. Drafts are source-availability requests, not allegations.",
-    key: "public-records-request-workflow",
-    label: "Submit a public-records request",
-  },
-  {
-    body: "When an office replies, submit the response, file list, fee note, denial, redirect, or portal link through the GitHub response form for maintainer review.",
-    key: "government-response-workflow",
-    label: "Submit a government response",
-  },
-  {
-    body: "Use Report Data Issue or the Source Drawer issue link when a URL, artifact, parser, status, caveat, sourceId, or displayed row needs correction.",
-    key: "source-correction-workflow",
-    label: "Report a data/source issue",
-  },
-  {
-    body: "Use the Review Packet ZIP in Exports to share normalized CSV/JSON, sources, caveats, readiness, indicator summaries, missing-data checklists, and issue links.",
-    key: "review-packet-workflow",
-    label: "Export a review packet",
-  },
-];
-
-const glossaryEntries: GlossaryEntry[] = [
-  {
-    term: "Review row",
-    definition:
-      "A local reporting-unit row used for screening charts, usually precinct, ward, municipality, or county depending on the source.",
-  },
-  {
-    term: "Turnout denominator",
-    definition:
-      "The registered-voter count used under ballots cast when calculating turnout. Timing and active/inactive voter rules can change comparisons.",
-  },
-  {
-    term: "Comparison contest",
-    definition:
-      "A same-row down-ballot race used to compare presidential votes against another contest such as U.S. Senate or Governor.",
-  },
-  {
-    term: "Source tier",
-    definition:
-      "A compact lineage label describing whether rows came from native official imports, legacy bundles, mixed imports, seed fallback, or pending data.",
-  },
-  {
-    term: "Native import",
-    definition:
-      "A source-first parser built for current official artifacts and promoted through the app's ETL validation path.",
-  },
-  {
-    term: "Legacy import",
-    definition:
-      "Rows imported from older static app-data bundles. Useful context, but less source-first than native official imports.",
-  },
-  {
-    term: "Proxy chart",
-    definition:
-      "A chart that substitutes a weaker available variable because the preferred source field is missing.",
-  },
-  {
-    term: "Advisory flag",
-    definition:
-      "A triage marker that says a pattern deserves human review. It is not proof of fraud, tampering, or misconduct.",
-  },
-  {
-    term: "Vote-share correlation",
-    definition:
-      "A Pearson correlation check between local candidate vote count and that candidate's vote share across imported local rows.",
-  },
-  {
-    term: "Down-ballot difference",
-    definition:
-      "The same-party gap between presidential votes and a comparison contest in the same reporting unit.",
-  },
-];
-
-const githubIssueUrl = "https://github.com/Camreyn/civicresultmaps/issues/new";
-const githubDataReviewTemplate = "data-review.yml";
-const githubRecordsResponseTemplate = "records-response.yml";
-
-const tourFeatureRegistry: TourFeature[] = [
-  {
-    key: "workspace",
-    build: (context) => [
-      {
-        body: "Use these tabs as the main workspace. The tour will switch tabs for you and point at the important controls.",
-        id: "tabs",
-        target: "[data-tour='tab-bar']",
-        title: "Start with the workspace tabs",
-      },
-      {
-        body: `Pick a state here. The rest of the page reloads around ${context.stateName}'s results, source records, and data status.`,
-        fallbackTarget: "[data-tour='workspace']",
-        id: "states",
-        target: "[data-tour='state-sidebar']",
-        title: "Choose a state",
-      },
-      {
-        body: "These compact badges summarize the selected state's data families at a glance: results, sources, map, review rows, turnout, and historical coverage. Loaded, partial, and missing describe what the app can currently show.",
-        fallbackTarget: "[data-tour='state-sidebar']",
-        id: "state-badges",
-        target: "[data-tour='selected-state-badges']",
-        title: "Read state data badges",
-      },
-      {
-        body: "Use this legend when scanning states. A full marker means loaded, a warning marker means partial, and a missing marker means the app is still waiting on that data family.",
-        fallbackTarget: "[data-tour='state-sidebar']",
-        id: "state-badge-legend",
-        target: "[data-tour='state-data-legend']",
-        title: "Decode badge status",
-      },
-      {
-        body: context.hasCoverage
-          ? "This summary shows national loading progress and the broad readiness posture before you drill into one state."
-          : "National loading progress appears here when the coverage summary is available.",
-        fallbackTarget: "[data-tour='workspace']",
-        id: "overview",
-        target: ".national-overview",
-        title: "Check national coverage",
-      },
-      {
-        body: "The Readiness page is the wider audit dashboard. It lists parser coverage, source status, validation counts, and blockers across states.",
-        fallbackTarget: "[data-tour='workspace']",
-        id: "readiness-link",
-        target: "[data-tour='readiness-link']",
-        title: "Open the readiness dashboard",
-      },
-      {
-        body: "Data Notes explain what is present, what is partial, and why missing pieces are not loaded yet. This is the first stop before interpreting a map or chart.",
-        fallbackTarget: "[data-tour='workspace']",
-        id: "data-notes",
-        target: "[data-tour='data-notes']",
-        title: "Start with Data Notes",
-      },
-      {
-        body: "If a value, caveat, source, or status looks wrong, this link opens a prefilled GitHub issue so reviewers can report the exact thing to check.",
-        fallbackTarget: "[data-tour='data-notes']",
-        id: "report-data-issue",
-        target: "[data-tour='report-data-issue']",
-        title: "Report data issues",
-      },
-    ],
-  },
-  {
-    key: "map",
-    build: (context) => [
-      {
-        body: context.hasResults
-          ? "Winner, Margin, Votes, and Method change how the map is shaded. The readout next to the buttons updates when you hover or select a boundary."
-          : "Map controls appear here once certified result rows are loaded for the selected state.",
-        fallbackTarget: "[data-tour='map-panel']",
-        id: "map-controls",
-        tab: "map",
-        target: "[data-tour='map-controls']",
-        title: "Change the map mode",
-      },
-      ...(context.hasVoteMethodRows
-        ? [
-            {
-              body: "Select Method to shade counties by EAC-reported participation method, such as mail votes or in-person early voting. It is participation data, not a candidate-by-method breakdown.",
-              fallbackTarget: "[data-tour='map-controls']",
-              id: "vote-method-layer",
-              tab: "map" as const,
-              target: "[data-tour='method-mode-button']",
-              title: "Use the vote-method layer",
-            },
-          ]
-        : []),
-      ...(context.hasResults
-        ? [
-            {
-              body: "Click or keyboard-select a county to pin it. Blue and red come from the loaded winner; intensity comes from margin or vote volume depending on the mode.",
-              fallbackTarget: "[data-tour='map-panel']",
-              id: "map",
-              tab: "map" as const,
-              target: "[data-tour='county-map']",
-              title: "Read the county map",
-            },
-            {
-              body: "This drawer is the receipt for the selected place: candidate votes, winner margin, source link, and advisory indicators when they exist.",
-              fallbackTarget: "[data-tour='map-panel']",
-              id: "drawer",
-              tab: "map" as const,
-              target: "[data-tour='jurisdiction-drawer']",
-              title: "Inspect one jurisdiction",
-            },
-            {
-              body: "The table is the same data as the map in spreadsheet form. Sort by margin or vote total, filter by name, and jump back to a source record.",
-              fallbackTarget: "[data-tour='map-panel']",
-              id: "results-table",
-              tab: "map" as const,
-              target: "[data-tour='results-table']",
-              title: "Use the results table",
-            },
-          ]
-        : []),
-    ],
-  },
-  {
-    key: "review",
-    build: (context) =>
-      context.hasReviewRows
-        ? [
-            {
-              body: "The Review Center collects advisory indicators. These are triage prompts for human review, not claims by themselves.",
-              fallbackTarget: "[data-tour='review-panel']",
-              id: "review",
-              reviewView: "overview",
-              tab: "review",
-              target: "[data-tour='review-overview']",
-              title: "Review flagged patterns",
-            },
-            {
-              body: "The Evidence Review Toolkit shows whether this state has enough source-backed inputs for responsible advisory review. Treat the score as readiness, not risk or proof.",
-              fallbackTarget: "[data-tour='review-panel']",
-              id: "evidence-toolkit",
-              reviewView: "tools",
-              tab: "review",
-              target: "[data-tour='evidence-toolkit']",
-              title: "Open the evidence toolkit",
-            },
-            {
-              body: "The readiness score combines certified results, source provenance, local review rows, comparison contests, turnout denominators, geometry, history, and audit/CVR/equipment context. Low score means collect evidence before interpreting flags.",
-              fallbackTarget: "[data-tour='evidence-toolkit']",
-              id: "evidence-readiness-score",
-              reviewView: "tools",
-              tab: "review",
-              target: "[data-tour='evidence-readiness-score']",
-              title: "Check review readiness first",
-            },
-            {
-              body: "The flag explainability panel links top advisory flags to source context, denominator context, audit context, and remaining evidence needs. Use it to decide the next source check, not to declare conclusions.",
-              fallbackTarget: "[data-tour='evidence-toolkit']",
-              id: "flag-explainability-panel",
-              reviewView: "tools",
-              tab: "review",
-              target: "[data-tour='flag-explainability-panel']",
-              title: "Explain flags before escalating",
-            },
-            {
-              body: "This guide is the table of contents for advisory flags. It explains how Vote-Share Pattern, Down-ballot Difference, and Down-ballot Outliers are calculated and what normal explanations to check first.",
-              fallbackTarget: "[data-tour='review-panel']",
-              id: "flag-guide",
-              reviewView: "methodology",
-              tab: "review",
-              target: "[data-tour='flag-guide']",
-              title: "Use the flag guide",
-            },
-            {
-              body: "The scatterplot compares local vote totals against vote share. Outliers are places worth inspecting against sources and local context.",
-              fallbackTarget: "[data-tour='review-panel']",
-              id: "scatter",
-              reviewView: "screening",
-              tab: "review",
-              target: "[data-tour='review-scatter']",
-              title: "Read the vote-share scatterplot",
-            },
-            {
-              body: "When the app detects missing rows, partial coverage, fragile counts, or unreconciled source context, charts are faded until the user acknowledges those limits. The listed reasons are specific to the selected chart.",
-              fallbackTarget: "[data-tour='review-scatter']",
-              id: "chart-caveat-gate",
-              reviewView: "screening",
-              skipIfMissing: true,
-              tab: "review",
-              target: "[data-tour='chart-caveat-gate']",
-              title: "Acknowledge chart caveats",
-            },
-            {
-              body: "The drop-off histogram buckets local drop-off values. It is useful for seeing whether a pattern is isolated or appears across many rows.",
-              fallbackTarget: "[data-tour='review-panel']",
-              id: "dropoff",
-              reviewView: "screening",
-              tab: "review",
-              target: "[data-tour='review-dropoff']",
-              title: "Read the drop-off histogram",
-            },
-            {
-              body: "Use this issue link when a review chart, flag, or row looks off. It includes the selected state and review context so a follow-up can start from the right source family.",
-              fallbackTarget: "[data-tour='review-panel']",
-              id: "report-review-issue",
-              tab: "review",
-              target: "[data-tour='report-review-issue']",
-              title: "Report review findings carefully",
-            },
-          ]
-        : [
-            {
-              body: `${context.stateName} does not currently have statistical screening rows loaded, so the tour stops at the empty-state panel instead of highlighting missing charts.`,
-              fallbackTarget: "[data-tour='workspace']",
-              id: "review-empty",
-              tab: "review",
-              target: "[data-tour='review-panel']",
-              title: "Review coverage depends on rows",
-            },
-            {
-              body: "The Evidence Review Toolkit still works when charts are missing. It shows which source families are blocking responsible advisory review and what evidence to collect next.",
-              fallbackTarget: "[data-tour='review-panel']",
-              id: "evidence-toolkit-empty",
-              reviewView: "tools",
-              tab: "review",
-              target: "[data-tour='evidence-toolkit']",
-              title: "Use tools before charts are ready",
-            },
-            {
-              body: "Even when charts are not loaded, the Data Notes and Source Planner explain why. Missing review rows usually means the state still needs lower-level official data before advisory charts can be shown.",
-              fallbackTarget: "[data-tour='workspace']",
-              id: "review-empty-data-notes",
-              tab: "review",
-              target: "[data-tour='data-notes']",
-              title: "Check why review is missing",
-            },
-          ],
-  },
-  {
-    key: "history",
-    build: (context) =>
-      context.hasHistoricalRows || context.hasReviewRows || context.hasTurnoutRows
-        ? [
-            {
-              body: context.hasHistoricalRows
-                ? "Historical charts compare older results. The Klimek and Shpilkin workbenches separately use selected-election review and turnout rows when those inputs are available."
-                : "Historical baselines are not loaded, but the Klimek and Shpilkin workbenches can still use the selected election's review and turnout rows.",
-              fallbackTarget: "[data-tour='history-panel']",
-              id: "history",
-              tab: "history",
-              target: "[data-tour='history-charts']",
-              title: "Compare historical baselines",
-            },
-            {
-              body: context.hasReviewRows || context.hasTurnoutRows
-                ? "The Klimek meta-chart intersects exact turnout and winner-share points with aligned marginal histograms. The Shpilkin workbench exposes each distribution separately. Treat every shape as a prompt for source review, not a conclusion."
-                : "Fingerprint views require compatible vote-share and turnout inputs for the same reporting units.",
-              fallbackTarget: "[data-tour='history-panel']",
-              id: "fingerprints",
-              tab: "history",
-              target: "[data-tour='history-klimek']",
-              title: "Use diagnostic graph views carefully",
-            },
-          ]
-        : [
-            {
-              body: `${context.stateName} does not currently have historical baseline rows loaded, so this tour step points to the empty-state panel.`,
-              fallbackTarget: "[data-tour='workspace']",
-              id: "history-empty",
-              tab: "history",
-              target: "[data-tour='history-panel']",
-              title: "Historical coverage depends on rows",
-            },
-          ],
-  },
-  {
-    key: "electronic",
-    build: (context) => [
-      {
-        body: "Electronic Integrity tracks records needed to reconcile electronic outputs against official totals, paper or audit evidence, and custody records. Missing rows mean records still need to be requested or loaded, not that misconduct occurred.",
-        fallbackTarget: "[data-tour='workspace']",
-        id: "electronic-integrity",
-        tab: "electronic",
-        target: "[data-tour='electronic-integrity']",
-        title: "Open the electronic records workflow",
-      },
-      {
-        body: "Start with the Request guide. It explains what the records request asks for, normal outcomes such as fees or redirects, and why sending a request is not an allegation.",
-        fallbackTarget: "[data-tour='electronic-integrity']",
-        id: "request-guide",
-        tab: "electronic",
-        target: "[data-tour='request-guide-button']",
-        title: "Read the request guide first",
-      },
-      ...(context.hasElectronicRequestRows
-        ? [
-            {
-              body: "This banner appears when the selected state has records requests that need review. Use it to open the guide or jump into the prepared request draft.",
-              fallbackTarget: "[data-tour='electronic-integrity']",
-              id: "request-queue",
-              tab: "electronic" as const,
-              target: "[data-tour='request-attention-banner']",
-              title: "Find requests that need review",
-            },
-          ]
-        : []),
-      ...(context.hasElectronicDraft
-        ? [
-            {
-              body: "Use Copy email draft when you want to paste the request into your own email account or records portal. Review the recipient and custodian before sending.",
-              fallbackTarget: "[data-tour='request-draft-panel']",
-              id: "copy-request-email",
-              tab: "electronic" as const,
-              target: "[data-tour='request-copy-email']",
-              title: "Copy the request email text",
-            },
-          ]
-        : []),
-      ...(context.hasSourceRecordsRequestRows
-        ? [
-            {
-              body: "Source-records requests are separate from electronic-integrity evidence requests. The app prepares the draft and packet context here; you verify the custodian, send it yourself, and submit replies through the response form.",
-              fallbackTarget: "[data-tour='electronic-integrity']",
-              id: "source-records-request-draft",
-              tab: "electronic" as const,
-              target: "[data-tour='source-records-request-draft']",
-              title: "Use the separate source-records flow",
-            },
-          ]
-        : []),
-      ...(context.hasElectronicRequestRows
-        ? [
-            {
-              body: "After an office replies, use this GitHub form to submit the response, files, portal link, fee estimate, denial, redirect, or follow-up notes so maintainers can verify and load the source evidence.",
-              fallbackTarget: "[data-tour='request-draft-panel']",
-              id: "submit-records-response",
-              tab: "electronic" as const,
-              target: "[data-tour='request-submit-response']",
-              title: "Submit received records or replies",
-            },
-          ]
-        : []),
-    ],
-  },
-  {
-    key: "planner",
-    build: () => [
-      {
-        body: "The Source Planner shows which data families are ready, pending, or waiting on better source files for the selected state.",
-        fallbackTarget: "[data-tour='workspace']",
-        id: "planner",
-        tab: "planner",
-        target: "[data-tour='source-planner']",
-        title: "Check source readiness",
-      },
-    ],
-  },
-  {
-    key: "data",
-    build: (context) => [
-      {
-        body: context.hasSources
-          ? "Data and Sources is the bibliography. Open official links, review parser names, and confirm whether a source is loaded or still a candidate."
-          : "Source records appear here when an imported source package is available for the selected state.",
-        fallbackTarget: "[data-tour='data-sources']",
-        id: "sources",
-        tab: "data",
-        target: "[data-tour='source-links']",
-        title: "Trace numbers back to sources",
-      },
-      {
-        body: context.hasVoteMethodRows
-          ? "Vote Methods summarizes EAC participation-method rows. These values can also be viewed as a county map layer from the Map tab."
-          : `${context.stateName} does not currently have normalized EAC vote-method rows loaded, so the Method map step is skipped for this state.`,
-        fallbackTarget: "[data-tour='data-sources']",
-        id: "vote-method-summary",
-        tab: "data",
-        target: "[data-tour='vote-method-summary']",
-        title: "Review vote methods",
-      },
-      {
-        body: context.hasEquipmentRows
-          ? "Equipment summarizes county-level administration context such as vendor, voting system, tabulation, paper record, and poll-book fields."
-          : `${context.stateName} does not currently have normalized equipment context rows loaded.`,
-        fallbackTarget: "[data-tour='data-sources']",
-        id: "equipment-context",
-        tab: "data",
-        target: "[data-tour='equipment-context']",
-        title: "Check equipment context",
-      },
-      {
-        body: "Candidate-by-method needs an official source that reports candidate totals split by ballot method. The current EAC method rows describe how people voted, not who each method selected.",
-        fallbackTarget: "[data-tour='vote-method-summary']",
-        id: "candidate-method-note",
-        tab: "data",
-        target: "[data-tour='candidate-method-note']",
-        title: "Separate candidate by method",
-      },
-    ],
-  },
-  {
-    key: "methodology",
-    build: () => [
-      {
-        body: "Methodology explains what the app is allowed to claim, what the indicators mean, and what should not be overinterpreted.",
-        fallbackTarget: "[data-tour='workspace']",
-        id: "methodology",
-        tab: "methodology",
-        target: "[data-tour='methodology']",
-        title: "Read the methodology",
-      },
-      {
-        body: "The reviewer checklist and glossary are the public-review rules of the road. Use them before sharing or escalating anything from a flag or chart.",
-        fallbackTarget: "[data-tour='methodology']",
-        id: "reviewer-checklist",
-        tab: "methodology",
-        target: "[data-tour='reviewer-checklist']",
-        title: "Use the reviewer checklist",
-      },
-      {
-        body: "Guided Workflows keeps the main reviewer paths in the tour: review a state, request records, submit government responses, report source corrections, and export a review packet.",
-        fallbackTarget: "[data-tour='methodology']",
-        id: "guided-workflows",
-        tab: "methodology",
-        target: "[data-tour='guided-workflows']",
-        title: "Follow guided workflows",
-      },
-    ],
-  },
-  {
-    key: "exports",
-    build: () => [
-      {
-        body: "Export buttons create browser-side CSVs from the selected state, and the API list gives direct JSON endpoints for external checks.",
-        fallbackTarget: "[data-tour='workspace']",
-        id: "exports",
-        tab: "exports",
-        target: "[data-tour='exports']",
-        title: "Export data or use the API",
-      },
-      {
-        body: "Use Export a review packet when a reviewer needs the shareable ZIP with CSV/JSON data, source manifest, caveats, readiness summary, indicator summary, missing-data checklist, and issue links.",
-        fallbackTarget: "[data-tour='exports']",
-        id: "export-review-packet",
-        tab: "exports",
-        target: "[data-tour='export-review-packet']",
-        title: "Export a review packet",
-      },
-    ],
-  },
-  {
-    key: "imports",
-    build: (context) => [
-      {
-        body: context.hasImportRuns
-          ? "Import Runs show when ETL promotion happened and whether it finished cleanly. This is useful for auditing freshness."
-          : "Import Runs will list ETL promotion history when a selected-state import run has been recorded.",
-        fallbackTarget: "[data-tour='workspace']",
-        id: "imports",
-        tab: "imports",
-        target: "[data-tour='import-runs']",
-        title: "Check import history",
-      },
-    ],
-  },
-  {
-    key: "support",
-    build: () => [
-      {
-        body: "The Support tab explains how contributions help with hosting, database costs, source collection, validation, and continued development.",
-        fallbackTarget: "[data-tour='workspace']",
-        id: "support",
-        tab: "support",
-        target: "[data-tour='support-card']",
-        title: "Support the project",
-      },
-    ],
-  },
-];
-
-const tourChapterLabels: Record<string, string> = {
-  workspace: "Orientation",
-  map: "Map",
-  review: "Review",
-  history: "History",
-  electronic: "Records",
-  planner: "Sources",
-  data: "Data",
-  methodology: "Method",
-  exports: "Exports",
-  imports: "Imports",
-  support: "Support",
-};
-
-function buildWorkspaceTourSteps(context: WorkspaceTourContext) {
-  return tourFeatureRegistry.flatMap((feature) => feature.build(context).map((step) => ({
-    ...step,
-    chapter: tourChapterLabels[feature.key] ?? "Workspace",
-  })));
-}
-
-const methodologyGuides: MethodologyGuide[] = [
-  {
-    caveat: "A scatterplot can show places that deserve audit follow-up, but it cannot prove tampering. Confirm any pattern against official canvass rows, reporting-unit definitions, recount/audit records, and local election administration notes.",
-    guide: [
-      "Use the vote-share scatterplot to find local reporting units where candidate share is unusual for the number of votes reported.",
-      "Check whether outliers are explained by normal geography, precinct size, campus or military populations, late-counted ballot groups, or reporting-unit aggregation.",
-      "Escalate only when a pattern survives source reconciliation and appears inconsistent with official canvass, audit, or recount records.",
-    ],
-    id: "vote-share-scatterplot",
-    links: [
-      {
-        detail: "Federal voting-system standards and NIST voting-program context",
-        href: "https://www.nist.gov/itl/voting",
-        label: "NIST Voting Program",
-      },
-      {
-        detail: "Federal voting-system certification standards",
-        href: "https://www.eac.gov/voting-equipment/voluntary-voting-system-guidelines",
-        label: "EAC Voluntary Voting System Guidelines",
-      },
-      {
-        detail: "Official collection of state and local voting-system reports",
-        href: "https://www.eac.gov/voting-equipment/voting-system-reports-collection",
-        label: "EAC Voting System Reports Collection",
-      },
-    ],
-    summary: "Use vote share versus vote count to find local rows that need source-level review.",
-    title: "Vote-share scatterplot",
-  },
-  {
-    caveat: "Drop-off can reflect ballot roll-off, undervotes, candidate-specific behavior, or reporting differences. Treat it as a comparison screen, not an accusation.",
-    guide: [
-      "Compare presidential votes with a same-row comparison contest where the source supports it.",
-      "Look for broad distribution shifts, isolated reporting units with extreme same-party drop-off, and mismatch between presidential and comparison-contest totals.",
-      "Verify that the comparison contest is valid for the same geography and ballot population before treating a drop-off pattern as meaningful.",
-    ],
-    id: "dropoff-histogram",
-    links: [
-      {
-        detail: "Official voting-system testing and certification program",
-        href: "https://www.eac.gov/election-technology/testing-certification-program-tc",
-        label: "EAC Testing and Certification",
-      },
-      {
-        detail: "Federal voting standards and cybersecurity research context",
-        href: "https://www.nist.gov/itl/voting",
-        label: "NIST Voting Program",
-      },
-      {
-        detail: "Voting-system anomaly reporting and formal investigation records",
-        href: "https://www.eac.gov/voting-equipment/quality-monitoring-program",
-        label: "EAC Quality Monitoring Program",
-      },
-    ],
-    summary: "Use presidential-versus-comparison drop-off to find unusual contest-to-contest movement.",
-    title: "Drop-off histogram",
-  },
-  {
-    caveat: "Turnout screens are only as good as their denominator. Do not compare jurisdictions until registration timing, same-day registration, inactive voters, and ballot-count definitions are understood.",
-    guide: [
-      "Check whether turnout uses registered voters, voting-eligible population, or another denominator.",
-      "Flag impossible or near-impossible turnout values first, then inspect high-turnout clusters against source notes and local registration rules.",
-      "Use turnout anomalies to request audit records, ballot accounting, or denominator clarification rather than to infer candidate effects directly.",
-    ],
-    id: "turnout-registration",
-    links: [
-      {
-        detail: "Official EAVS data and codebook source for turnout and participation fields",
-        href: "https://www.eac.gov/research-and-data/datasets-codebooks-and-surveys",
-        label: "EAC Datasets, Codebooks, and Surveys",
-      },
-      {
-        detail: "Federal voting-system guidance and research context",
-        href: "https://www.nist.gov/itl/voting",
-        label: "NIST Voting Program",
-      },
-      {
-        detail: "Voting-system quality monitoring and anomaly reporting",
-        href: "https://www.eac.gov/voting-equipment/quality-monitoring-program",
-        label: "EAC Quality Monitoring Program",
-      },
-    ],
-    summary: "Use turnout and registration denominators to find accounting questions before candidate-level claims.",
-    title: "Turnout and registration checks",
-  },
-  {
-    caveat: "Historical movement is context, not evidence by itself. Large shifts can be real and should be checked against demographic, turnout, candidate, redistricting, and reporting-unit changes.",
-    guide: [
-      "Compare the current result with prior years at the same geography whenever possible.",
-      "Prioritize counties or local units with large movement plus other independent flags, such as source reconciliation gaps or unusual drop-off.",
-      "Check whether boundaries, reporting units, party coalitions, ballot access, and turnout composition changed before escalating.",
-    ],
-    id: "historical-baselines",
-    links: [
-      {
-        detail: "Official federal voting and election-administration datasets",
-        href: "https://www.eac.gov/research-and-data/datasets-codebooks-and-surveys",
-        label: "EAC Datasets, Codebooks, and Surveys",
-      },
-      {
-        detail: "Official state/local voting-system reports posted by EAC",
-        href: "https://www.eac.gov/voting-equipment/voting-system-reports-collection",
-        label: "EAC Voting System Reports Collection",
-      },
-      {
-        detail: "Federal voting-system standards and research context",
-        href: "https://www.nist.gov/itl/voting",
-        label: "NIST Voting Program",
-      },
-    ],
-    summary: "Use prior elections to separate normal political movement from rows needing review.",
-    title: "Historical baseline movement",
-  },
-  {
-    caveat: "A Klimek-style fingerprint is drawn only where vote share and turnout can be paired for the same canonical county or exact reporting-unit identity. Missing matches are a data limitation, not evidence.",
-    guide: [
-      "Use a true vote fingerprint only when candidate share and turnout percentage are available for the same reporting units.",
-      "Look for dense bands, tails, or clusters that combine very high turnout with one-sided vote share, then verify against source denominators.",
-      "Compare the scatterplot with its aligned marginal histograms, but remember that bucket width changes the density cue rather than the exact point coordinates.",
-    ],
-    id: "klimek-fingerprint",
-    links: [
-      {
-        detail: "Official EAC source family for turnout and participation denominators",
-        href: "https://www.eac.gov/research-and-data/datasets-codebooks-and-surveys",
-        label: "EAC Datasets, Codebooks, and Surveys",
-      },
-      {
-        detail: "Voting-system standards and election-technology research context",
-        href: "https://www.nist.gov/itl/voting",
-        label: "NIST Voting Program",
-      },
-      {
-        detail: "Official voting-system quality monitoring and anomaly records",
-        href: "https://www.eac.gov/voting-equipment/quality-monitoring-program",
-        label: "EAC Quality Monitoring Program",
-      },
-    ],
-    summary: "Use exact-identity vote fingerprints cautiously to compare the loaded winner's vote share with turnout.",
-    title: "Klimek-style fingerprints",
-  },
-  {
-    caveat: "Shpilkin-style views are sensitive to binning, geography size, candidate choice, source coverage, and turnout definition. They describe distribution shape; official audits and source reconciliation are still required before drawing conclusions.",
-    guide: [
-      "Choose candidate share or turnout, then compare vote-weighted and equal-unit views at 1%, 2%, 5%, and 10% bucket widths.",
-      "Compare state-by-county, state-by-local-unit, and canonically selected county-by-local-unit scopes without assuming unlike reporting grains are comparable.",
-      "Use a durable pattern to guide source checks and document requests: denominator definitions, ballot accounting, audit reports, recount records, and official canvass detail.",
-    ],
-    id: "shpilkin-diagnostics",
-    links: [
-      {
-        detail: "Official voting-system reports and studies submitted to EAC",
-        href: "https://www.eac.gov/voting-equipment/voting-system-reports-collection",
-        label: "EAC Voting System Reports Collection",
-      },
-      {
-        detail: "Official EAC data and survey source family for turnout context",
-        href: "https://www.eac.gov/research-and-data/datasets-codebooks-and-surveys",
-        label: "EAC Datasets, Codebooks, and Surveys",
-      },
-      {
-        detail: "Federal voting-system standards and research context",
-        href: "https://www.nist.gov/itl/voting",
-        label: "NIST Voting Program",
-      },
-    ],
-    summary: "Use vote-share and turnout distribution shapes to prioritize source-level verification.",
-    title: "Shpilkin-style distribution histograms",
-  },
-];
-
-function formatCapability(key: string) {
-  return key.replace(/([A-Z])/g, " $1").replace(/^./, (letter) => letter.toUpperCase());
-}
-
-function statusLabel(value: boolean | undefined) {
-  return value ? "Available" : "Pending";
-}
-
-function indicatorLabel(type: string) {
-  return type.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
-function indicatorExplanation(type: string) {
-  if (type.includes("margin")) {
-    return "Margin-related indicators compare the size of the local winner margin against the imported review metrics.";
-  }
-
-  if (type.includes("turnout")) {
-    return "Turnout indicators should be read against the state source denominator and any local reporting notes.";
-  }
-
-  if (type.includes("vote") || type.includes("share")) {
-    return "Vote-share indicators highlight unusual candidate-share or total-vote patterns for human review.";
-  }
-
-  if (type.includes("missing")) {
-    return "Missing-data indicators mean a required input was absent or could not be reconciled in the imported bundle.";
-  }
-
-  return "This advisory indicator marks a pattern from the imported review data that deserves human review.";
-}
-
-
-function indicatorScopeLabel(indicator: AnalysisIndicator) {
-  if (indicator.level === "city") {
-    return "Major city";
-  }
-  if (indicator.level === "rest_of_county") {
-    return "Rest of county";
-  }
-  return indicator.level === "county" ? "County" : indicator.level;
-}
-
-function auditContextSummary(indicator: AnalysisIndicator) {
-  const audit = indicator.metrics.auditContext as
-    | {
-        aggregateAuditResults?: {
-          finalEquipmentErrorRate?: string;
-          locallyReportedPotentialEquipmentIssueErrors?: number;
-          perUnitOutcomeStatus?: string;
-          percentageCorrection?: {
-            fiveErrors: { reportedPercent: string; recalculatedDisplay: string };
-          };
-        } | null;
-        auditedBallots?: number;
-        caveat?: string;
-        matchedSelectionRows?: number;
-        sourceUrl?: string;
-        statewideFinding?: string;
-        topEquipment?: string[];
-      }
-    | undefined
-    | null;
-
-  if (!audit) {
-    return "No audit context loaded for this indicator.";
-  }
-
-  const equipment = audit.topEquipment?.length ? ` Equipment: ${audit.topEquipment.join(" - ")}.` : "";
-  const aggregate = audit.aggregateAuditResults
-    ? ` Statewide WEC audit context: final equipment error rate ${audit.aggregateAuditResults.finalEquipmentErrorRate ?? "not reported"}; ${audit.aggregateAuditResults.locallyReportedPotentialEquipmentIssueErrors ?? 0} reported potential equipment-issue errors were reviewed as partially or completely human-factor issues.`
-    : "";
-  const correction = audit.aggregateAuditResults?.percentageCorrection?.fiveErrors;
-  const correctionNote = correction
-    ? ` Report percentage correction: WEC printed ${correction.reportedPercent} for the five cases, which is incorrect; recalculating from its stated counts gives ${correction.recalculatedDisplay}. This is not a newly discovered candidate-vote error.`
-    : "";
-  const caveat = audit.caveat ? ` ${audit.caveat}` : " WEC report gives statewide findings, not per-unit discrepancy outcomes.";
-  const scope = audit.matchedSelectionRows
-    ? `${audit.matchedSelectionRows.toLocaleString()} WEC audit selection row${audit.matchedSelectionRows === 1 ? "" : "s"}; ${(audit.auditedBallots ?? 0).toLocaleString()} audited ballots.${equipment}`
-    : "No WEC audit selected reporting units matched this review scope.";
-  return `${scope}${aggregate}${correctionNote}${caveat}`;
-}
-
-function denominatorContextSummary(indicator: AnalysisIndicator) {
-  const denominator = indicator.metrics.denominatorContext as
-    | {
-        ballotModeContext?: string;
-        defaultTurnoutDenominator?: string;
-        missingDenominator?: string;
-      }
-    | undefined
-    | null;
-
-  if (!denominator) {
-    return "No denominator caveat loaded.";
-  }
-
-  return `${denominator.defaultTurnoutDenominator ?? "Turnout denominator not recorded"}. ${denominator.missingDenominator ?? ""}`.trim();
-}
-
-function readinessStatus(score: number): QualityBadgeStatus {
-  if (score >= 0.9) return "ready";
-  if (score >= 0.5) return "partial";
-  if (score > 0) return "proxy";
-  return "missing";
-}
-
-function readinessGateLabel(score: number, blockerCount: number) {
-  if (blockerCount > 0 && score < 0.5) return "Blocked for responsible flag review";
-  if (score >= 0.8 && blockerCount === 0) return "Strong review support";
-  if (score >= 0.55) return "Partial review support";
-  if (score > 0) return "Weak review support";
-  return "Waiting on source data";
-}
-
-function scoreFromNote(note: DataNoteSection | undefined) {
-  if (!note) return 0;
-  if (note.status === "ready") return 1;
-  if (note.status === "partial") return 0.55;
-  if (note.status === "proxy") return 0.35;
-  return 0;
-}
-
-function buildEvidenceReadinessDimensions(input: {
-  adminSourceStatus: AdminSourceStatusSummary | undefined;
-  coverage: CoverageSummary | null;
-  dataNotes: DataNoteSection[];
-  electronicIntegrityStatus: ElectronicIntegrityStateSummary | undefined;
-  historicalRows: HistoricalResultRowSummary[];
-  indicators: AnalysisIndicator[];
-  reviewRows: ReviewRowSummary[];
-  sourceRecordsRequestRows: SourceRecordsRequestSummary[];
-  sources: SourceSummary[];
-  turnoutRows: TurnoutRowSummary[];
-}) {
-  const noteByKey = new Map(input.dataNotes.map((note) => [note.key, note]));
-  const comparisonRows = input.reviewRows.filter((row) => row.demDropoff !== null || row.repDropoff !== null).length;
-  const sourceUrlGaps = input.sources.filter((source) => !source.sourceUrl.trim()).length;
-  const loadedElectronicArtifacts = input.electronicIntegrityStatus?.artifacts.filter((artifact) => artifact.status === "loaded").length ?? 0;
-  const requestRows = input.sourceRecordsRequestRows.length;
-  const adminFamiliesLoaded = [
-    input.adminSourceStatus?.audit?.status,
-    input.adminSourceStatus?.cvr?.status,
-    input.adminSourceStatus?.incidents?.status,
-    input.adminSourceStatus?.equipment?.status,
-  ].filter((status) => status === "loaded" || status === "partial").length;
-  const dimensions: EvidenceReviewDimension[] = [
-    {
-      detail: noteByKey.get("results")?.detail ?? "Certified result rows are not loaded.",
-      label: "Certified results",
-      score: scoreFromNote(noteByKey.get("results")),
-      status: noteByKey.get("results")?.status ?? "missing",
-      why: noteByKey.get("results")?.why ?? "Official results are the baseline for every review tool.",
-    },
-    {
-      detail: `${input.sources.length.toLocaleString()} source record${input.sources.length === 1 ? "" : "s"}; ${sourceUrlGaps.toLocaleString()} missing URL${sourceUrlGaps === 1 ? "" : "s"}.`,
-      label: "Source provenance",
-      score: input.sources.length ? (sourceUrlGaps ? 0.55 : 1) : 0,
-      status: input.sources.length ? (sourceUrlGaps ? "partial" : "ready") : "missing",
-      why: "Every advisory signal should trace back to public source records before it is escalated.",
-    },
-    {
-      detail: noteByKey.get("review")?.detail ?? "No review rows are loaded.",
-      label: "Local review rows",
-      score: scoreFromNote(noteByKey.get("review")),
-      status: noteByKey.get("review")?.status ?? "missing",
-      why: noteByKey.get("review")?.why ?? "Flags need same-state local reporting-unit rows, not just statewide totals.",
-    },
-    {
-      detail: comparisonRows ? `${comparisonRows.toLocaleString()} review row${comparisonRows === 1 ? "" : "s"} include same-grain comparison-contest values.` : "No same-grain comparison contest values are loaded.",
-      label: "Comparison contest",
-      score: comparisonRows ? (comparisonRows === input.reviewRows.length ? 1 : 0.65) : 0,
-      status: comparisonRows ? (comparisonRows === input.reviewRows.length ? "ready" : "partial") : "missing",
-      why: "President-versus-Senate/Governor/House comparisons make drop-off flags more interpretable than vote-share alone.",
-    },
-    {
-      detail: noteByKey.get("turnout")?.detail ?? "No turnout denominator rows are loaded.",
-      label: "Turnout denominator",
-      score: scoreFromNote(noteByKey.get("turnout")),
-      status: noteByKey.get("turnout")?.status ?? "missing",
-      why: noteByKey.get("turnout")?.why ?? "Turnout denominators help separate accounting questions from candidate-level patterns.",
-    },
-    {
-      detail: noteByKey.get("map")?.detail ?? "Map geometry is not loaded.",
-      label: "Geometry and joins",
-      score: scoreFromNote(noteByKey.get("map")),
-      status: noteByKey.get("map")?.status ?? "missing",
-      why: noteByKey.get("map")?.why ?? "Maps need validated geometry joins before geographic clusters should be interpreted.",
-    },
-    {
-      detail: input.historicalRows.length ? `${input.historicalRows.length.toLocaleString()} historical baseline row${input.historicalRows.length === 1 ? "" : "s"} loaded.` : "No historical baseline rows are loaded.",
-      label: "Historical baselines",
-      score: scoreFromNote(noteByKey.get("history")),
-      status: noteByKey.get("history")?.status ?? "missing",
-      why: noteByKey.get("history")?.why ?? "Historical rows provide context, not proof, for unusual 2024 movement.",
-    },
-    {
-      detail: `${loadedElectronicArtifacts.toLocaleString()} electronic evidence artifact${loadedElectronicArtifacts === 1 ? "" : "s"} loaded; ${adminFamiliesLoaded.toLocaleString()} admin context famil${adminFamiliesLoaded === 1 ? "y" : "ies"} loaded or partial.`,
-      label: "Audit, CVR, equipment context",
-      score: Math.min(1, (loadedElectronicArtifacts + adminFamiliesLoaded) / 5),
-      status: readinessStatus(Math.min(1, (loadedElectronicArtifacts + adminFamiliesLoaded) / 5)),
-      why: "CVRs, audits, recounts, incidents, and equipment records are follow-up evidence families, not automatic confirmation or clearance.",
-    },
-    {
-      detail: requestRows ? `${requestRows.toLocaleString()} prepared source-record request${requestRows === 1 ? "" : "s"} remain in the queue.` : "No prepared source-record requests are queued for this state.",
-      label: "Remaining records queue",
-      score: requestRows ? 0.35 : 1,
-      status: requestRows ? "proxy" : "ready",
-      why: requestRows ? "Open source-record requests identify evidence still needed before stronger review conclusions are responsible." : "No source-record request rows are currently queued for this state.",
-    },
-  ];
-  const totalScore = dimensions.reduce((sum, dimension) => sum + dimension.score, 0) / dimensions.length;
-  const blockerCount = dimensions.filter((dimension) => dimension.status === "missing" || dimension.status === "blocked").length;
-  return { blockerCount, dimensions, label: readinessGateLabel(totalScore, blockerCount), score: totalScore };
-}
-
-function flagFormulaThreshold(type: string) {
-  if (type === "vote_share_pattern") {
-    return "Pearson correlation between local candidate vote count and vote share; current threshold is absolute r >= 0.35 with at least 8 local rows.";
-  }
-
-  if (type.includes("down_ballot_outlier")) {
-    return "Local rows are counted when same-party presidential-versus-comparison difference is at least 15 percent and the candidate has at least 100 votes.";
-  }
-
-  if (type.includes("down_ballot")) {
-    return "Average same-party presidential-versus-comparison-contest gap across imported local rows; current threshold is 6 percent.";
-  }
-
-  return "See the Review Guide for the current advisory calculation and threshold for this flag type.";
-}
-
-function flagNormalExplanations(type: string) {
-  if (type.includes("down_ballot")) {
-    return "Split-ticket voting, comparison-contest strength, incumbency, undervotes, uncontested races, district boundaries, and missing same-grain rows can create ordinary gaps.";
-  }
-
-  if (type === "vote_share_pattern") {
-    return "Population density, campus or military populations, urban/rural geography, vote method mix, reporting-unit size, and source grouping can produce vote-share structure.";
-  }
-
-  return "Check geography, demographics, source row definitions, vote method, turnout denominator timing, recount or canvass notes, and missing source families before escalating.";
-}
-function buildFlagExplanation(input: {
-  dataNotes: DataNoteSection[];
-  indicator: AnalysisIndicator;
-  reviewRows: ReviewRowSummary[];
-  sources: SourceSummary[];
-}): FlagExplanation {
-  const relatedRows = input.reviewRows.filter((row) => row.jurisdictionCode === input.indicator.jurisdictionCode);
-  const relatedSourceIds = [...new Set(relatedRows.map((row) => row.sourceId).filter(Boolean))];
-  const relatedSources = relatedSourceIds
-    .map((sourceId) => input.sources.find((candidate) => candidate.id === sourceId))
-    .filter((source): source is SourceSummary => Boolean(source));
-  const comparisonRows = relatedRows.filter((row) => row.demDropoff !== null || row.repDropoff !== null).length;
-  const missingEvidence = input.dataNotes
-    .filter((note) => note.status !== "ready")
-    .slice(0, 4)
-    .map((note) => `${note.label}: ${note.why}`);
-  if (relatedRows.length && relatedSources.length === 0) {
-    missingEvidence.unshift("Related review rows cite source IDs that are not present in the selected state's source list.");
-  }
-  if (!relatedRows.length) {
-    missingEvidence.unshift("Related review rows were not found for this indicator's jurisdiction in the current state payload.");
-  }
-  if (!comparisonRows) {
-    missingEvidence.unshift("Same-grain comparison contest values are missing for this jurisdiction, so read this as vote-share or source-coverage review only.");
-  }
-  return {
-    auditContext: auditContextSummary(input.indicator),
-    denominatorContext: denominatorContextSummary(input.indicator),
-    formulaThreshold: flagFormulaThreshold(input.indicator.type),
-    jurisdiction: input.indicator.jurisdictionName,
-    label: input.indicator.label,
-    missingEvidence,
-    nextReviewAction: missingEvidence[0] ?? "Open the linked source record, confirm the row family, and compare against official context before sharing this advisory prompt.",
-    normalExplanations: flagNormalExplanations(input.indicator.type),
-    priority: severityBucket(input.indicator.severity),
-    scope: indicatorScopeLabel(input.indicator),
-    sourceContext: relatedSources.length
-      ? relatedSources.map((source) => `${source.authority}: ${source.title}. ${source.sourceUrl || "No direct URL recorded."}`).join(" - ")
-      : relatedSourceIds.length
-        ? `Source IDs ${relatedSourceIds.join(" - ")} are not present in the selected state's source list.`
-        : "No related review-row source ID is available for this indicator.",
-    summary: `${input.indicator.summary} ${indicatorExplanation(input.indicator.type)}`,
-    whyItAppeared: input.indicator.detail || input.indicator.summary,
-  };
-}
-function severityBucket(severity: number) {
-  if (severity >= 0.85) {
-    return "High review priority";
-  }
-
-  if (severity >= 0.55) {
-    return "Medium review priority";
-  }
-
-  return "Low review priority";
-}
-
-function pct(value: number, total: number) {
-  return total > 0 ? `${((value / total) * 100).toFixed(2)}%` : "0.00%";
-}
-
-function summaryValue(value: unknown) {
-  if (typeof value === "number") {
-    return value.toLocaleString();
-  }
-
-  if (typeof value === "string") {
-    return value;
-  }
-
-  if (typeof value === "boolean") {
-    return value ? "yes" : "no";
-  }
-
-  return "";
-}
-
-function csvContent(headers: string[], rows: unknown[][]) {
-  return rowsToCsv(headers, rows);
-}
-
-function downloadBlob(filename: string, content: BlobPart[], type: string) {
-  const blob = new Blob(content, { type });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
-  URL.revokeObjectURL(url);
-}
-
-function downloadCsv(filename: string, headers: string[], rows: unknown[][]) {
-  downloadBlob(filename, [csvContent(headers, rows)], "text/csv;charset=utf-8");
-}
-
-function downloadTextFile(filename: string, content: string, type: string) {
-  downloadBlob(filename, [content], type);
-}
-
-function jsonContent(value: unknown) {
-  return JSON.stringify(value, null, 2);
-}
-
-function linearRegression(points: Array<{ x: number; y: number }>) {
-  if (points.length < 2) {
-    return null;
-  }
-
-  const count = points.length;
-  const sumX = points.reduce((sum, point) => sum + point.x, 0);
-  const sumY = points.reduce((sum, point) => sum + point.y, 0);
-  const sumXY = points.reduce((sum, point) => sum + point.x * point.y, 0);
-  const sumXX = points.reduce((sum, point) => sum + point.x * point.x, 0);
-  const denominator = count * sumXX - sumX * sumX;
-
-  if (denominator === 0) {
-    return null;
-  }
-
-  const slope = (count * sumXY - sumX * sumY) / denominator;
-  const intercept = (sumY - slope * sumX) / count;
-  return { intercept, slope };
-}
-
-function clamp(value: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, value));
-}
-
-function normalizePct(value: number | null) {
-  if (value === null || !Number.isFinite(value)) {
-    return null;
-  }
-
-  return value;
-}
-
-function percentDelta(storedShare: number | null, votes: number | null, totalVotes: number | null) {
-  if (
-    storedShare === null ||
-    votes === null ||
-    totalVotes === null ||
-    !Number.isFinite(storedShare) ||
-    !Number.isFinite(votes) ||
-    !Number.isFinite(totalVotes) ||
-    totalVotes <= 0
-  ) {
-    return null;
-  }
-
-  return Math.abs(storedShare - (votes / totalVotes) * 100);
-}
-
-function chartStatusLabel(status: ChartQualityStatus) {
-  if (status === "ready") {
-    return "Ready";
-  }
-
-  if (status === "blocked") {
-    return "Blocked";
-  }
-
-  return "Partial";
-}
-
-
-function graphReadinessFromChartStatus(status: ChartQualityStatus): GraphReadinessStatus {
-  if (status === "ready") {
-    return "ready";
-  }
-
-  if (status === "blocked") {
-    return "blocked";
-  }
-
-  return "partial";
-}
-
-function staticChartDiagnostic(input: {
-  acknowledgementKey: string;
-  actionHref?: string;
-  actionLabel?: string;
-  checked?: string[];
-  issues: string[];
-  readiness?: GraphReadinessStatus;
-  rowCount: number;
-  status?: ChartQualityStatus;
-  summary: string;
-  title: string;
-}): ChartQualityDiagnostic {
-  const status = input.status ?? (input.rowCount <= 0 ? "blocked" : input.issues.length ? "acknowledgement_required" : "ready");
-  return {
-    acknowledgementKey: input.acknowledgementKey,
-    actionHref: input.actionHref,
-    actionLabel: input.actionLabel,
-    checked: input.checked ?? [],
-    issues: input.issues,
-    readiness: input.readiness ?? graphReadinessFromChartStatus(status),
-    rowCount: input.rowCount,
-    status,
-    summary: input.summary,
-    title: input.title,
-  };
-}
-function qualityBadgeLabel(status: QualityBadgeStatus) {
-  if (status === "ready") {
-    return "Ready";
-  }
-
-  if (status === "partial") {
-    return "Partial";
-  }
-
-  if (status === "proxy") {
-    return "Proxy";
-  }
-
-  if (status === "blocked") {
-    return "Blocked";
-  }
-
-  return "Missing";
-}
-
-function QualityBadge({ detail, status }: { detail: string; status: QualityBadgeStatus | GraphReadinessStatus }) {
-  return (
-    <span className={`quality-badge ${status}`} title={detail}>
-      {qualityBadgeLabel(status)}
-    </span>
-  );
-}
-
-function hasNativeImport(importRuns: ImportRunSummary[]) {
-  return importRuns.some((run) => run.parser.toLowerCase().includes("native"));
-}
-
-function hasLegacyImport(importRuns: ImportRunSummary[]) {
-  return importRuns.some((run) => run.parser.toLowerCase().includes("legacy"));
-}
-
-function summaryWarnings(summary: Record<string, unknown> | null | undefined) {
-  if (!summary) {
-    return [];
-  }
-
-  return Object.entries(summary)
-    .filter(([key, value]) => key.toLowerCase().includes("warning") && typeof value === "string" && value.trim())
-    .map(([, value]) => String(value));
-}
-
-function reviewCoverageModes(rows: ReviewRowSummary[]) {
-  return new Set(
-    rows
-      .map((row) => (typeof row.metrics.coverageMode === "string" ? row.metrics.coverageMode : ""))
-      .filter(Boolean),
-  );
-}
-
-function comparisonContestFromCoverageMode(value: unknown) {
-  if (typeof value !== "string") {
-    return "";
-  }
-
-  const normalized = value.toLowerCase();
-  if (normalized.includes("senate")) {
-    return "United States Senator";
-  }
-
-  if (normalized.includes("governor")) {
-    return "Governor";
-  }
-
-  if (normalized.includes("representative") || normalized.includes("house")) {
-    return "United States Representative";
-  }
-
-  return "";
-}
-
-function comparisonContestLabel(row: ReviewRowSummary) {
-  return typeof row.metrics.comparisonContest === "string" && row.metrics.comparisonContest
-    ? row.metrics.comparisonContest
-    : comparisonContestFromCoverageMode(row.metrics.coverageMode);
-}
-
-function reviewComparisonContests(rows: ReviewRowSummary[]) {
-  return new Set(rows.map(comparisonContestLabel).filter(Boolean));
-}
-
-function formatSignedPct(value: number | null) {
-  if (value === null || !Number.isFinite(value)) {
-    return "n/a";
-  }
-
-  return (value > 0 ? "+" : "") + value.toFixed(1) + "%";
-}
-
-function buildTicketSplitSummary(rows: ReviewRowSummary[]) {
-  const values = rows
-    .filter((row) => comparisonContestLabel(row))
-    .map((row) => ({
-      demDropoff: normalizePct(row.demDropoff),
-      repDropoff: normalizePct(row.repDropoff),
-    }))
-    .filter(
-      (row): row is { demDropoff: number; repDropoff: number } =>
-        row.demDropoff !== null && row.repDropoff !== null,
-    );
-  const rowCount = values.length;
-  const averageDemDropoff = rowCount ? values.reduce((sum, row) => sum + row.demDropoff, 0) / rowCount : null;
-  const averageRepDropoff = rowCount ? values.reduce((sum, row) => sum + row.repDropoff, 0) / rowCount : null;
-  const thresholdPct = 5;
-
-  return {
-    averageDemDropoff,
-    averageRepDropoff,
-    comparisonContests: [...reviewComparisonContests(rows)],
-    demAheadRows: values.filter((row) => row.demDropoff > 0).length,
-    materialRows: values.filter(
-      (row) => Math.abs(row.demDropoff) >= thresholdPct || Math.abs(row.repDropoff) >= thresholdPct,
-    ).length,
-    repAheadRows: values.filter((row) => row.repDropoff > 0).length,
-    rowCount,
-    thresholdPct,
-  };
-}
-
-function comparableReviewUnitName(value: string) {
-  return value
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(/\b(County|Parish|Borough)\b/gi, "")
-    .replace(/[^a-z0-9]+/gi, "")
-    .toUpperCase();
-}
-
-function reviewRowLooksCountyLevel(row: ReviewRowSummary) {
-  return row.localUnit === row.jurisdictionName || comparableReviewUnitName(row.localUnit) === comparableReviewUnitName(row.jurisdictionName);
-}
-
-function countyLevelReviewIssue(rows: ReviewRowSummary[]) {
-  const modes = reviewCoverageModes(rows);
-  const contests = reviewComparisonContests(rows);
-  const hasCountyComparison = [...modes].some((mode) => mode.toLowerCase().includes("presidentvs"));
-  const allRowsLookCountyLevel = rows.length > 0 && rows.every(reviewRowLooksCountyLevel);
-  const rowsByJurisdiction = new Map<string, number>();
-
-  for (const row of rows) {
-    rowsByJurisdiction.set(row.jurisdictionCode, (rowsByJurisdiction.get(row.jurisdictionCode) ?? 0) + 1);
-  }
-
-  const maxRowsPerJurisdiction = Math.max(0, ...rowsByJurisdiction.values());
-
-  if (!allRowsLookCountyLevel || (!hasCountyComparison && maxRowsPerJurisdiction > 1)) {
-    return null;
-  }
-
-  const contestLabel = contests.size ? ` against ${[...contests].join(" - ")}` : "";
-  return `These rows are county-level presidential comparison rows${contestLabel}, not precinct, ward, or municipal reporting-unit rows. Advisory flag generation requires multiple local rows inside a county, so this state should be read as county context only.`;
-}
-
-function buildReportIssueUrl(input: {
-  chart?: string;
-  context: string;
-  jurisdiction?: string;
-  sourceUrl?: string;
-  stateCode: string;
-  stateName: string;
-}) {
-  const title = `[Data issue] ${input.stateCode}${input.jurisdiction ? ` ${input.jurisdiction}` : ""}`;
-  const area = input.jurisdiction ?? "Statewide / not selected";
-  const chartOrTable = input.chart ?? input.context;
-  const params = new URLSearchParams({
-    issue_type: input.chart ? "Chart caveat or warning" : "Other data review",
-    labels: "data-review",
-    jurisdiction: area,
-    state: `${input.stateName} (${input.stateCode})`,
-    template: githubDataReviewTemplate,
-    title,
-    what_looks_wrong: `Context: ${chartOrTable}. Please describe the exact app value, chart, flag, source, or status text that should be reviewed.`,
-  });
-
-  if (input.sourceUrl) {
-    params.set("source_url", input.sourceUrl);
-  }
-
-  return `${githubIssueUrl}?${params.toString()}`;
-}
-
-function buildRecordsResponseUrl(input: {
-  custodian?: string;
-  requestId?: string;
-  stateCode: string;
-  stateName: string;
-}) {
-  const params = new URLSearchParams({
-    custodian: input.custodian ?? "",
-    labels: "records-request,data-review",
-    request_id: input.requestId ?? "",
-    response_summary: "Paste or summarize the official response here. Include links, filenames, dates, fee notes, denials, redirects, or records produced.",
-    state: `${input.stateName} (${input.stateCode})`,
-    template: githubRecordsResponseTemplate,
-    title: `[Records response] ${input.stateCode}${input.requestId ? ` ${input.requestId}` : ""}`,
-  });
-
-  return `${githubIssueUrl}?${params.toString()}`;
-}
-
-function dataNoteStatus(hasRows: boolean, capability?: boolean, partial?: boolean): QualityBadgeStatus {
-  if (hasRows && partial) {
-    return "partial";
-  }
-
-  if (hasRows) {
-    return "ready";
-  }
-
-  if (capability || partial) {
-    return "partial";
-  }
-
-  return "missing";
-}
-
-function adminStatusLabel(status: AdminSourceStatusSummary["status"] | undefined) {
-  if (!status) {
-    return "Untracked";
-  }
-
-  return {
-    blocked: "Blocked",
-    candidate: "Candidate",
-    documented_exclusion: "Excluded",
-    loaded: "Loaded",
-    needs_data: "Needs data",
-    partial: "Partial",
-  }[status];
-}
-
-function adminQualityStatus(status: AdminSourceStatusSummary["status"] | undefined): QualityBadgeStatus {
-  if (status === "loaded") {
-    return "ready";
-  }
-
-  if (status === "partial" || status === "candidate") {
-    return "partial";
-  }
-
-  if (status === "blocked") {
-    return "blocked";
-  }
-
-  return "missing";
-}
-
-function adminFamilyWhy(status: AdminSourceStatusSummary | undefined, family: "audit" | "cvr" | "incidents") {
-  return status?.[family]?.why ?? `${family.toUpperCase()} source status has not been registered for this state.`;
-}
-
-function electronicQualityStatus(status: string | undefined): QualityBadgeStatus {
-  if (status === "loaded") {
-    return "ready";
-  }
-
-  if (status === "partial" || status === "candidate") {
-    return "partial";
-  }
-
-  if (status === "blocked") {
-    return "blocked";
-  }
-
-  return "missing";
-}
-
-function electronicArtifactLabel(type: string) {
-  return type
-    .split("_")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" - ");
-}
-
-function evidenceStatusLabel(status: string | undefined) {
-  return status ? status.replaceAll("_", " ") : "missing";
-}
-
-function isMapGeometrySource(source: SourceSummary) {
-  if (source.status !== "loaded") {
-    return false;
-  }
-
-  const category = source.category.toLowerCase();
-  const localArtifact = source.localArtifact.toLowerCase();
-  const parser = source.parser.toLowerCase();
-  return (
-    localArtifact.endsWith(".geojson") ||
-    parser.includes("geojson") ||
-    (category.includes("boundar") && category.includes("count"))
-  );
-}
-
-const stateDataNoteOverrides: Record<string, StateDataNoteOverride[]> = {
-  AZ: [
-    {
-      key: "sources",
-      evidence: "Arizona SOS signed statewide canvass county presidential rows are loaded from the official canvass table.",
-      status: "partial",
-      why: "The direct signed-canvass PDF source remains linked for verification, but the local machine-readable artifact is a county CSV transcribed from that official PDF because the PDF host still blocks scripted downloads.",
-    },
-    {
-      key: "review",
-      evidence: "Arizona native data is county-level signed canvass data only.",
-      status: "missing",
-      why: "Precinct/reporting-unit presidential rows and same-row down-ballot comparison fields are not in the signed canvass PDF, so review graphs remain disabled until a lower-level official export is collected.",
-    },
-    {
-      key: "turnout",
-      evidence: "Arizona signed canvass Total Eligible Registration and Total Ballots Cast rows are loaded for county turnout.",
-      status: "ready",
-      why: "Turnout now uses the state canvass denominator rather than the EAC fallback, while the EAC rows remain available as a national benchmark source.",
-    },
-  ],
-  GA: [
-    {
-      key: "sources",
-      evidence: "Georgia SOS media export JSON is loaded as the official 2024 result/review source, official SOS media exports now provide 2012/2016/2020 county historical baselines, Census county geometry is joined for maps, and EAC 2024 V2 remains the turnout denominator fallback.",
-      status: "partial",
-      why: "Source coverage is mixed: Georgia county and precinct presidential rows, county historical baselines, and county map geometry are loaded from official/public artifacts, while turnout denominators still come from EAC fallback data; county presidential candidate rows sum 19 votes higher than the statewide presidential contest total and 17 zero-total precinct entries are omitted from review charts.",
-    },
-    {
-      key: "map",
-      evidence: "Census county geometry is joined to the 159 Georgia county result rows.",
-      status: "ready",
-      why: "The map is county-level only. Precinct review rows remain source-table and graph evidence because precinct boundary overlays are not included in this package.",
-    },
-    {
-      key: "review",
-      evidence: "Georgia native review rows use official media-export precinct presidential rows paired with U.S. House comparison rows where comparable.",
-      status: "partial",
-      why: "U.S. House is district-based and candidate-specific, so directional screens remain low-confidence advisory context; one-sided and multi-district House rows are excluded from down-ballot dropoff calculations.",
-    },
-    {
-      key: "turnout",
-      evidence: "EAC 2024 V2 fallback is the current denominator backbone.",
-      status: "partial",
-      why: "Georgia native turnout sources still need to be collected and normalized before the turnout card can be marked ready.",
-    },
-  ],
-  FL: [
-    {
-      key: "sources",
-      evidence: "Florida Department of State official presidential county table is loaded for county result rows; EAC 2024 V2 remains the turnout denominator fallback.",
-      status: "partial",
-      why: "Florida now has source-first county presidential results, but the package does not yet include a state-native turnout denominator artifact or lower-level review rows.",
-    },
-    {
-      key: "review",
-      evidence: "Florida native data is county-level presidential results only.",
-      status: "missing",
-      why: "Precinct/reporting-unit presidential rows and same-row down-ballot comparison fields are not loaded yet, so review graphs remain disabled until a lower-level official export is collected.",
-    },
-    {
-      key: "turnout",
-      evidence: "EAC 2024 V2 fallback is the current registered-voter denominator source.",
-      status: "partial",
-      why: "Florida needs a state-native official registered-voter/ballots-cast denominator package mapped before turnout can be treated as complete in this app.",
-    },
-  ],
-  MD: [
-    {
-      key: "sources",
-      evidence: "Maryland State Board of Elections all-precinct CSV is loaded for official President and U.S. Senate local rows; Census county geometry is joined for maps, and EAC 2024 V2 remains the turnout denominator fallback.",
-      status: "partial",
-      why: "Maryland now has source-first county result rows and precinct review rows from an official statewide CSV, but turnout still uses EAC fallback data and precinct boundary overlays are not included.",
-    },
-    {
-      key: "review",
-      evidence: "Maryland native review rows support precinct-level President-versus-U.S. Senate same-party drop-off screening.",
-      status: "ready",
-      why: "The review screen uses 1,958 official precinct/election-district rows with Harris/Trump presidential votes paired to Alsobrooks/Hogan Senate votes at the same local reporting grain.",
-    },
-    {
-      key: "turnout",
-      evidence: "EAC 2024 V2 jurisdiction fallback rows are loaded while a state-native denominator package is pending.",
-      status: "partial",
-      why: "Maryland needs official state-native registered-voter/ballots-cast denominator rows mapped before turnout can be treated as complete in this app.",
-    },
-  ],  MI: [
-    {
-      key: "review",
-      evidence: "Michigan native review rows support presidential vote-share and President-versus-U.S. Senate same-party drop-off screening.",
-      why: "The review graphs are local-reporting-unit screens. They do not include precinct boundary geometry, so map inspection remains county/result based.",
-    },
-  ],
-  MN: [
-    {
-      key: "review",
-      evidence: "Minnesota native review rows support presidential vote-share and President-versus-U.S. Senate same-party drop-off screening.",
-      why: "Precinct review data is loaded, but precinct boundary overlays are not sourced yet, so graph outliers need source-row inspection.",
-    },
-  ],
-  MS: [
-    {
-      key: "review",
-      evidence: "Mississippi statewide recap CSV rows are loaded for county-level President-versus-U.S. Senate review.",
-      status: "partial",
-      why: "The current review rows are county-level advisory screening inputs, not precinct-level scatter plots. The reviewed OCR path still reports 11 import-ready Mississippi OCR counties, 61 review-required counties, and 10 missing-OCR counties before any precinct promotion.",
-    },
-    {
-      key: "turnout",
-      evidence: "EAC 2024 V2 county/jurisdiction fallback rows are loaded while Mississippi-native turnout remains pending.",
-      status: "partial",
-      why: "The SOS Active Voter Count Reports page is an official denominator lead, but active-voter counts still need an official ballots-cast or voter-participation partner before replacing the EAC turnout fallback.",
-    },
-    {
-      key: "history",
-      evidence: "The SOS election-results archive exposes 2020, 2016, and 2012 election result pages, but no source-cited county presidential artifacts are committed yet.",
-      status: "missing",
-      why: "Historical baseline charts stay disabled until official SOS county presidential artifacts are collected from archive iframe targets, direct recap files, or the SOS request path and parsed with provenance.",
-    },
-  ],
-  NE: [
-    {
-      key: "review",
-      evidence: "Nebraska review rows use official county-level President-versus-U.S. Senate two-year special election canvass rows.",
-      status: "partial",
-      why: "The current Nebraska review screen is county context only. The source inventory did not identify a public statewide precinct/subcounty President plus U.S. Senate export or matching reporting-unit geometry/crosswalk.",
-    },
-    {
-      key: "turnout",
-      evidence: "EAC 2024 V2 county fallback rows are loaded; the Nebraska canvass voting-statistics reconciliation reports 965,236 Total Voting versus 965,145 EAC ballots cast.",
-      status: "partial",
-      why: "The generated Nebraska reconciliation shows a 91-vote canvass-minus-EAC difference across 34 county rows with no registered-voter denominator delta, so EAC fallback remains active until replacement semantics are reviewed.",
-    },
-    {
-      key: "equipment",
-      evidence: "Nebraska equipment context is loaded from supplemental Verified Voting rows while official equipment records remain a request-path item.",
-      status: "partial",
-      why: "Use the equipment rows as jurisdiction-level administration context only; request official Nebraska SOS or county equipment records before treating them as source-native equipment provenance.",
-    },
-  ],
-  NC: [
-    {
-      key: "map",
-      evidence: "Census county geometry is joined to the 100 North Carolina county result rows.",
-      status: "ready",
-      why: "The map is county-level only. Real Precinct=Y review rows remain source-table and graph evidence because precinct boundary overlays are not included in this package.",
-    },
-    {
-      key: "review",
-      evidence: "North Carolina uses official Real Precinct=Y rows with President-versus-Governor same-party drop-off; 2024 had no U.S. Senate race.",
-      why: "Certified county totals include early voting, absentee, provisional, transfer, and other non-real reporting units, but review charts filter to NCSBE Real Precinct=Y rows covering 3,923,739 of 5,699,141 presidential votes.",
-    },
-    {
-      key: "turnout",
-      evidence: "EAC 2024 V2 fallback rows are loaded while a native denominator package is pending.",
-      status: "partial",
-      why: "North Carolina needs a state-native official registered-voter denominator mapped into the turnout contract before turnout can be marked ready.",
-    },
-  ],
-  NV: [
-    {
-      key: "sources",
-      evidence: "Nevada Secretary of State archived statewide general election results are loaded for county presidential rows.",
-      status: "partial",
-      why: "The live NVSOS and Silver State hosts still return Incapsula challenge pages to scripted collection, so the machine-readable artifact is transcribed from an archived capture of the official NVSOS results page.",
-    },
-    {
-      key: "review",
-      evidence: "Clark County, Washoe County, and Humboldt County official CVR precinct President-versus-U.S. Senate review rows are loaded alongside Nevada statewide county totals.",
-      status: "partial",
-      why: "Clark County, Washoe County, and Humboldt County now support precinct-level advisory screening, but the other 14 Nevada jurisdictions remain county-only until local exports or records-request productions are collected. County CVR totals may differ from certified county totals, so source-row inspection remains required.",
-    },
-    {
-      key: "turnout",
-      evidence: "EAC 2024 V2 fallback is the current denominator backbone.",
-      status: "partial",
-      why: "Nevada native registered-voter/ballots-cast denominator rows are still pending, so turnout remains a fallback data layer.",
-    },
-  ],
-  OH: [
-    {
-      key: "review",
-      evidence: "Ohio native review rows support presidential vote-share and President-versus-U.S. Senate same-party drop-off screening.",
-      status: "partial",
-      why: "The comparison uses the Ohio Secretary of State precinct-level U.S. Senate rows from the same workbook; review graphs remain advisory screening views, not ballot-level ticket-splitting evidence.",
-    },
-  ],
-  PA: [
-    {
-      key: "review",
-      evidence: "Pennsylvania native review rows support presidential vote-share and President-versus-U.S. Senate same-party drop-off screening.",
-      why: "Two presidential precinct groups do not have matching Senate rows and stay vote-share-only; source rows should be inspected before treating a flag as meaningful.",
-    },
-    {
-      key: "turnout",
-      evidence: "Pennsylvania retains 67 county vote-history turnout rows and exactly joins 9,186 official precinct-registration rows to the returns by county code plus precinct code.",
-      status: "partial",
-      why: "Below county level, the app labels presidential contest votes divided by the December 23 registration snapshot as a warning-required participation proxy, not election-level turnout. Four nonzero review rows have zero denominators and 17 drawable ratios exceed 100 percent; same-grain precinct vote history or ballots cast remains unavailable.",
-    },
-  ],
-  VA: [
-    {
-      key: "sources",
-      evidence: "Virginia Department of Elections presidential locality and precinct rows are loaded from the official Elections Database contest CSV, with official ENR all-contest precinct results, ENR turnout rows, and Census county-equivalent geometry joined for maps.",
-      status: "partial",
-      why: "Virginia now has source-first locality results, same-precinct President-versus-U.S. Senate review rows, state-native turnout denominators, and map geometry, but precinct boundary overlays and dedicated audit/recount/CVR/litigation records still need collection.",
-    },
-    {
-      key: "map",
-      evidence: "Virginia result rows are locality-level rows covering counties and independent cities.",
-      status: "ready",
-      why: "The map uses Census county-equivalent geometry joined to Virginia counties and independent cities. It does not include precinct boundary overlays.",
-    },
-    {
-      key: "review",
-      evidence: "Virginia official ENR precinct rows support presidential vote-share and President-versus-U.S. Senate same-party drop-off screening.",
-      status: "partial",
-      why: "The comparison uses the Virginia Department of Elections ENR U.S. Senate precinct rows from the same all-contest export; review graphs remain advisory screening views, not ballot-level ticket-splitting evidence.",
-    },
-    {
-      key: "turnout",
-      evidence: "Virginia Department of Elections ENR precinct turnout rows are loaded with ballots cast, total registered voters, active registered voters, and inactive registered voters.",
-      status: "ready",
-      why: "ENR turnout is election-level turnout by precinct, so ballots cast can exceed presidential-contest votes; use it as a turnout denominator, not as a presidential vote total.",
-    },
-  ],
-  WA: [
-    {
-      key: "review",
-      evidence: "Washington participating-county precinct rows aggregate to 3,918,934 presidential votes versus 3,924,243 certified county votes, a 5,309 vote gap.",
-      status: "partial",
-      why: "This is a participating-precinct screening package, not a fully reconciled statewide precinct dataset. Use it to find rows worth checking, not to make statewide claims.",
-    },
-    {
-      key: "turnout",
-      evidence: "EAC 2024 V2 fallback rows are loaded while a state-native registered-voter denominator package is pending.",
-      status: "partial",
-      why: "Washington needs official state-native turnout denominators mapped before turnout can be treated as complete in this app.",
-    },
-    {
-      key: "history",
-      why: "Washington historical official-result rows have not been backfilled yet, so historical graphs may be unavailable or incomplete.",
-    },
-  ],
-  WI: [
-    {
-      key: "review",
-      evidence: "Wisconsin native review rows use WEC ward-level presidential vote-share and President-versus-U.S. Senate same-party drop-off screening.",
-      why: "Ward-level review rows are available for advisory screening, but flags still need source-row inspection and local context before drawing conclusions.",
-    },
-    {
-      key: "turnout",
-      evidence: "EAC 2024 V2 local-jurisdiction fallback is used because the WEC ward results workbook does not include registered-voter denominator fields; partial local ward denominators are cataloged but not statewide coverage.",
-      status: "partial",
-      why: "Wisconsin turnout has registered-voter denominators from official EAC fallback data, while statewide ward-level registered-voter denominators and row-level ballot-mode inputs remain unavailable from the WEC ward workbook.",
-    },
-    {
-      key: "audit",
-      evidence: "WEC selected reporting units and statewide aggregate audit findings are loaded, including the final zero equipment error rate from the published report.",
-      status: "partial",
-      why: "The published WEC report does not include per-reporting-unit discrepancy outcome rows, so audit context is explanatory and not a per-unit clearance or confirmation signal.",
-    },
-  ],
-};
-
-function applyStateDataNoteOverrides(stateCode: string, sections: DataNoteSection[]): DataNoteSection[] {
-  const overrides = stateDataNoteOverrides[stateCode.toUpperCase()] ?? [];
-  if (!overrides.length) {
-    return sections;
-  }
-
-  return sections.map((section) => {
-    const override = overrides.find((candidate) => candidate.key === section.key);
-    return override ? { ...section, ...override, key: section.key } : section;
-  });
-}
-
-function buildDataNoteSections(input: {
-  adminSourceStatus: AdminSourceStatusSummary | undefined;
-  completeness: CompletenessSummary | undefined;
-  coverage: CoverageSummary | null;
-  historicalRows: HistoricalResultRowSummary[];
-  importRuns: ImportRunSummary[];
-  reviewRows: ReviewRowSummary[];
-  results: ResultRow[];
-  sources: SourceSummary[];
-  stateCode: string;
-  turnoutRows: TurnoutRowSummary[];
-  voteMethodRows: VoteMethodRowSummary[];
-  equipmentRows: EquipmentRowSummary[];
-}): DataNoteSection[] {
-  const capabilities = input.completeness?.capabilities ?? input.coverage?.capabilities;
-  const latestNativeRun = input.importRuns.find((run) => run.parser.toLowerCase().includes("native"));
-  const latestRun = input.importRuns[0];
-  const importWarnings = [
-    ...summaryWarnings(input.completeness?.latestNativeImportSummary),
-    ...summaryWarnings(input.completeness?.latestImportSummary),
-    ...summaryWarnings(latestNativeRun?.summary),
-    ...summaryWarnings(latestRun?.summary),
-  ];
-  const sourceUrlGaps = input.sources.filter((source) => !source.sourceUrl.trim()).length;
-  const turnoutWarningRows = input.turnoutRows.filter((row) => row.warningRequired).length;
-  const reviewIsPartial =
-    input.reviewRows.length > 0 && input.results.length > 0 && new Set(input.reviewRows.map((row) => row.jurisdictionCode)).size < input.results.length;
-  const reviewModes = [...reviewCoverageModes(input.reviewRows)];
-  const reviewModeEvidence = reviewModes.length ? `Coverage mode: ${reviewModes.join(" - ")}.` : null;
-  const reviewCountyLevelIssue = countyLevelReviewIssue(input.reviewRows);
-  const eacTurnoutFallback = input.turnoutRows.some((row) => row.sourceId.toLowerCase().includes("eac"));
-  const verifiedVotingEquipment = input.equipmentRows.some((row) => row.sourceId.toLowerCase().includes("verified-voting"));
-  const equipmentRegistryStatus = input.adminSourceStatus?.equipment?.status;
-  const legacyOnly = input.completeness ? input.completeness.legacyImportCount > 0 && input.completeness.nativeImportCount === 0 : false;
-  const mapGeometrySourceCount =
-    input.completeness?.mapGeometrySourceCount ?? input.sources.filter(isMapGeometrySource).length;
-  const hasResultRows = input.results.length > 0;
-  const mapIsReady = Boolean(hasResultRows && capabilities?.map && mapGeometrySourceCount > 0);
-  const mapIsPartial = Boolean(hasResultRows && (capabilities?.map || mapGeometrySourceCount > 0));
-
-  const sections: DataNoteSection[] = [
-    {
-      detail: input.results.length
-        ? `${input.results.length.toLocaleString()} result rows across ${(input.coverage?.loadedJurisdictions ?? input.results.length).toLocaleString()} jurisdictions.`
-        : "No certified result rows are loaded for this state.",
-      evidence: input.completeness?.sourceTier ? `Source tier: ${input.completeness.sourceTier.replaceAll("_", " ")}` : "Source tier not recorded.",
-      key: "results",
-      label: "Results",
-      status: dataNoteStatus(input.results.length > 0, capabilities?.certifiedResults),
-      why: input.results.length
-        ? "Official result rows are present. Review still depends on the linked source documents and validation notes."
-        : "The importer has not received a normalized official results package for this state yet.",
-    },
-    {
-      detail: `${input.sources.length.toLocaleString()} source document record${input.sources.length === 1 ? "" : "s"}.`,
-      evidence: sourceUrlGaps ? `${sourceUrlGaps.toLocaleString()} source URL${sourceUrlGaps === 1 ? "" : "s"} missing.` : "All loaded source records expose URLs.",
-      key: "sources",
-      label: "Sources",
-      status: input.sources.length && !sourceUrlGaps ? "ready" : input.sources.length ? "partial" : "missing",
-      why: input.sources.length
-        ? sourceUrlGaps
-          ? "Some source records were imported before direct public URLs were recorded, so they need source-link cleanup."
-          : "Source records are present and link back to auditable public documents."
-        : "No source manifest has been loaded for this state yet.",
-    },
-    {
-      detail: mapIsReady
-        ? `County map geometry is available from ${mapGeometrySourceCount.toLocaleString()} loaded geometry source${mapGeometrySourceCount === 1 ? "" : "s"}.`
-        : !hasResultRows
-          ? "Result-map geometry is unavailable until certified result rows are loaded."
-          : capabilities?.map
-            ? "A map capability flag exists, but no loaded geometry source is tracked."
-            : "Map geometry is not available for this state.",
-      evidence: input.coverage?.validation.warnings.length
-        ? input.coverage.validation.warnings.join(" - ")
-        : mapIsReady
-          ? "No map-join warning is currently reported."
-          : !hasResultRows
-            ? "There are no loaded result rows to join to map boundaries."
-            : "Loaded county geometry source evidence is missing.",
-      key: "map",
-      label: "Map",
-      status: mapIsReady ? (input.coverage?.validation.passed === false ? "partial" : "ready") : mapIsPartial ? "partial" : "missing",
-      why: mapIsReady
-        ? "The map can be used, but any join warning means boundaries and result rows should be checked before relying on shading."
-        : !hasResultRows
-          ? "Collect certified result rows before treating boundary geometry or equipment geography as a result map."
-          : capabilities?.map
-            ? "The database map flag is not enough by itself; a loaded geometry source must be tracked before this state should appear map-ready."
-            : "County boundary geometry or name matching has not been validated for this state yet.",
-    },
-    {
-      detail: input.reviewRows.length
-        ? `${input.reviewRows.length.toLocaleString()} local review rows and ${input.completeness?.countyIndicatorCount ?? input.completeness?.indicatorCount ?? 0} county advisory flags.`
-        : "No local review rows are loaded.",
-      evidence:
-        importWarnings.find((warning) => warning.toLowerCase().includes("review")) ??
-        reviewCountyLevelIssue ??
-        reviewModeEvidence ??
-        (legacyOnly ? "Legacy-only review bundle." : "Review import status inferred from row counts."),
-      key: "review",
-      label: "Review",
-      status: dataNoteStatus(input.reviewRows.length > 0, capabilities?.reviewGraphs, Boolean(reviewCountyLevelIssue) || reviewIsPartial || legacyOnly),
-      why: input.reviewRows.length
-        ? reviewCountyLevelIssue
-          ? reviewCountyLevelIssue
-          : reviewIsPartial
-          ? "Review rows exist, but they do not cover every loaded result jurisdiction, so charts are screening views rather than complete statewide coverage."
-          : legacyOnly
-            ? "Review data is loaded from a legacy bundle; use it as context until a newer source-first native parser is available."
-            : "Local review rows are loaded and available for advisory screening."
-        : "The app needs precinct, ward, municipality, or comparable local reporting-unit rows before it can build review charts.",
-    },
-    {
-      detail: input.turnoutRows.length
-        ? `${input.turnoutRows.length.toLocaleString()} turnout rows; ${turnoutWarningRows.toLocaleString()} denominator warning rows.`
-        : "No turnout denominator rows are loaded.",
-      evidence: eacTurnoutFallback ? "Rows reference EAC fallback data." : "Turnout source status inferred from row counts.",
-      key: "turnout",
-      label: "Turnout",
-      status: dataNoteStatus(input.turnoutRows.length > 0, capabilities?.turnout, eacTurnoutFallback || turnoutWarningRows > 0),
-      why: input.turnoutRows.length
-        ? eacTurnoutFallback
-          ? "Turnout is using EAC fallback rows because a state-native denominator source has not been fully mapped yet."
-          : turnoutWarningRows
-            ? "Some denominator rows need review because registered-voter counts are missing or zero."
-            : "Turnout rows include ballots cast and registered-voter denominators."
-        : "The importer still needs an official registered-voter denominator source before turnout charts can be considered ready.",
-    },
-    {
-      detail: input.voteMethodRows.length
-        ? `${input.voteMethodRows.length.toLocaleString()} EAC participation-method rows.`
-        : "No vote-method rows are loaded.",
-      evidence: "Candidate-by-method is blocked unless an official source reports candidate totals split by method.",
-      key: "vote-methods",
-      label: "Vote Methods",
-      status: input.voteMethodRows.length ? "partial" : "missing",
-      why: input.voteMethodRows.length
-        ? "EAC participation rows show how voters cast ballots, but they cannot be multiplied into Harris/Trump method totals."
-        : "EAC participation-method extraction has not been loaded for this state yet.",
-    },
-    {
-      detail: input.equipmentRows.length
-        ? `${input.equipmentRows.length.toLocaleString()} equipment-context rows; registry status: ${adminStatusLabel(equipmentRegistryStatus)}.`
-        : "No election equipment context rows are loaded.",
-      evidence: verifiedVotingEquipment
-        ? "Rows reference Verified Voting Verifier equipment data across the national 2024 registry."
-        : "Equipment context status inferred from row counts.",
-      key: "equipment",
-      label: "Equipment",
-      status: input.equipmentRows.length ? "partial" : adminQualityStatus(equipmentRegistryStatus),
-      why: input.equipmentRows.length
-        ? `Equipment rows document administration context by jurisdiction. They are useful for clustering checks, but they are not vote or turnout rows and cannot prove causation. Still missing: ${adminFamilyWhy(input.adminSourceStatus, "audit")} ${adminFamilyWhy(input.adminSourceStatus, "cvr")} ${adminFamilyWhy(input.adminSourceStatus, "incidents")}`
-        : "The app still needs a normalized equipment source, usually Verified Voting Verifier or official state/county equipment records.",
-    },
-    {
-      detail: input.historicalRows.length
-        ? `${input.historicalRows.length.toLocaleString()} historical baseline rows.`
-        : "No historical baseline rows are loaded.",
-      evidence: input.historicalRows.length ? "Historical rows are available for comparison charts." : "Historical backfill remains pending.",
-      key: "history",
-      label: "History",
-      status: dataNoteStatus(input.historicalRows.length > 0, capabilities?.historicalBaseline),
-      why: input.historicalRows.length
-        ? "Historical context is available, but it remains context and should not be treated as evidence by itself."
-        : "The historical official-result backfill has not been loaded for this state yet.",
-    },
-  ];
-
-  return applyStateDataNoteOverrides(input.stateCode, sections);
-}
-
-function buildVoteShareScatterDiagnostic(input: {
-  importRuns: ImportRunSummary[];
-  jurisdictionName: string;
-  resultJurisdictions: number;
-  reviewJurisdictions: number;
-  rows: ReviewRowSummary[];
-  scatterRows: ReviewRowSummary[];
-  stateCode: string;
-}): ChartQualityDiagnostic {
-  const checked: string[] = [];
-  const issues: string[] = [];
-  const sourceIds = new Set(input.rows.map((row) => row.sourceId).filter(Boolean));
-  const shareMismatchRows = input.rows.filter((row) => {
-    const harrisDelta = percentDelta(row.harrisShare, row.harrisVotes, row.totalVotes);
-    const trumpDelta = percentDelta(row.trumpShare, row.trumpVotes, row.totalVotes);
-    return (harrisDelta !== null && harrisDelta > 0.15) || (trumpDelta !== null && trumpDelta > 0.15);
-  });
-  const missingInputRows = input.rows.filter(
-    (row) =>
-      row.harrisVotes === null ||
-      row.trumpVotes === null ||
-      row.totalVotes === null ||
-      row.harrisShare === null ||
-      row.trumpShare === null,
-  );
-  const nonPositiveRows = input.rows.filter(
-    (row) => (row.harrisVotes ?? 0) <= 0 || (row.trumpVotes ?? 0) <= 0 || (row.totalVotes ?? 0) <= 0,
-  );
-
-  if (input.scatterRows.length > 0) {
-    checked.push(`${input.scatterRows.length.toLocaleString()} rows have both candidate vote counts and vote shares.`);
-  }
-
-  if (shareMismatchRows.length === 0) {
-    checked.push("Stored Harris and Trump shares match candidate votes divided by total row votes within 0.15 percentage points.");
-  } else {
-    issues.push(
-      `${shareMismatchRows.length.toLocaleString()} rows have stored vote shares that do not match the loaded vote totals.`,
-    );
-  }
-
-  if (missingInputRows.length > 0) {
-    issues.push(`${missingInputRows.length.toLocaleString()} rows are missing candidate votes, total votes, or stored shares.`);
-  }
-
-  if (nonPositiveRows.length > 0) {
-    issues.push(`${nonPositiveRows.length.toLocaleString()} rows have zero or non-positive candidate/total vote values and are omitted.`);
-  }
-
-  const countyIssue = countyLevelReviewIssue(input.rows);
-  if (countyIssue) {
-    issues.push(countyIssue);
-  }
-
-  if (input.resultJurisdictions > 0 && input.reviewJurisdictions < input.resultJurisdictions) {
-    issues.push(
-      `Review rows exist for ${input.reviewJurisdictions.toLocaleString()} of ${input.resultJurisdictions.toLocaleString()} loaded result jurisdictions, so this is not statewide coverage.`,
-    );
-  } else if (input.resultJurisdictions > 0) {
-    checked.push("Every loaded result jurisdiction has at least one review row.");
-  }
-
-  if (sourceIds.size === 0 || sourceIds.has("database")) {
-    issues.push("One or more rows do not expose a linked source document id.");
-  } else {
-    checked.push(`Rows reference ${sourceIds.size.toLocaleString()} source document id${sourceIds.size === 1 ? "" : "s"}.`);
-  }
-
-  if (hasLegacyImport(input.importRuns) && !hasNativeImport(input.importRuns)) {
-    issues.push("This state is still using the legacy static review bundle, not a newer source-first native parser.");
-  } else if (hasNativeImport(input.importRuns)) {
-    checked.push("A native/source-first import run is present for this state.");
-  }
-
-  let status: ChartQualityStatus = "ready";
-  if (input.scatterRows.length === 0) {
-    status = "blocked";
-    issues.unshift("No rows are currently drawable for this scatterplot.");
-  } else if (issues.length > 0 || input.scatterRows.length < 10) {
-    status = "acknowledgement_required";
-    if (input.scatterRows.length > 0 && input.scatterRows.length < 10) {
-      issues.push("Fewer than 10 drawable rows are available, so the trend line is fragile.");
-    }
-  }
-
-  return {
-    acknowledgementKey: `scatter:${input.stateCode}:${input.jurisdictionName}:${input.rows.length}:${input.scatterRows.length}`,
-    actionHref: `/?state=${input.stateCode}&tab=data`,
-    actionLabel: "What source would improve this?",
-    checked,
-    issues,
-    readiness: graphReadinessFromChartStatus(status),
-    rowCount: input.scatterRows.length,
-    status,
-    summary:
-      status === "ready"
-        ? "This plot passed the app's row-level arithmetic and coverage checks. It is still a screening view, not evidence by itself."
-        : "This plot has data-quality limits for the selected state or jurisdiction. Read the specific missing items before using it.",
-    title: `${input.jurisdictionName} vote-share scatter`,
-  };
-}
-
-function buildDropoffDiagnostic(input: {
-  importRuns: ImportRunSummary[];
-  jurisdictionName: string;
-  resultJurisdictions: number;
-  reviewJurisdictions: number;
-  rows: ReviewRowSummary[];
-  stateCode: string;
-}): ChartQualityDiagnostic {
-  const checked: string[] = [];
-  const issues: string[] = [];
-  const drawableRows = input.rows.filter(
-    (row) =>
-      row.demDropoff !== null &&
-      row.repDropoff !== null &&
-      Number.isFinite(row.demDropoff) &&
-      Number.isFinite(row.repDropoff),
-  );
-  const missingRows = input.rows.length - drawableRows.length;
-  const sourceIds = new Set(input.rows.map((row) => row.sourceId).filter(Boolean));
-
-  if (drawableRows.length > 0) {
-    checked.push(`${drawableRows.length.toLocaleString()} rows have both DEM and REP comparison drop-off values.`);
-  }
-
-  if (missingRows > 0) {
-    issues.push(`${missingRows.toLocaleString()} rows are missing one or both comparison-contest drop-off values.`);
-  }
-
-  const countyIssue = countyLevelReviewIssue(input.rows);
-  if (countyIssue) {
-    issues.push(countyIssue);
-  }
-
-  if (input.resultJurisdictions > 0 && input.reviewJurisdictions < input.resultJurisdictions) {
-    issues.push(
-      `Review rows exist for ${input.reviewJurisdictions.toLocaleString()} of ${input.resultJurisdictions.toLocaleString()} loaded result jurisdictions, so this is not statewide coverage.`,
-    );
-  } else if (input.resultJurisdictions > 0) {
-    checked.push("Every loaded result jurisdiction has at least one review row.");
-  }
-
-  if (sourceIds.size === 0 || sourceIds.has("database")) {
-    issues.push("One or more rows do not expose a linked source document id.");
-  } else {
-    checked.push(`Rows reference ${sourceIds.size.toLocaleString()} source document id${sourceIds.size === 1 ? "" : "s"}.`);
-  }
-
-  if (hasLegacyImport(input.importRuns) && !hasNativeImport(input.importRuns)) {
-    issues.push("This state is still using the legacy static review bundle, not a newer source-first native parser.");
-  } else if (hasNativeImport(input.importRuns)) {
-    checked.push("A native/source-first import run is present for this state.");
-  }
-
-  let status: ChartQualityStatus = "ready";
-  if (drawableRows.length === 0) {
-    status = "blocked";
-    issues.unshift("No rows are currently drawable for this histogram.");
-  } else if (issues.length > 0 || drawableRows.length < 10) {
-    status = "acknowledgement_required";
-    if (drawableRows.length > 0 && drawableRows.length < 10) {
-      issues.push("Fewer than 10 drawable rows are available, so the distribution is fragile.");
-    }
-  }
-
-  return {
-    acknowledgementKey: `dropoff:${input.stateCode}:${input.jurisdictionName}:${drawableRows.length}`,
-    actionHref: `/?state=${input.stateCode}&tab=planner`,
-    actionLabel: "What source would improve this?",
-    checked,
-    issues,
-    readiness: graphReadinessFromChartStatus(status),
-    rowCount: drawableRows.length,
-    status,
-    summary:
-      status === "ready"
-        ? "This histogram passed the app's row availability and coverage checks. It is still a screening view, not evidence by itself."
-        : "This histogram has data-quality limits for the selected state or jurisdiction. Read the specific missing items before using it.",
-    title: `${input.jurisdictionName} drop-off histogram`,
-  };
-}
-
-function ChartQualityNotice({ diagnostic }: { diagnostic: ChartQualityDiagnostic }) {
-  const blockingReason = diagnostic.issues[0] ?? diagnostic.summary;
-
-  return (
-    <div className={`chart-quality-notice ${diagnostic.status}`} role="status">
-      <div className="chart-quality-head">
-        <div>
-          <span>{chartStatusLabel(diagnostic.status)}</span>
-          <strong>{diagnostic.summary}</strong>
-        </div>
-        <QualityBadge detail={blockingReason} status={diagnostic.readiness} />
-      </div>
-      {diagnostic.issues.length > 0 && (
-        <div className="chart-blocking-reason">
-          <strong>Blocking reason</strong>
-          <ul>
-            {diagnostic.issues.map((issue) => (
-              <li key={issue}>{issue}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {diagnostic.actionHref && (
-        <a className="secondary-link" href={diagnostic.actionHref}>
-          {diagnostic.actionLabel ?? "What source would improve this?"}
-        </a>
-      )}
-      {diagnostic.checked.length > 0 && (
-        <details>
-          <summary>Automated checks that passed</summary>
-          <ul>
-            {diagnostic.checked.map((check) => (
-              <li key={check}>{check}</li>
-            ))}
-          </ul>
-        </details>
-      )}
-    </div>
-  );
-}
-
-function ChartGate({
-  acknowledged,
-  diagnostic,
-  onAcknowledge,
-}: {
-  acknowledged: boolean;
-  diagnostic: ChartQualityDiagnostic;
-  onAcknowledge: () => void;
-}) {
-  if (diagnostic.status === "ready" || acknowledged) {
-    return null;
-  }
-
-  return (
-    <div className="screening-chart-gate" data-tour="chart-caveat-gate">
-      <TriangleAlert aria-hidden size={22} />
-      <strong>{diagnostic.status === "blocked" ? "This chart cannot be evaluated yet" : "Read this before viewing"}</strong>
-      <p>{diagnostic.summary}</p>
-      {diagnostic.issues.length > 0 && (
-        <ul>
-          {diagnostic.issues.slice(0, 4).map((issue) => (
-            <li key={issue}>{issue}</li>
-          ))}
-        </ul>
-      )}
-      {diagnostic.status !== "blocked" && (
-        <button className="secondary-button" onClick={onAcknowledge} type="button">
-          I acknowledge these limits
-        </button>
-      )}
-    </div>
-  );
-}
-
-function dataGapBannerLabel(note: DataNoteSection) {
-  if (note.key === "results") {
-    return "statewide-only or missing certified result rows";
-  }
-
-  if (note.key === "map") {
-    return "partial-geometry or missing geometry";
-  }
-
-  if (note.key === "review") {
-    return "missing review rows or missing flags";
-  }
-
-  if (note.key === "sources") {
-    return "blocked by source gaps";
-  }
-
-  if (note.key === "history") {
-    return "legacy-only or missing historical baselines";
-  }
-
-  return `${note.label.toLowerCase()} source/status gap`;
-}
-
-function dataGapActionTab(note: DataNoteSection) {
-  if (note.key === "sources" || note.key === "map" || note.key === "results") {
-    return "data";
-  }
-
-  if (note.key === "review" || note.key === "history") {
-    return "review";
-  }
-
-  return "planner";
-}
-function DataNotesPanel({
-  dataIssueUrl,
-  isCollapsed,
-  notes,
-  onToggle,
-  stateCode,
-  stateName,
-}: {
-  dataIssueUrl: string;
-  isCollapsed: boolean;
-  notes: DataNoteSection[];
-  onToggle: () => void;
-  stateCode: string;
-  stateName: string;
-}) {
-  const dataGapBanners = notes.filter((note) => note.status !== "ready");
-  const limitedCount = dataGapBanners.length;
-
-  return (
-    <aside
-      className={`workspace-notes ${isCollapsed ? "is-collapsed" : ""}`}
-      data-tour="data-notes"
-      aria-label={`${stateName} data notes`}
-    >
-      <button
-        aria-expanded={!isCollapsed}
-        className="notes-rail-button"
-        onClick={onToggle}
-        type="button"
-      >
-        <BookOpen aria-hidden size={16} />
-        <span>Data Notes</span>
-        {limitedCount > 0 && <strong>{limitedCount}</strong>}
-      </button>
-      <section className="panel data-notes-panel" aria-label={`${stateName} data notes detail`}>
-        <div className="panel-header">
-          <div>
-            <h2>Data Notes</h2>
-            <span>What is present, what is partial, and why missing pieces are not here yet</span>
-          </div>
-          <div className="header-actions">
-            <Eli5>
-              This is the health label for the selected state. It explains which data families are loaded and why a
-              missing section is missing instead of leaving people to guess.
-            </Eli5>
-            <button className="secondary-button" onClick={onToggle} type="button">
-              <BookOpen aria-hidden size={14} />
-              Collapse
-            </button>
-            <a className="secondary-link" data-tour="report-data-issue" href={dataIssueUrl} rel="noreferrer" target="_blank">
-              Report Data Issue
-            </a>
-          </div>
-        </div>
-        {dataGapBanners.length > 0 && (
-          <div className="data-gap-banner-list" aria-label="Map and data gap status banners">
-            {dataGapBanners.map((note) => (
-              <article className={`data-gap-banner ${note.status}`} key={note.key}>
-                <strong>{dataGapBannerLabel(note)}</strong>
-                <span>{note.why}</span>
-                <a href={`/?state=${stateCode}&tab=${dataGapActionTab(note)}`}>
-                  View source/status area
-                </a>
-              </article>
-            ))}
-          </div>
-        )}
-        <div className="data-note-grid">
-          {notes.map((note) => (
-            <article className={`data-note-card ${note.status}`} key={note.key}>
-              <div className="data-note-head">
-                <strong>{note.label}</strong>
-                <QualityBadge detail={note.detail} status={note.status} />
-              </div>
-              <p>{note.detail}</p>
-              <span>{note.evidence}</span>
-              <div>
-                <span className="section-label">Why this is missing or limited</span>
-                <p>{note.why}</p>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
-    </aside>
-  );
-}
-
-function SourceProvenanceList({ sources }: { sources: SourceSummary[] }) {
-  return (
-    <ul className="source-list">
-      {sources.map((source) => (
-        <li key={source.id}>
-          <strong>{source.title}</strong>
-          <span>{source.confidence}</span>
-          <span className="mono">{source.parser}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function SourceProvenanceDetails({
-  initiallyOpen,
-  sources,
-}: {
-  initiallyOpen: boolean;
-  sources: SourceSummary[];
-}) {
-  const [open, setOpen] = useState(initiallyOpen);
-  return (
-    <details className="source-provenance-details" onToggle={(event) => setOpen(event.currentTarget.open)} open={open}>
-      <summary>Source records</summary>
-      <SourceProvenanceList sources={sources} />
-    </details>
-  );
-}
-
 function buildLayoutSectionProps(
   manifest: WorkspaceLayoutManifestV2,
   tabId: WorkspaceTabId,
@@ -2755,17 +265,6 @@ function buildLayoutSectionProps(
   };
 }
 
-function dateLabel(value: string | null) {
-  if (!value) {
-    return "Not finished";
-  }
-
-  return new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(new Date(value));
-}
-
 export function WorkspaceTabs({
   countyVoteRaces,
   adminSourceStatus,
@@ -2774,13 +273,13 @@ export function WorkspaceTabs({
   electronicIntegrityRequests,
   sourceRecordsRequests,
   electionYear,
+  historicalBroadSignalWarning,
   coverage,
   countyLabel,
   equipmentExplorerEnabled,
   equipmentRows,
   securityIncidents,
   historicalRows,
-  historicalBroadSignalWarning,
   initialFips,
   initialMapMode,
   initialTab,
@@ -2793,7 +292,7 @@ export function WorkspaceTabs({
   layoutManifestV3,
   reviewRows,
   results,
-  statewideResultRows,
+  candidateTotals,
   selectedCompleteness,
   selectedState,
   selectedStateCode,
@@ -2802,6 +301,9 @@ export function WorkspaceTabs({
   totalVotes,
   turnoutRows,
   voteMethodRows,
+  voteMethodCount,
+  voteMethodLayers,
+  hasSecurityRecords,
 }: WorkspaceTabsProps) {
   const layoutSettings = workspaceLayoutSettings(layoutManifest);
   const layoutV3Settings = layoutManifestV3 ? workspaceLayoutSettingsV3(layoutManifestV3) : undefined;
@@ -2851,10 +353,10 @@ export function WorkspaceTabs({
   const layoutDefaultReviewView = reviewViewBySectionId[
     layoutReviewConfiguration.defaultView as keyof typeof reviewViewBySectionId
   ] ?? "overview";
-  const requestedTab = initialTab && layoutTabs.some((item) => item.key === initialTab)
+  const router = useRouter();
+  const activeTab = initialTab && layoutTabs.some((item) => item.key === initialTab)
     ? initialTab as TabKey
     : "map";
-  const [activeTab, setActiveTab] = useState<TabKey>(requestedTab);
   const activeSecondaryTab = workspaceNavigation.groups
     .flatMap((group) => group.tabs)
     .find((tab) => tab.key === activeTab);
@@ -2865,14 +367,6 @@ export function WorkspaceTabs({
     "dropoffHistogram",
   ]);
   const [screeningJurisdiction, setScreeningJurisdiction] = useState("");
-  const [enabledHistoricalYears, setEnabledHistoricalYears] = useState<number[]>([]);
-  const [enabledHistoricalGraphs, setEnabledHistoricalGraphs] = useState<HistoricalGraphType[]>([
-    "share",
-    "margin",
-    "movement",
-    "klimek",
-    "shpilkin",
-  ]);
   const [acknowledgedChartKeys, setAcknowledgedChartKeys] = useState<string[]>([]);
   const [requestGuideOpen, setRequestGuideOpen] = useState(false);
   const [isDataNotesCollapsed, setIsDataNotesCollapsed] = useState(
@@ -2885,16 +379,19 @@ export function WorkspaceTabs({
   const activeLayoutTab = layoutManifest.tabs.find((tab) => tab.id === activeTab);
   const activeLayoutDensity = activeLayoutTab?.settings?.density ?? "comfortable";
   const activeNotesPosition = activeLayoutTab?.settings?.notesPosition ?? "side";
+  // The inventory describes the 2024 package. It can drive availability
+  // and tour links, but never substitutes for the rows in a chart or file.
+  const inventory = electionYear === 2024 ? selectedCompleteness : undefined;
   const layoutVisibilityContext = useMemo(() => ({
-    capabilities: booleanCapabilityFacts(selectedState?.capabilities ?? coverage?.capabilities),
+    capabilities: booleanCapabilityFacts(coverage?.capabilities ?? selectedState?.capabilities),
     data: {
-      equipment: equipmentRows.length > 0,
-      historical: historicalRows.length > 0,
-      indicators: indicators.length > 0,
+      equipment: equipmentRows.length > 0 || Boolean(inventory?.equipmentRowCount),
+      historical: historicalRows.length > 0 || Boolean(inventory?.historicalRowCount),
+      indicators: indicators.length > 0 || Boolean(inventory?.indicatorCount),
       results: results.length > 0,
-      review: reviewRows.length > 0,
+      review: reviewRows.length > 0 || Boolean(inventory?.reviewRowCount),
       sources: sources.length > 0,
-      turnout: turnoutRows.length > 0,
+      turnout: turnoutRows.length > 0 || Boolean(inventory?.turnoutRowCount),
     },
     state: selectedStateCode,
     validation: coverage?.validation.errors.length
@@ -2903,7 +400,7 @@ export function WorkspaceTabs({
         ? "warning" as const
         : coverage?.validation.passed ? "passed" as const : "unknown" as const,
     year: electionYear,
-  }), [coverage, electionYear, equipmentRows.length, historicalRows.length, indicators.length, results.length, reviewRows.length, selectedState?.capabilities, selectedStateCode, sources.length, turnoutRows.length]);
+  }), [coverage, electionYear, equipmentRows.length, historicalRows.length, indicators.length, inventory, results.length, reviewRows.length, selectedState?.capabilities, selectedStateCode, sources.length, turnoutRows.length]);
   const layoutSectionProps = (
     manifest: WorkspaceLayoutManifestV2,
     tabId: WorkspaceTabId,
@@ -2928,7 +425,12 @@ export function WorkspaceTabs({
     layoutManifestDigest,
     layoutRevisionId,
     results,
-  }), [browserRCalculationsEnabled, layoutManifestDigest, layoutRevisionId, results]);
+  }), [
+    browserRCalculationsEnabled,
+    layoutManifestDigest,
+    layoutRevisionId,
+    results,
+  ]);
   const contextGeographies = useMemo(() => {
     const geographies = new Map<string, string>();
 
@@ -2948,14 +450,6 @@ export function WorkspaceTabs({
   }, [results]);
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const tab = params.get("tab") as TabKey | null;
-    if (tab && layoutTabs.some((item) => item.key === tab)) {
-      setActiveTab(tab);
-    }
-  }, [layoutTabs]);
-
-  useEffect(() => {
     const defaultChanged = previousLayoutDefaultReviewView.current !== layoutDefaultReviewView;
     previousLayoutDefaultReviewView.current = layoutDefaultReviewView;
     if (defaultChanged || !layoutReviewViewOptions.some((option) => option.key === reviewView)) {
@@ -2963,15 +457,16 @@ export function WorkspaceTabs({
     }
   }, [layoutDefaultReviewView, layoutReviewViewOptions, reviewView]);
 
-  const selectTab = (requested: TabKey) => {
+  const selectTab = useCallback((requested: TabKey) => {
     const tab = layoutTabs.some((item) => item.key === requested) ? requested : "map";
-    setActiveTab(tab);
+    // Keep the current view until the destination's complete rows arrive.
     const url = new URL(window.location.href);
     if (!workspaceTabSupportsHistoricalYear(tab)) {
       url.searchParams.set("year", "2024");
     }
     if (tab !== "map") {
       url.searchParams.delete("mode");
+      url.searchParams.delete("race");
       url.searchParams.delete("fips");
     }
     url.searchParams.set("state", selectedStateCode);
@@ -2980,8 +475,8 @@ export function WorkspaceTabs({
       window.history.replaceState(null, "", url);
       return;
     }
-    window.location.assign(url);
-  };
+    router.push(`/?${url.searchParams}${url.hash}`, { scroll: false });
+  }, [activeTab, layoutTabs, router, selectedStateCode]);
 
   const syncReviewTourStep = (step: TourStep) => {
     if (step.reviewView && layoutReviewViewOptions.some((option) => option.key === step.reviewView)) {
@@ -3070,202 +565,14 @@ export function WorkspaceTabs({
     reviewRows.length > 0 && reviewJurisdictionOptions.length < Math.max(1, results.length);
   const reviewLimitation = countyLevelReviewIssue(reviewRows);
   const selectedReviewJurisdictionName = selectedReviewJurisdiction?.jurisdictionName ?? stateName;
-  const screeningGraphOptions: Array<{ key: ScreeningGraphType; label: string }> = [
-    { key: "voteShareScatter", label: "Vote-Share Scatterplot" },
-    { key: "dropoffHistogram", label: "Drop-Off Histogram" },
-  ];
-  const scatterRows = selectedReviewRows.filter(
-    (row) =>
-      (row.harrisVotes ?? 0) > 0 &&
-      (row.trumpVotes ?? 0) > 0 &&
-      normalizePct(row.harrisShare) !== null &&
-      normalizePct(row.trumpShare) !== null,
-  );
-  const scatterMaxVotes = Math.max(
-    1,
-    ...scatterRows.flatMap((row) => [row.harrisVotes ?? 0, row.trumpVotes ?? 0]),
-  );
-  const harrisScatterPoints = scatterRows.map((row) => ({
-    id: row.id,
-    label: row.localUnit,
-    votes: row.harrisVotes ?? 0,
-    x: row.harrisVotes ?? 0,
-    y: normalizePct(row.harrisShare) ?? 0,
-  }));
-  const trumpScatterPoints = scatterRows.map((row) => ({
-    id: row.id,
-    label: row.localUnit,
-    votes: row.trumpVotes ?? 0,
-    x: row.trumpVotes ?? 0,
-    y: normalizePct(row.trumpShare) ?? 0,
-  }));
-  const harrisTrend = linearRegression(harrisScatterPoints);
-  const trumpTrend = linearRegression(trumpScatterPoints);
-  const scatterDiagnostic = buildVoteShareScatterDiagnostic({
-    importRuns,
-    jurisdictionName: selectedReviewJurisdictionName,
-    resultJurisdictions: results.length,
-    reviewJurisdictions: reviewJurisdictionOptions.length,
-    rows: selectedReviewRows,
-    scatterRows,
-    stateCode: selectedStateCode,
-  });
-  const dropoffDiagnostic = buildDropoffDiagnostic({
-    importRuns,
-    jurisdictionName: selectedReviewJurisdictionName,
-    resultJurisdictions: results.length,
-    reviewJurisdictions: reviewJurisdictionOptions.length,
-    rows: selectedReviewRows,
-    stateCode: selectedStateCode,
-  });
-  const statewideTicketSplitSummary = useMemo(() => buildTicketSplitSummary(reviewRows), [reviewRows]);
-  const selectedTicketSplitSummary = useMemo(() => buildTicketSplitSummary(selectedReviewRows), [selectedReviewRows]);
-  const ticketSplitComparisonLabel = statewideTicketSplitSummary.comparisonContests.length
-    ? statewideTicketSplitSummary.comparisonContests.join(" - ")
-    : "No comparison contest loaded";
-  const reviewElectionYearLabel = reviewRows[0]?.electionYear ?? "selected election";
-  const scatterAcknowledged = acknowledgedChartKeys.includes(scatterDiagnostic.acknowledgementKey);
-  const dropoffAcknowledged = acknowledgedChartKeys.includes(dropoffDiagnostic.acknowledgementKey);
+
   const acknowledgeChart = (key: string) => {
     setAcknowledgedChartKeys((current) => (current.includes(key) ? current : [...current, key]));
   };
-  const dropoffBucketSize = 5;
-  const dropoffBuckets = Array.from({ length: 13 }, (_, index) => {
-    const low = -30 + index * dropoffBucketSize;
-    return {
-      dem: 0,
-      high: low + dropoffBucketSize,
-      label: `${low}% to ${low + dropoffBucketSize}%`,
-      low,
-      rep: 0,
-    };
-  });
 
-  for (const row of selectedReviewRows) {
-    const demDropoff = normalizePct(row.demDropoff);
-    const repDropoff = normalizePct(row.repDropoff);
+  const candidateNames = candidateNamesForYear(electionYear);
 
-    for (const [key, value] of [
-      ["dem", demDropoff],
-      ["rep", repDropoff],
-    ] as const) {
-      if (value === null) {
-        continue;
-      }
-
-      const bucketIndex = clamp(Math.floor((clamp(value, -30, 30) + 30) / dropoffBucketSize), 0, dropoffBuckets.length - 1);
-      dropoffBuckets[bucketIndex][key] += 1;
-    }
-  }
-
-  const maxDropoffBucket = Math.max(1, ...dropoffBuckets.flatMap((bucket) => [bucket.dem, bucket.rep]));
-
-  const candidateTotals = useMemo(() => {
-    const totals = new Map<string, number>();
-    for (const row of statewideResultRows) {
-      for (const [candidate, votes] of Object.entries(row.votes)) {
-        totals.set(candidate, (totals.get(candidate) ?? 0) + votes);
-      }
-    }
-    return Array.from(totals.entries()).sort((a, b) => b[1] - a[1]);
-  }, [statewideResultRows]);
-
-  const historicalYears = useMemo(
-    () => Array.from(new Set(historicalRows.map((row) => row.electionYear))).sort((a, b) => a - b),
-    [historicalRows],
-  );
-
-  useEffect(() => {
-    setEnabledHistoricalYears(historicalYears);
-  }, [historicalYears.join(" - ")]);
-
-  const historicalYearSummaries = useMemo(() => {
-    const summaries = new Map<
-      number,
-      {
-        demVotes: number;
-        otherVotes: number;
-        repVotes: number;
-        rows: number;
-        sourceIds: Set<string>;
-        totalVotes: number;
-      }
-    >();
-
-    for (const row of historicalRows) {
-      const summary = summaries.get(row.electionYear) ?? {
-        demVotes: 0,
-        otherVotes: 0,
-        repVotes: 0,
-        rows: 0,
-        sourceIds: new Set<string>(),
-        totalVotes: 0,
-      };
-      summary.demVotes += row.demVotes ?? 0;
-      summary.repVotes += row.repVotes ?? 0;
-      summary.otherVotes += row.otherVotes ?? 0;
-      summary.totalVotes += row.totalVotes ?? 0;
-      summary.rows += 1;
-      summary.sourceIds.add(row.sourceId);
-      summaries.set(row.electionYear, summary);
-    }
-
-    return Array.from(summaries.entries())
-      .map(([year, summary]) => {
-        const marginVotes = Math.abs(summary.demVotes - summary.repVotes);
-        const winner = summary.demVotes >= summary.repVotes ? "Democratic" : "Republican";
-        return {
-          ...summary,
-          marginPct: summary.totalVotes > 0 ? (marginVotes / summary.totalVotes) * 100 : 0,
-          marginVotes,
-          sourceCount: summary.sourceIds.size,
-          winner,
-          year,
-        };
-      })
-      .sort((a, b) => b.year - a.year);
-  }, [historicalRows]);
-
-  const visibleHistoricalYearSet = useMemo(
-    () => new Set(enabledHistoricalYears),
-    [enabledHistoricalYears],
-  );
-  const filteredHistoricalSummaries = historicalYearSummaries.filter((summary) => visibleHistoricalYearSet.has(summary.year));
-  const filteredHistoricalRows = historicalRows.filter((row) => visibleHistoricalYearSet.has(row.electionYear));
-  const visibleHistoricalRows = filteredHistoricalRows.slice(0, 150);
-  const maxHistoricalMargin = Math.max(1, ...filteredHistoricalSummaries.map((summary) => summary.marginPct));
-  const historicalGraphOptions: Array<{ key: HistoricalGraphType; label: string }> = [
-    { key: "share", label: "Vote Share" },
-    { key: "margin", label: "Margin Trend" },
-    { key: "movement", label: "County Movement" },
-    { key: "klimek", label: "Klimek Meta-Chart" },
-    { key: "shpilkin", label: "Shpilkin Histograms" },
-  ];
-  const historicalCountyTrends = useMemo(() => {
-    const rowsByCounty = new Map<string, HistoricalResultRowSummary[]>();
-
-    for (const row of filteredHistoricalRows) {
-      rowsByCounty.set(row.jurisdictionName, [...(rowsByCounty.get(row.jurisdictionName) ?? []), row]);
-    }
-
-    return Array.from(rowsByCounty.entries())
-      .map(([county, rows]) => {
-        const sorted = rows.sort((a, b) => a.electionYear - b.electionYear);
-        const first = sorted[0];
-        const last = sorted[sorted.length - 1];
-        const firstDemShare = first?.totalVotes ? ((first.demVotes ?? 0) / first.totalVotes) * 100 : 0;
-        const lastDemShare = last?.totalVotes ? ((last.demVotes ?? 0) / last.totalVotes) * 100 : 0;
-        return {
-          county,
-          demShareChange: lastDemShare - firstDemShare,
-          rows: sorted,
-          totalVotes: sorted.reduce((sum, row) => sum + (row.totalVotes ?? 0), 0),
-        };
-      })
-      .filter((trend) => trend.rows.length >= 2)
-      .sort((a, b) => Math.abs(b.demShareChange) - Math.abs(a.demShareChange))
-      .slice(0, 12);
-  }, [filteredHistoricalRows]);
+  const historySelection = useHistorySelection(activeTab === "history" ? historicalRows : noHistory, selectedStateCode);
   const topIndicators = filteredIndicators.slice(0, 6);
   const voteMethodSummaries = useMemo(() => {
     const summaries = new Map<
@@ -3481,20 +788,6 @@ export function WorkspaceTabs({
         : "This flag-mix chart is based on the currently loaded advisory indicators for the selected state.",
     title: `${stateName} flag mix`,
   });
-  const historicalContextDiagnostic = staticChartDiagnostic({
-    acknowledgementKey: `history-context:${selectedStateCode}:${filteredHistoricalRows.length}:${enabledHistoricalYears.join(" - ")}` ,
-    actionHref: `/?state=${selectedStateCode}&tab=data`,
-    actionLabel: "What source would improve this?",
-    checked: [`${filteredHistoricalRows.length.toLocaleString()} historical baseline rows are loaded for the enabled years.`],
-    issues: [
-      "Historical baseline charts are context views, not a complete audit or ballot-accounting record.",
-      "They should not be used as evidence by themselves, especially when source coverage or turnout denominators are missing.",
-    ],
-    rowCount: filteredHistoricalRows.length,
-    status: filteredHistoricalRows.length ? "acknowledgement_required" : "blocked",
-    summary: "Historical charts use contextual baseline rows. Read the source and coverage limits before comparing years.",
-    title: `${stateName} historical context charts`,
-  });
   const voteMethodDiagnostic = staticChartDiagnostic({
     acknowledgementKey: `vote-method:${selectedStateCode}:${voteMethodRows.length}:${voteMethodUnavailableRows}` ,
     actionHref: `/?state=${selectedStateCode}&tab=data`,
@@ -3525,7 +818,6 @@ export function WorkspaceTabs({
     title: `${stateName} equipment context`,
   });
   const flagMixAcknowledged = acknowledgedChartKeys.includes(flagMixDiagnostic.acknowledgementKey);
-  const historicalContextAcknowledged = acknowledgedChartKeys.includes(historicalContextDiagnostic.acknowledgementKey);
   const voteMethodAcknowledged = acknowledgedChartKeys.includes(voteMethodDiagnostic.acknowledgementKey);
   const equipmentContextAcknowledged = acknowledgedChartKeys.includes(equipmentContextDiagnostic.acknowledgementKey);
   const dataNoteSections = buildDataNoteSections({
@@ -3540,7 +832,7 @@ export function WorkspaceTabs({
     sources,
     stateCode: selectedStateCode,
     turnoutRows,
-    voteMethodRows,
+    voteMethodCount,
   });
   const evidenceReadiness = useMemo(
     () =>
@@ -3620,42 +912,43 @@ export function WorkspaceTabs({
     },
     {
       detail: `${sources.length} source document record${sources.length === 1 ? "" : "s"}`,
-      label: "Source provenance",
-      passed: sources.length > 0,
+      label: "Source records with URLs",
+      passed: sources.length > 0 && !sourcesWithoutUrls.length,
     },
     {
-      detail: coverage?.validation.passed ? "Coverage summary passes" : "Coverage summary has gaps",
+      detail: coverageLabels[coverage?.validation.status ?? "unavailable"],
       label: "Coverage validation",
       passed: Boolean(coverage?.validation.passed),
     },
     {
-      detail: "Covered by npm run validate:maps before release",
-      label: "Map join validation",
-      passed: Boolean(selectedState?.capabilities.map),
+      detail: "Geometry source availability is not a map join validation.",
+      label: "Map geometry source",
+      passed: Boolean(coverage?.capabilities.map && selectedCompleteness?.mapGeometrySourceCount),
     },
     {
-      detail: indicators.length ? `${indicators.length} indicators loaded` : "Waiting on review rows",
+      detail: `${reviewRows.length.toLocaleString()} review rows, ${indicators.length.toLocaleString()} advisory indicators`,
       label: "Review data",
-      passed: indicators.length > 0,
+      passed: reviewRows.length > 0,
     },
   ];
 
   const workspaceTourSteps = useMemo(
     () =>
       buildWorkspaceTourSteps({
+        visibleTabs: layoutTabs.map(tab => tab.key),
         hasCoverage: Boolean(coverage),
         hasElectronicDraft: Boolean(electronicStateDraft),
         hasElectronicRequestRows: electronicRequestRows.length > 0,
         hasSourceRecordsDraft: Boolean(sourceRecordsStateDraft),
         hasSourceRecordsRequestRows: sourceRecordsRequestRows.length > 0,
-        hasHistoricalRows: historicalRows.length > 0,
-        hasImportRuns: selectedImportRuns.length > 0,
+        hasHistoricalRows: layoutVisibilityContext.data.historical,
+        hasImportRuns: selectedImportRuns.length > 0 || Boolean(inventory?.importRunCount),
         hasResults: results.length > 0,
-        hasReviewRows: reviewRows.length > 0,
+        hasReviewRows: layoutVisibilityContext.data.review,
         hasSources: sources.length > 0,
-        hasTurnoutRows: turnoutRows.length > 0,
-        hasVoteMethodRows: voteMethodRows.length > 0,
-        hasEquipmentRows: equipmentRows.length > 0,
+        hasTurnoutRows: turnoutRows.length > 0 || Boolean(inventory?.turnoutRowCount),
+        hasVoteMethodRows: voteMethodCount > 0,
+        hasEquipmentRows: layoutVisibilityContext.data.equipment,
         stateName,
       }),
     [
@@ -3664,425 +957,48 @@ export function WorkspaceTabs({
       electronicStateDraft,
       sourceRecordsRequestRows.length,
       sourceRecordsStateDraft,
-      historicalRows.length,
+      inventory,
+      layoutTabs,
+      layoutVisibilityContext.data,
       results.length,
-      reviewRows.length,
       selectedImportRuns.length,
       sources.length,
       stateName,
       turnoutRows.length,
-      voteMethodRows.length,
-      equipmentRows.length,
+      voteMethodCount,
     ],
   );
-  const electionCandidates = candidateNamesForYear(electionYear);
+  const loadFiles = async () => (await import("./workspace/exports")).workspaceExportFiles({
+    electionYear,
+    selectedStateCode, stateName, results, indicators, reviewRows, turnoutRows, historicalRows, sources,
+    coverage, voteMethodRows, equipmentRows, dataNoteSections, equipmentDiagnostics, selectedCompleteness,
+    selectedImportRuns, latestRun, flaggedAreaCount, flaggedCountyCount, indicatorTypes,
+    dataIssueUrl, recordsResponseUrl, reviewIssueUrl, sourceRecordsResponseUrl,
+    evidenceReadiness, evidenceReadinessScorePct,
+  });
   const exportSlug = `${selectedStateCode.toLowerCase()}-${electionYear}-president`;
-  const resultExportHeaders = [
-    "jurisdiction",
-    "winner",
-    electionCandidates.dem.toLowerCase(),
-    electionCandidates.rep.toLowerCase(),
-    "other",
-    "total",
-    "margin_votes",
-    "margin_pct",
-    "source",
-  ];
-  const resultExportRows = results.map((row) => [
-    row.jurisdictionName,
-    row.winner,
-    row.votes[electionCandidates.dem] ?? 0,
-    row.votes[electionCandidates.rep] ?? 0,
-    row.votes.Other ?? 0,
-    row.totalVotes,
-    row.marginVotes,
-    row.marginPct,
-    row.sourceId,
-  ]);
-  const indicatorExportHeaders = ["jurisdiction", "label", "type", "severity", "summary", "detail"];
-  const indicatorExportRows = indicators.map((indicator) => [
-    indicator.jurisdictionName,
-    indicator.label,
-    indicator.type,
-    indicator.severity,
-    indicator.summary,
-    indicator.detail,
-  ]);
-  const reviewRowExportHeaders = [
-    "jurisdiction",
-    "jurisdiction_tag",
-    "local_unit",
-    "level",
-    "dem_candidate",
-    "rep_candidate",
-    "dem_votes",
-    "rep_votes",
-    "total_votes",
-    "dem_share",
-    "rep_share",
-    "dem_dropoff",
-    "rep_dropoff",
-    "source",
-  ];
-  const reviewRowExportRows = reviewRows.map((row) => [
-    row.jurisdictionName,
-    row.jurisdictionTag ?? "",
-    row.localUnit,
-    row.level,
-    row.demCandidate ?? "",
-    row.repCandidate ?? "",
-    row.demVotes ?? row.harrisVotes ?? "",
-    row.repVotes ?? row.trumpVotes ?? "",
-    row.totalVotes ?? "",
-    row.demShare ?? row.harrisShare ?? "",
-    row.repShare ?? row.trumpShare ?? "",
-    row.demDropoff ?? "",
-    row.repDropoff ?? "",
-    row.sourceId,
-  ]);
-  const turnoutExportHeaders = [
-    "jurisdiction",
-    "level",
-    "ballots_cast",
-    "registered_voters",
-    "turnout_pct",
-    "denominator_note",
-    "warning_required",
-    "source",
-  ];
-  const turnoutExportRows = turnoutRows.map((row) => [
-    row.jurisdictionName,
-    row.level,
-    row.ballotsCast,
-    row.registeredVoters ?? "",
-    row.turnoutPct ?? "",
-    row.denominatorNote,
-    row.warningRequired ? "true" : "false",
-    row.sourceId,
-  ]);
-  const historicalExportHeaders = [
-    "year",
-    "jurisdiction",
-    "local_unit",
-    "source_level",
-    "dem_votes",
-    "rep_votes",
-    "other_votes",
-    "total_votes",
-    "source",
-  ];
-  const historicalExportRows = historicalRows
-    .filter((row) => electionYear === 2024 || row.electionYear === electionYear)
-    .map((row) => [
-      row.electionYear,
-      row.jurisdictionName,
-      row.localUnit,
-      row.sourceLevel,
-      row.demVotes ?? "",
-      row.repVotes ?? "",
-      row.otherVotes ?? "",
-      row.totalVotes ?? "",
-      row.sourceId,
-    ]);
-  const sourceExportHeaders = ["category", "title", "authority", "source_url", "local_artifact", "parser", "timestamp_basis", "confidence", "status"];
-  const sourceExportRows = sources.map((source) => [
-    source.category,
-    source.title,
-    source.authority,
-    source.sourceUrl,
-    source.localArtifact,
-    source.parser,
-    source.timestampBasis,
-    source.confidence,
-    source.status,
-  ]);
-  const coverageExportHeaders = ["state", "expected_jurisdictions", "loaded_jurisdictions", "result_rows", "sources", "validation", "warnings"];
-  const coverageExportRows = [
-    [
-      selectedStateCode,
-      coverage?.expectedJurisdictions ?? "",
-      coverage?.loadedJurisdictions ?? results.length,
-      coverage?.resultRows ?? results.length,
-      coverage?.sourceCount ?? sources.length,
-      coverage?.validation.passed ? "pass" : "gap",
-      coverage?.validation.warnings.join(" - ") ?? "",
-    ],
-  ];
-  const voteMethodExportHeaders = [
-    "jurisdiction",
-    "county",
-    "method",
-    "method_label",
-    "voters",
-    "method_share_pct",
-    "total_voters",
-    "value_status",
-    "source_field",
-  ];
-  const voteMethodExportRows = voteMethodRows.map((row) => [
-    row.jurisdictionName,
-    row.county,
-    row.method,
-    row.methodLabel,
-    row.voters ?? "",
-    row.methodSharePct ?? "",
-    row.totalVoters ?? "",
-    row.valueStatus,
-    row.sourceField,
-  ]);
-  const equipmentExportHeaders = [
-    "jurisdiction",
-    "level",
-    "vendor",
-    "system_name",
-    "equipment_type",
-    "usage",
-    "paper_record",
-    "standard_system",
-    "accessible_system",
-    "absentee_system",
-    "poll_book_system",
-    "tabulation",
-    "registered_voters",
-    "precincts",
-    "polling_places",
-    "source_granularity",
-    "uniformity_warning_required",
-    "uniformity_note",
-    "configuration_signals",
-    "source",
-    "source_url",
-  ];
-  const equipmentExportRows = equipmentRows.map((row) => [
-    row.jurisdictionName,
-    row.level,
-    row.vendor,
-    row.systemName,
-    row.equipmentType,
-    row.usage,
-    row.paperRecord,
-    row.standardSystem,
-    row.accessibleSystem,
-    row.absenteeSystem,
-    row.pollBookSystem,
-    row.tabulation,
-    row.registeredVoters ?? "",
-    row.precincts ?? "",
-    row.pollingPlaces ?? "",
-    row.sourceGranularity,
-    row.uniformityWarningRequired ? "true" : "false",
-    row.uniformityNote,
-    row.configurationSignals.join(" - "),
-    row.sourceId,
-    row.sourceUrl,
-  ]);
-  const sourceManifest = {
-    dataNotes: dataNoteSections,
-    equipmentDiagnostics,
-    generatedAt: new Date().toISOString(),
-    sources,
-    state: selectedStateCode,
-    stateName,
-    year: electionYear,
-  };
-  const importSummary = {
-    completeness: selectedCompleteness ?? null,
-    coverage,
-    dataNotes: dataNoteSections,
-    equipmentDiagnostics,
-    latestRun: latestRun ?? null,
-    selectedImportRuns,
-    state: selectedStateCode,
-    stateName,
-    year: electionYear,
-  };
+  const csvDownload = (file: keyof Awaited<ReturnType<typeof loadFiles>>["csv"]) => async () =>
+    downloadTextFile(`${exportSlug}-${file}`, (await loadFiles()).csv[file](), "text/csv;charset=utf-8");
+  const exportResults = csvDownload("results.csv");
+  const exportIndicators = csvDownload("review-indicators.csv");
+  const exportReviewRows = csvDownload("review-rows.csv");
+  const exportTurnoutRows = csvDownload("turnout.csv");
+  const exportHistoricalRows = csvDownload("historical-rows.csv");
+  const exportSources = csvDownload("sources.csv");
+  const exportCoverage = csvDownload("coverage.csv");
+  const exportVoteMethods = csvDownload("vote-methods.csv");
+  const exportEquipmentRows = csvDownload("equipment-context.csv");
+  const exportSourceManifest = async () =>
+    downloadTextFile(`${exportSlug}-source-manifest.json`, JSON.stringify((await loadFiles()).sourceManifest(), null, 2), "application/json;charset=utf-8");
 
-  const reviewPacketManifest: ExportPacketManifest = {
-    caveats: dataNoteSections,
-    generatedAt: new Date().toISOString(),
-    indicatorSummary: {
-      flaggedAreas: flaggedAreaCount,
-      flaggedCountyCount,
-      indicatorCount: indicators.length,
-      indicatorTypes,
-    },
-    issueLinks: {
-      dataIssue: dataIssueUrl,
-      recordsResponse: recordsResponseUrl,
-      reviewIssue: reviewIssueUrl,
-      sourceRecordsResponse: sourceRecordsResponseUrl,
-    },
-    missingDataChecklist: dataNoteSections.filter((note) => note.status !== "ready"),
-    readinessSummary: {
-      blockerCount: evidenceReadiness.blockerCount,
-      label: evidenceReadiness.label,
-      scorePct: evidenceReadinessScorePct,
-    },
-    state: selectedStateCode,
-    stateName,
-    year: electionYear,
-  };
-
-  const reviewPacketMarkdown = [
-    `# ${stateName} (${selectedStateCode}) ${electionYear} Review Packet`,
-    "",
-    "Advisory flags and screening charts are review prompts only. This package does not assert fraud, tampering, misconduct, intent, or causation.",
-    "",
-    "## Readiness Summary",
-    `- Status: ${reviewPacketManifest.readinessSummary.label}`,
-    `- Score: ${reviewPacketManifest.readinessSummary.scorePct}%`,
-    `- Blockers: ${reviewPacketManifest.readinessSummary.blockerCount}`,
-    "",
-    "## Indicator Summary",
-    `- Advisory indicators: ${indicators.length}`,
-    `- Flagged counties: ${flaggedCountyCount}`,
-    `- Flagged areas: ${flaggedAreaCount}`,
-    `- Indicator types: ${indicatorTypes.join(", ") || "none"}`,
-    "",
-    "## Missing Data Checklist",
-    ...(reviewPacketManifest.missingDataChecklist.length
-      ? reviewPacketManifest.missingDataChecklist.map((note) => `- ${note.label}: ${qualityBadgeLabel(note.status)} - ${note.why}`)
-      : ["- No tracked readiness gaps in the current dashboard payload."]),
-    "",
-    "## Caveats",
-    ...dataNoteSections.map((note) => `- ${note.label}: ${note.detail} ${note.why}`),
-    "",
-    "## Issue Links",
-    `- Data issue: ${dataIssueUrl}`,
-    `- Review issue: ${reviewIssueUrl}`,
-    `- Records response: ${recordsResponseUrl}`,
-    `- Source records response: ${sourceRecordsResponseUrl}`,
-    "",
-  ].join("\n");
-
-  const exportResults = () =>
-    downloadCsv(
-      `${exportSlug}-results.csv`,
-      resultExportHeaders,
-      resultExportRows,
-    );
-
-  const exportIndicators = () =>
-    downloadCsv(
-      `${exportSlug}-review-indicators.csv`,
-      indicatorExportHeaders,
-      indicatorExportRows,
-    );
-
-  const exportReviewRows = () =>
-    downloadCsv(`${exportSlug}-review-rows.csv`, reviewRowExportHeaders, reviewRowExportRows);
-
-  const exportTurnoutRows = () =>
-    downloadCsv(`${exportSlug}-turnout.csv`, turnoutExportHeaders, turnoutExportRows);
-
-  const exportHistoricalRows = () =>
-    downloadCsv(`${exportSlug}-historical-rows.csv`, historicalExportHeaders, historicalExportRows);
-
-  const exportSources = () =>
-    downloadCsv(
-      `${exportSlug}-sources.csv`,
-      sourceExportHeaders,
-      sourceExportRows,
-    );
-
-  const exportCoverage = () =>
-    downloadCsv(
-      `${exportSlug}-coverage.csv`,
-      coverageExportHeaders,
-      coverageExportRows,
-    );
-
-  const exportVoteMethods = () =>
-    downloadCsv(
-      `${exportSlug}-vote-methods.csv`,
-      voteMethodExportHeaders,
-      voteMethodExportRows,
-    );
-
-  const exportEquipmentRows = () =>
-    downloadCsv(
-      `${exportSlug}-equipment-context.csv`,
-      equipmentExportHeaders,
-      equipmentExportRows,
-    );
-
-  const exportSourceManifest = () =>
-    downloadTextFile(`${exportSlug}-source-manifest.json`, jsonContent(sourceManifest), "application/json;charset=utf-8");
-
-  const exportImportSummary = () =>
-    downloadTextFile(`${exportSlug}-import-summary.json`, jsonContent(importSummary), "application/json;charset=utf-8");
+  const exportImportSummary = async () =>
+    downloadTextFile(`${exportSlug}-import-summary.json`, JSON.stringify((await loadFiles()).importSummary(), null, 2), "application/json;charset=utf-8");
 
   const exportReviewPackage = async () => {
-    const { default: JSZip } = await import("jszip");
-    const zip = new JSZip();
-    const readme = [
-      `Civic Result Maps review package for ${stateName} (${selectedStateCode}), ${electionYear} President`,
-      "",
-      "Use these normalized files with the source manifest, caveats, readiness summary, indicator summary, missing-data checklist, and issue links.",
-      "Advisory flags and screening charts are triage prompts, not proof by themselves.",
-      "",
-      "Included files:",
-      "- results.csv",
-      "- review-indicators.csv",
-      "- review-rows.csv",
-      "- turnout.csv",
-      "- vote-methods.csv",
-      "- equipment-context.csv",
-      "- historical-rows.csv",
-      "- sources.csv",
-      "- coverage.csv",
-      "- source-manifest.json",
-      "- import-summary.json",
-      "- review-packet-manifest.json",
-      "- caveats.json",
-      "- readiness-summary.json",
-      "- indicator-summary.json",
-      "- missing-data-checklist.json",
-      "- issue-links.json",
-      "- SUMMARY.md",
-      "",
-    ].join("\n");
-
-    zip.file("README.txt", readme);
-    zip.file("SUMMARY.md", reviewPacketMarkdown);
-    zip.file("results.csv", csvContent(resultExportHeaders, resultExportRows));
-    zip.file("review-indicators.csv", csvContent(indicatorExportHeaders, indicatorExportRows));
-    zip.file("review-rows.csv", csvContent(reviewRowExportHeaders, reviewRowExportRows));
-    zip.file("turnout.csv", csvContent(turnoutExportHeaders, turnoutExportRows));
-    zip.file("vote-methods.csv", csvContent(voteMethodExportHeaders, voteMethodExportRows));
-    zip.file("equipment-context.csv", csvContent(equipmentExportHeaders, equipmentExportRows));
-    zip.file("historical-rows.csv", csvContent(historicalExportHeaders, historicalExportRows));
-    zip.file("sources.csv", csvContent(sourceExportHeaders, sourceExportRows));
-    zip.file("coverage.csv", csvContent(coverageExportHeaders, coverageExportRows));
-    zip.file("source-manifest.json", jsonContent(sourceManifest));
-    zip.file("import-summary.json", jsonContent(importSummary));
-    zip.file("review-packet-manifest.json", jsonContent(reviewPacketManifest));
-    zip.file("caveats.json", jsonContent(reviewPacketManifest.caveats));
-    zip.file("readiness-summary.json", jsonContent(reviewPacketManifest.readinessSummary));
-    zip.file("indicator-summary.json", jsonContent(reviewPacketManifest.indicatorSummary));
-    zip.file("missing-data-checklist.json", jsonContent(reviewPacketManifest.missingDataChecklist));
-    zip.file("issue-links.json", jsonContent(reviewPacketManifest.issueLinks));
+    const zip = await (await loadFiles()).reviewPackage();
     const blob = await zip.generateAsync({ type: "blob" });
     downloadBlob(`${exportSlug}-review-package.zip`, [blob], "application/zip");
   };
-
-  const downloadSvgElement = (elementId: string, filename: string) => {
-    const svg = document.getElementById(elementId);
-    if (!svg) {
-      return;
-    }
-
-    const content = new XMLSerializer().serializeToString(svg);
-    downloadTextFile(filename, content, "image/svg+xml;charset=utf-8");
-  };
-
-  const screeningSlug = `${selectedStateCode.toLowerCase()}-${screeningJurisdiction.toLowerCase() || "review"}`;
-  const scatterSvgId = `${screeningSlug}-vote-share-scatter`;
-  const dropoffSvgId = `${screeningSlug}-dropoff-histogram`;
-  const scatterX = (votes: number) => 52 + (votes / scatterMaxVotes) * 438;
-  const scatterY = (share: number) => 246 - (share / 100) * 210;
-  const trendY = (trend: { intercept: number; slope: number } | null, x: number) =>
-    trend ? scatterY(clamp(trend.intercept + trend.slope * x, 0, 100)) : null;
 
   const capturedProduction = new Map<string, ReactNode[]>();
   const captureProduction = (component: string, content: ReactNode) => {
@@ -4129,15 +1045,15 @@ export function WorkspaceTabs({
         activeTab={activeTab}
         countyLabel={countyLabel}
         electionYear={electionYear}
-        equipmentAvailable={equipmentRows.length > 0}
+        equipmentAvailable={layoutVisibilityContext.data.equipment}
         geographies={contextGeographies}
         initialFips={initialFips}
         initialMapMode={initialMapMode}
-        securityAvailable={securityIncidents.length > 0}
+        securityAvailable={securityIncidents.length > 0 || hasSecurityRecords}
         selectedStateCode={selectedStateCode}
         selectedStateName={stateName}
         states={states}
-        voteMethodAvailable={voteMethodRows.length > 0}
+        voteMethodAvailable={voteMethodCount > 0}
       />
       {activeTab === "map" && electionYear !== 2024 && (
         <div className="workspace-context-notices">
@@ -4250,7 +1166,7 @@ export function WorkspaceTabs({
               reviewRows={reviewRows}
               selectedState={selectedStateCode}
               sources={sources}
-              voteMethodRows={voteMethodRows}
+              voteMethodLayers={voteMethodLayers}
             />
             </div>))}
             <div
@@ -4301,7 +1217,7 @@ export function WorkspaceTabs({
                     </Eli5>
                     <QualityBadge
                       detail={pendingCapabilities.length ? `${pendingCapabilities.length} capabilities are pending.` : "All tracked capabilities are marked available."}
-                      status={pendingCapabilities.length ? "partial" : "ready"}
+                      status={!coverage?.validation.passed || pendingCapabilities.length ? "partial" : "ready"}
                     />
                     <ShieldCheck aria-hidden size={18} />
                   </div>
@@ -4329,13 +1245,14 @@ export function WorkspaceTabs({
                       candidates, like counting colored blocks in one big box.
                     </Eli5>
                     <QualityBadge
-                      detail={results.length ? "Certified result rows are loaded." : "No result rows are loaded."}
-                      status={results.length ? "ready" : "missing"}
+                      detail={coverageLabels[coverage?.validation.status ?? "unavailable"]}
+                      status={coverage?.validation.passed ? "ready" : results.length ? "partial" : "missing"}
                     />
                     <Database aria-hidden size={18} />
                   </div>
                 </div>
                 <div className="candidate-bars">
+                  {!candidateTotals.length && <p>Candidate totals unavailable.</p>}
                   {candidateTotals.map(([candidate, votes]) => (
                     <div className="candidate-bar-row" key={candidate}>
                       <div>
@@ -4346,9 +1263,9 @@ export function WorkspaceTabs({
                       </div>
                       <i
                         className={
-                          candidate === "Harris"
+                          candidate === candidateNames.dem
                             ? "candidate-bar-harris"
-                            : candidate === "Trump"
+                            : candidate === candidateNames.rep
                               ? "candidate-bar-trump"
                               : "candidate-bar-other"
                         }
@@ -4657,402 +1574,23 @@ export function WorkspaceTabs({
               </section>
             )}
             {reviewView === "screening" && (
-              <section className="review-view-panel" data-tour="review-screening-view" aria-label="Screening charts">
-            {reviewRows.length ? (
-              <section className="screening-section" aria-label="Statistical screening graphs">
-                <div className="screening-toolbar">
-                  <label className="sort-select-label" htmlFor="screening-jurisdiction">
-                    <MapIcon aria-hidden size={16} />
-                    <select
-                      className="sort-select"
-                      id="screening-jurisdiction"
-                      onChange={(event) => setScreeningJurisdiction(event.target.value)}
-                      value={screeningJurisdiction}
-                    >
-                      {reviewJurisdictionOptions.map((option) => (
-                        <option key={option.jurisdictionCode} value={option.jurisdictionCode}>
-                          {option.jurisdictionName} ({option.rows} rows)
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <div className="history-controls graph-controls compact-controls" aria-label="Screening graph toggles">
-                    <span>Show screening graphs</span>
-                    {screeningGraphOptions.map((option) => (
-                      <label key={option.key}>
-                        <input
-                          checked={enabledScreeningGraphs.includes(option.key)}
-                          onChange={(event) => {
-                            setEnabledScreeningGraphs((graphs) =>
-                              event.target.checked
-                                ? [...graphs, option.key]
-                                : graphs.filter((entry) => entry !== option.key),
-                            );
-                          }}
-                          type="checkbox"
-                        />
-                        {option.label}
-                      </label>
-                    ))}
-                  </div>
-                </div>
-                {reviewGraphCoverageIsPartial && (
-                  <div className="data-warning strong-warning" role="status">
-                    <TriangleAlert aria-hidden size={18} />
-                    <div>
-                      <strong>Partial screening data</strong>
-                      <span>
-                        These graphs cover {reviewJurisdictionOptions.length.toLocaleString()} of{" "}
-                        {results.length.toLocaleString()} result jurisdictions with local review rows. Use them as
-                        advisory screening views, not statewide precinct coverage.
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                <div className="ticket-split-panel" data-tour="ticket-splitting">
-                  <div>
-                    <span className="section-label">Ticket-Splitting Proxy</span>
-                    <strong>President vs comparison contest</strong>
-                    <p>
-                      This summarizes the loaded same-row drop-off values for {stateName} {reviewElectionYearLabel}.
-                      Positive values mean the presidential candidate ran ahead of the same-party comparison candidate in the
-                      loaded review rows.
-                    </p>
-                  </div>
-                  {statewideTicketSplitSummary.rowCount > 0 ? (
-                    <>
-                      <div className="export-summary-grid ticket-split-summary">
-                        <article>
-                          <span>Comparison contest</span>
-                          <strong>{ticketSplitComparisonLabel}</strong>
-                        </article>
-                        <article>
-                          <span>Rows with values</span>
-                          <strong>{statewideTicketSplitSummary.rowCount.toLocaleString()}</strong>
-                        </article>
-                        <article>
-                          <span>State avg DEM gap</span>
-                          <strong>{formatSignedPct(statewideTicketSplitSummary.averageDemDropoff)}</strong>
-                        </article>
-                        <article>
-                          <span>State avg REP gap</span>
-                          <strong>{formatSignedPct(statewideTicketSplitSummary.averageRepDropoff)}</strong>
-                        </article>
-                        <article>
-                          <span>DEM ahead rows</span>
-                          <strong>{statewideTicketSplitSummary.demAheadRows.toLocaleString()}</strong>
-                        </article>
-                        <article>
-                          <span>REP ahead rows</span>
-                          <strong>{statewideTicketSplitSummary.repAheadRows.toLocaleString()}</strong>
-                        </article>
-                        <article>
-                          <span>
-                            {">= "}
-                            {statewideTicketSplitSummary.thresholdPct}
-                            {"% local gap"}
-                          </span>
-                          <strong>{statewideTicketSplitSummary.materialRows.toLocaleString()}</strong>
-                        </article>
-                        <article>
-                          <span>Selected area avg</span>
-                          <strong>
-                            D {formatSignedPct(selectedTicketSplitSummary.averageDemDropoff)} / R{" "}
-                            {formatSignedPct(selectedTicketSplitSummary.averageRepDropoff)}
-                          </strong>
-                        </article>
-                      </div>
-                      <p className="planner-note">
-                        This is not ballot-level ticket-splitting. It is a comparison-contest proxy built from the same
-                        review rows that feed the drop-off histogram and CSV export.
-                      </p>
-                    </>
-                  ) : (
-                    <p className="planner-note">
-                      No same-row comparison contest is loaded for this state and election, so the ticket-splitting
-                      proxy is unavailable until review rows include presidential and comparison-contest values.
-                    </p>
-                  )}
-                </div>
-
-                <div className="screening-grid" data-tour="screening-grid">
-                  {enabledScreeningGraphs.includes("voteShareScatter") && (
-                    <article className="screening-card" data-tour="review-scatter">
-                      <div className="screening-card-head">
-                        <div>
-                          <span>Statistical Screening Graph</span>
-                          <strong>Vote-Share by Vote-Count Scatterplot</strong>
-                          <small>
-                            {selectedReviewJurisdictionName}: {scatterRows.length} local rows
-                          </small>
-                        </div>
-                        <button
-                          className="secondary-button"
-                          disabled={scatterDiagnostic.status !== "ready" && !scatterAcknowledged}
-                          onClick={() => downloadSvgElement(scatterSvgId, `${screeningSlug}-vote-share-scatter.svg`)}
-                          type="button"
-                        >
-                          <Download aria-hidden size={15} />
-                          Download SVG
-                        </button>
-                        <Eli5>
-                          Imagine lining up jars by how many marbles are inside, then marking what share of each jar is
-                          blue or red. This chart asks whether bigger local rows lean differently than smaller rows.
-                        </Eli5>
-                      </div>
-                      <ChartQualityNotice diagnostic={scatterDiagnostic} />
-                      <div
-                        className={`screening-chart-shell ${
-                          scatterDiagnostic.status !== "ready" && !scatterAcknowledged ? "is-gated" : ""
-                        }`}
-                      >
-                        <div className="screening-chart-frame">
-                          <svg
-                            aria-hidden={scatterDiagnostic.status !== "ready" && !scatterAcknowledged}
-                            aria-label={`${selectedReviewJurisdictionName} vote-share by vote-count scatterplot`}
-                            id={scatterSvgId}
-                            role="img"
-                            viewBox="0 0 560 300"
-                          >
-                            <rect className="screening-svg-bg" height="300" width="560" />
-                            {[0, 25, 50, 75, 100].map((share) => (
-                              <g key={share}>
-                                <line className="screening-gridline" x1="52" x2="490" y1={scatterY(share)} y2={scatterY(share)} />
-                                <text className="screening-axis-label" x="22" y={scatterY(share) + 4}>
-                                  {share}%
-                                </text>
-                              </g>
-                            ))}
-                            {[0, 0.5, 1].map((ratio) => (
-                              <g key={ratio}>
-                                <line
-                                  className="screening-gridline"
-                                  x1={52 + ratio * 438}
-                                  x2={52 + ratio * 438}
-                                  y1="36"
-                                  y2="246"
-                                />
-                                <text className="screening-axis-label" x={42 + ratio * 438} y="274">
-                                  {Math.round(scatterMaxVotes * ratio).toLocaleString()}
-                                </text>
-                              </g>
-                            ))}
-                            <text className="screening-title" x="52" y="24">
-                              {selectedReviewJurisdictionName}: local vote-share chart
-                            </text>
-                            <text className="screening-axis-title centered" x="271" y="286">
-                              Candidate votes in local row
-                            </text>
-                            <text className="screening-axis-title vertical" transform="translate(14 186) rotate(-90)">
-                              Candidate vote share
-                            </text>
-                            {harrisScatterPoints.map((point) => (
-                              <circle
-                                className="screening-dot dem"
-                                cx={scatterX(point.x)}
-                                cy={scatterY(point.y)}
-                                key={`harris-${point.id}`}
-                                r="3"
-                              >
-                                <title>
-                                  {point.label}: Harris {point.votes.toLocaleString()} votes, {point.y.toFixed(2)}%
-                                </title>
-                              </circle>
-                            ))}
-                            {trumpScatterPoints.map((point) => (
-                              <circle
-                                className="screening-dot rep"
-                                cx={scatterX(point.x)}
-                                cy={scatterY(point.y)}
-                                key={`trump-${point.id}`}
-                                r="3"
-                              >
-                                <title>
-                                  {point.label}: Trump {point.votes.toLocaleString()} votes, {point.y.toFixed(2)}%
-                                </title>
-                              </circle>
-                            ))}
-                            {harrisTrend && trendY(harrisTrend, 0) !== null && trendY(harrisTrend, scatterMaxVotes) !== null && (
-                              <line
-                                className="screening-trend dem"
-                                x1={scatterX(0)}
-                                x2={scatterX(scatterMaxVotes)}
-                                y1={trendY(harrisTrend, 0) ?? 0}
-                                y2={trendY(harrisTrend, scatterMaxVotes) ?? 0}
-                              />
-                            )}
-                            {trumpTrend && trendY(trumpTrend, 0) !== null && trendY(trumpTrend, scatterMaxVotes) !== null && (
-                              <line
-                                className="screening-trend rep"
-                                x1={scatterX(0)}
-                                x2={scatterX(scatterMaxVotes)}
-                                y1={trendY(trumpTrend, 0) ?? 0}
-                                y2={trendY(trumpTrend, scatterMaxVotes) ?? 0}
-                              />
-                            )}
-                            <g className="screening-legend">
-                              <circle className="screening-dot rep" cx="430" cy="24" r="4" />
-                              <text x="440" y="28">Trump</text>
-                              <circle className="screening-dot dem" cx="486" cy="24" r="4" />
-                              <text x="496" y="28">Harris</text>
-                            </g>
-                          </svg>
-                        </div>
-                        <ChartGate
-                          acknowledged={scatterAcknowledged}
-                          diagnostic={scatterDiagnostic}
-                          onAcknowledge={() => acknowledgeChart(scatterDiagnostic.acknowledgementKey)}
-                        />
-                      </div>
-                      <details className="how-to-read">
-                        <summary>How to read this</summary>
-                        <p>
-                          Each dot is one local result row. Left-to-right shows how many votes a candidate received in
-                          that row; up-and-down shows that candidate&apos;s share of the same row.
-                        </p>
-                        <p>
-                          The trend lines help show whether larger local rows lean differently than smaller ones. A flag
-                          means &quot;look closer,&quot; not proof that something happened.
-                        </p>
-                      </details>
-                    </article>
-                  )}
-
-                  {enabledScreeningGraphs.includes("dropoffHistogram") && (
-                    <article className="screening-card" data-tour="review-dropoff">
-                      <div className="screening-card-head">
-                        <div>
-                          <span>Statistical Screening Graph</span>
-                          <strong>Presidential-Versus-Comparison Drop-Off Histogram</strong>
-                          <small>
-                            {selectedReviewJurisdictionName}: DEM and REP local drop-off rates
-                          </small>
-                        </div>
-                        <button
-                          className="secondary-button"
-                          disabled={dropoffDiagnostic.status !== "ready" && !dropoffAcknowledged}
-                          onClick={() => downloadSvgElement(dropoffSvgId, `${screeningSlug}-dropoff-histogram.svg`)}
-                          type="button"
-                        >
-                          <Download aria-hidden size={15} />
-                          Download SVG
-                        </button>
-                        <Eli5>
-                          Imagine comparing two receipts from the same store trip. If one item is much larger or smaller
-                          than expected across many receipts, the bars show where those differences pile up.
-                        </Eli5>
-                      </div>
-                      <ChartQualityNotice diagnostic={dropoffDiagnostic} />
-                      <div
-                        className={`screening-chart-shell ${
-                          dropoffDiagnostic.status !== "ready" && !dropoffAcknowledged ? "is-gated" : ""
-                        }`}
-                      >
-                        <div className="screening-chart-frame">
-                          <svg
-                            aria-hidden={dropoffDiagnostic.status !== "ready" && !dropoffAcknowledged}
-                            aria-label={`${selectedReviewJurisdictionName} presidential versus comparison drop-off histogram`}
-                            id={dropoffSvgId}
-                            role="img"
-                            viewBox="0 0 560 300"
-                          >
-                            <rect className="screening-svg-bg" height="300" width="560" />
-                            {[0, 0.5, 1].map((ratio) => (
-                              <g key={ratio}>
-                                <line
-                                  className="screening-gridline"
-                                  x1="52"
-                                  x2="506"
-                                  y1={246 - ratio * 210}
-                                  y2={246 - ratio * 210}
-                                />
-                                <text className="screening-axis-label" x="26" y={250 - ratio * 210}>
-                                  {Math.round(maxDropoffBucket * ratio)}
-                                </text>
-                              </g>
-                            ))}
-                            <line className="screening-midline" x1="279" x2="279" y1="36" y2="246" />
-                            <text className="screening-title" x="52" y="24">
-                              {selectedReviewJurisdictionName}: President vs comparison drop-off rates
-                            </text>
-                            <text className="screening-axis-title centered" x="279" y="284">
-                              <tspan x="279" dy="0">Presidential votes minus comparison votes</tspan>
-                              <tspan x="279" dy="12">as % of presidential votes</tspan>
-                            </text>
-                            <text className="screening-axis-title vertical" transform="translate(14 172) rotate(-90)">
-                              Local row count
-                            </text>
-                            {dropoffBuckets.map((bucket, index) => {
-                              const x = 58 + index * 34;
-                              const demHeight = (bucket.dem / maxDropoffBucket) * 196;
-                              const repHeight = (bucket.rep / maxDropoffBucket) * 196;
-                              return (
-                                <g key={bucket.label}>
-                                  <rect
-                                    className="screening-bar dem"
-                                    height={Math.max(1, demHeight)}
-                                    width="12"
-                                    x={x}
-                                    y={246 - demHeight}
-                                  >
-                                    <title>
-                                      DEM {bucket.label}: {bucket.dem} local rows
-                                    </title>
-                                  </rect>
-                                  <rect
-                                    className="screening-bar rep"
-                                    height={Math.max(1, repHeight)}
-                                    width="12"
-                                    x={x + 14}
-                                    y={246 - repHeight}
-                                  >
-                                    <title>
-                                      REP {bucket.label}: {bucket.rep} local rows
-                                    </title>
-                                  </rect>
-                                </g>
-                              );
-                            })}
-                            <text className="screening-axis-label" x="48" y="274">-30%</text>
-                            <text className="screening-axis-label" x="270" y="274">0%</text>
-                            <text className="screening-axis-label" x="482" y="274">+30%</text>
-                            <g className="screening-legend">
-                              <rect className="screening-bar dem" height="10" width="10" x="430" y="16" />
-                              <text x="444" y="25">DEM</text>
-                              <rect className="screening-bar rep" height="10" width="10" x="486" y="16" />
-                              <text x="500" y="25">REP</text>
-                            </g>
-                          </svg>
-                        </div>
-                        <ChartGate
-                          acknowledged={dropoffAcknowledged}
-                          diagnostic={dropoffDiagnostic}
-                          onAcknowledge={() => acknowledgeChart(dropoffDiagnostic.acknowledgementKey)}
-                        />
-                      </div>
-                      <details className="how-to-read">
-                        <summary>How to read this</summary>
-                        <p>
-                          This compares presidential votes with a same-party comparison contest in the same local row.
-                          Bars near zero mean the two contests moved similarly in that place.
-                        </p>
-                        <p>
-                          Bars far left or right show larger drop-off differences. Normal split-ticket voting can cause
-                          differences; the chart helps show whether those differences cluster oddly.
-                        </p>
-                      </details>
-                    </article>
-                  )}
-                </div>
-              </section>
-            ) : (
-              <div className="empty-state compact">
-                <strong>No statistical screening rows loaded for {stateName}</strong>
-                <span>These graphs need reviewCharts.metadata.rows from the legacy bundle.</span>
-              </div>
-            )}
-              </section>
+              <ReviewScreening
+                reviewRows={reviewRows}
+                selectedReviewRows={selectedReviewRows}
+                importRuns={importRuns}
+                resultCount={results.length}
+                selectedStateCode={selectedStateCode}
+                stateName={stateName}
+                selectedReviewJurisdictionName={selectedReviewJurisdictionName}
+                reviewJurisdictionOptions={reviewJurisdictionOptions}
+                reviewGraphCoverageIsPartial={reviewGraphCoverageIsPartial}
+                screeningJurisdiction={screeningJurisdiction}
+                setScreeningJurisdiction={setScreeningJurisdiction}
+                enabledScreeningGraphs={enabledScreeningGraphs}
+                setEnabledScreeningGraphs={setEnabledScreeningGraphs}
+                acknowledgedChartKeys={acknowledgedChartKeys}
+                acknowledgeChart={acknowledgeChart}
+              />
             )}
             {reviewView === "indicators" && (
               <section className="review-view-panel" data-tour="review-indicators-view" aria-label="Advisory indicators">
@@ -5209,26 +1747,24 @@ export function WorkspaceTabs({
                 <h2>Historical Baselines</h2>
                 <span>
                   {historicalRows.length
-                    ? `${historicalRows.length.toLocaleString()} rows across ${historicalYearSummaries.length} election years`
-                    : reviewRows.length || turnoutRows.length
-                      ? `${(reviewRows.length + turnoutRows.length).toLocaleString()} selected-election review and turnout rows available for distributions`
-                      : "Waiting on historical, review, or turnout rows"}
+                    ? `${historicalRows.length.toLocaleString()} rows across ${historySelection.historicalYears.length} election years`
+                  : reviewRows.length || turnoutRows.length
+                    ? "Selected-election rows available for distributions"
+                    : "Waiting on historical, review, or turnout rows"}
                 </span>
               </div>
               <div className="header-actions">
                 <Eli5>
-                  Historical panels compare old report cards. The fingerprint workbenches separately compare and sort
-                  the selected election&apos;s counties or local units by vote share and turnout.
+                  This section is like looking at old report cards before reading the new one. It shows whether the same
+                  places changed over past presidential elections, when those old rows are available.
                 </Eli5>
                 <QualityBadge
                   detail={
                     historicalRows.length
-                      ? "Historical context rows are loaded. Selected-election Klimek and Shpilkin views report their own identity, turnout, and coverage quality."
-                      : reviewRows.length || turnoutRows.length
-                        ? "Historical baselines are missing, but selected-election fingerprint inputs are available."
-                        : "Historical baseline and selected-election distribution rows are not loaded."
+                      ? "Historical context rows are loaded. Fingerprint charts remain proxy views until turnout denominators are used."
+                      : "Historical baseline rows are not loaded."
                   }
-                  status={historicalRows.length || reviewRows.length || turnoutRows.length ? "partial" : "missing"}
+                  status={historicalRows.length ? "proxy" : "missing"}
                 />
                 <History aria-hidden size={18} />
               </div>
@@ -5236,244 +1772,15 @@ export function WorkspaceTabs({
             {historicalRows.length ? (
               <>
                 {captureProduction("historical-summary", (<div className="layout-section-stack" {...layoutSectionProps(layoutManifest, "history", "historical-summary")}>
-                <div className="history-controls" aria-label="Historical year toggles">
-                  <span>Show years</span>
-                  {historicalYears.map((year) => (
-                    <label key={year}>
-                      <input
-                        checked={visibleHistoricalYearSet.has(year)}
-                        onChange={(event) => {
-                          setEnabledHistoricalYears((years) =>
-                            event.target.checked ? [...years, year].sort() : years.filter((entry) => entry !== year),
-                          );
-                        }}
-                        type="checkbox"
-                      />
-                      {year}
-                    </label>
-                  ))}
-                </div>
-                <div className="history-controls graph-controls" aria-label="Historical graph toggles">
-                  <span>Show graphs</span>
-                  {historicalGraphOptions.map((option) => (
-                    <label key={option.key}>
-                      <input
-                        checked={enabledHistoricalGraphs.includes(option.key)}
-                        onChange={(event) => {
-                          setEnabledHistoricalGraphs((graphs) =>
-                            event.target.checked
-                              ? [...graphs, option.key]
-                              : graphs.filter((entry) => entry !== option.key),
-                          );
-                        }}
-                        type="checkbox"
-                      />
-                      {option.label}
-                    </label>
-                  ))}
-                </div>
-                <div className="history-summary-grid">
-                  {filteredHistoricalSummaries.map((summary) => (
-                    <article key={summary.year}>
-                      <span>{summary.year} President</span>
-                      <strong>{summary.winner}</strong>
-                      <dl>
-                        <div>
-                          <dt>Dem</dt>
-                          <dd>{summary.demVotes.toLocaleString()}</dd>
-                        </div>
-                        <div>
-                          <dt>Rep</dt>
-                          <dd>{summary.repVotes.toLocaleString()}</dd>
-                        </div>
-                        <div>
-                          <dt>Total</dt>
-                          <dd>{summary.totalVotes.toLocaleString()}</dd>
-                        </div>
-                        <div>
-                          <dt>Margin</dt>
-                          <dd>
-                            {summary.marginVotes.toLocaleString()} ({summary.marginPct.toFixed(2)}%)
-                          </dd>
-                        </div>
-                      </dl>
-                      <small>
-                        {summary.rows.toLocaleString()} rows - {summary.sourceCount} source
-                        {summary.sourceCount === 1 ? "" : "s"}
-                      </small>
-                    </article>
-                  ))}
-                </div>
+                  <HistorySummary selection={historySelection} />
                 </div>))}
                 {captureProduction("historical-charts", (<div className="layout-section-stack" {...layoutSectionProps(layoutManifest, "history", "historical-charts")}>
-                <div className="history-chart-grid" data-tour="history-charts">
-                  {enabledHistoricalGraphs.includes("share") && (
-                    <article className="history-chart-card">
-                      <div>
-                        <strong>Statewide Vote Share</strong>
-                        <span>Democratic, Republican, and other share by enabled year</span>
-                        <Eli5>
-                          This is like dividing a pizza each year. The colored pieces show how much of the vote went to
-                          each group, so you can compare the slices from year to year.
-                        </Eli5>
-                      </div>
-                      <ChartQualityNotice diagnostic={historicalContextDiagnostic} />
-<div className={`screening-chart-shell ${historicalContextDiagnostic.status !== "ready" && !historicalContextAcknowledged ? "is-gated" : ""}`}>
-  <div className="chart-gate-frame">
-<div className="history-share-chart" role="img" aria-label="Statewide historical vote share chart">
-                        {filteredHistoricalSummaries.map((summary) => {
-                          const demShare = summary.totalVotes > 0 ? (summary.demVotes / summary.totalVotes) * 100 : 0;
-                          const repShare = summary.totalVotes > 0 ? (summary.repVotes / summary.totalVotes) * 100 : 0;
-                          const otherShare = Math.max(0, 100 - demShare - repShare);
-                          return (
-                            <div className="history-share-row" key={summary.year}>
-                              <span>{summary.year}</span>
-                              <div>
-                                <i className="history-dem" style={{ width: `${demShare}%` }} title={`Dem ${demShare.toFixed(2)}%`} />
-                                <i className="history-rep" style={{ width: `${repShare}%` }} title={`Rep ${repShare.toFixed(2)}%`} />
-                                <i className="history-other" style={{ width: `${otherShare}%` }} title={`Other ${otherShare.toFixed(2)}%`} />
-                              </div>
-                              <strong>
-                                D {demShare.toFixed(1)}% / R {repShare.toFixed(1)}%
-                              </strong>
-                            </div>
-                          );
-                        })}
-                      </div>
-  </div>
-  <ChartGate
-    acknowledged={historicalContextAcknowledged}
-    diagnostic={historicalContextDiagnostic}
-    onAcknowledge={() => acknowledgeChart(historicalContextDiagnostic.acknowledgementKey)}
-  />
-</div>
-                    </article>
-                  )}
-
-                  {enabledHistoricalGraphs.includes("margin") && (
-                    <article className="history-chart-card">
-                      <div>
-                        <strong>Margin Trend</strong>
-                        <span>Winner margin as a share of total votes</span>
-                        <Eli5>
-                          This shows how big the winner's lead was each year. A longer bar means the winner had more room
-                          between them and second place.
-                        </Eli5>
-                      </div>
-                      <ChartQualityNotice diagnostic={historicalContextDiagnostic} />
-<div className={`screening-chart-shell ${historicalContextDiagnostic.status !== "ready" && !historicalContextAcknowledged ? "is-gated" : ""}`}>
-  <div className="chart-gate-frame">
-<div className="history-margin-chart" role="img" aria-label="Historical winner margin chart">
-                        {filteredHistoricalSummaries.map((summary) => {
-                          const width = Math.max(4, (summary.marginPct / maxHistoricalMargin) * 100);
-                          return (
-                            <div className="history-margin-row" key={summary.year}>
-                              <span>{summary.year}</span>
-                              <div>
-                                <i
-                                  className={summary.winner === "Democratic" ? "history-dem" : "history-rep"}
-                                  style={{ width: `${width}%` }}
-                                />
-                              </div>
-                              <strong>{summary.marginPct.toFixed(2)}%</strong>
-                            </div>
-                          );
-                        })}
-                      </div>
-  </div>
-  <ChartGate
-    acknowledged={historicalContextAcknowledged}
-    diagnostic={historicalContextDiagnostic}
-    onAcknowledge={() => acknowledgeChart(historicalContextDiagnostic.acknowledgementKey)}
-  />
-</div>
-                    </article>
-                  )}
-
-                  {enabledHistoricalGraphs.includes("movement") && (
-                    <article className="history-chart-card wide">
-                      <div>
-                        <strong>Largest County Dem-Share Movement</strong>
-                        <span>Change between earliest and latest enabled historical year</span>
-                        <Eli5>
-                          This is like asking which counties moved their chair the farthest between the first selected
-                          year and the last selected year. Blue means movement toward Democrats; red means movement away.
-                        </Eli5>
-                      </div>
-                      <ChartQualityNotice diagnostic={historicalContextDiagnostic} />
-<div className={`screening-chart-shell ${historicalContextDiagnostic.status !== "ready" && !historicalContextAcknowledged ? "is-gated" : ""}`}>
-  <div className="chart-gate-frame">
-<div className="history-swing-list">
-                        {historicalCountyTrends.map((trend) => {
-                          const width = Math.min(100, Math.max(5, Math.abs(trend.demShareChange) * 4));
-                          return (
-                            <div className="history-swing-row" key={trend.county}>
-                              <span>{trend.county}</span>
-                              <div>
-                                <i
-                                  className={trend.demShareChange >= 0 ? "history-dem" : "history-rep"}
-                                  style={{ width: `${width}%` }}
-                                />
-                              </div>
-                              <strong>
-                                {trend.demShareChange >= 0 ? "+" : ""}
-                                {trend.demShareChange.toFixed(2)} pts
-                              </strong>
-                            </div>
-                          );
-                        })}
-                      </div>
-  </div>
-  <ChartGate
-    acknowledged={historicalContextAcknowledged}
-    diagnostic={historicalContextDiagnostic}
-    onAcknowledge={() => acknowledgeChart(historicalContextDiagnostic.acknowledgementKey)}
-  />
-</div>
-                    </article>
-                  )}
-
-                </div>
-                <div className="table-wrap">
-                  <div className="table-helper-row">
-                    <Eli5>
-                      This table is the raw list feeding the history charts. Each row is one place in one election year,
-                      with Democratic, Republican, other, and total votes.
-                    </Eli5>
-                  </div>
-                  <table>
-                    <thead>
-                      <tr>
-                        <th>Year</th>
-                        <th>{countyLabel}</th>
-                        <th>Dem</th>
-                        <th>Rep</th>
-                        <th>Other</th>
-                        <th>Total</th>
-                        <th>Source</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {visibleHistoricalRows.map((row) => (
-                        <tr key={row.id}>
-                          <td className="mono">{row.electionYear}</td>
-                          <td>{row.jurisdictionName}</td>
-                          <td className="mono">{(row.demVotes ?? 0).toLocaleString()}</td>
-                          <td className="mono">{(row.repVotes ?? 0).toLocaleString()}</td>
-                          <td className="mono">{(row.otherVotes ?? 0).toLocaleString()}</td>
-                          <td className="mono">{(row.totalVotes ?? 0).toLocaleString()}</td>
-                          <td className="mono">{row.sourceId}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                {filteredHistoricalRows.length > visibleHistoricalRows.length && (
-                  <div className="table-note">
-                    Showing first {visibleHistoricalRows.length.toLocaleString()} rows from the enabled years. Use the
-                    historical API for the full selected-state extract.
-                  </div>
-                )}
+                  <HistoryCharts
+                    selection={historySelection}
+                    countyLabel={countyLabel}
+                    selectedStateCode={selectedStateCode}
+                    stateName={stateName}
+                  />
                 </div>))}
               </>
             ) : (
@@ -5487,7 +1794,7 @@ export function WorkspaceTabs({
               </div>))}
               </>
             )}
-            {(reviewRows.length > 0 || turnoutRows.length > 0) && enabledHistoricalGraphs.includes("klimek") &&
+            {(reviewRows.length > 0 || turnoutRows.length > 0) && historySelection.enabledHistoricalGraphs.includes("klimek") &&
               captureProduction("historical-charts", (
                 <div className="layout-section-stack" {...layoutSectionProps(layoutManifest, "history", "historical-charts")}>
                   <div className="history-chart-grid shpilkin-only-grid" data-tour="history-charts">
@@ -5502,7 +1809,7 @@ export function WorkspaceTabs({
                   </div>
                 </div>
               ))}
-            {(reviewRows.length > 0 || turnoutRows.length > 0) && enabledHistoricalGraphs.includes("shpilkin") &&
+            {(reviewRows.length > 0 || turnoutRows.length > 0) && historySelection.enabledHistoricalGraphs.includes("shpilkin") &&
               captureProduction("historical-charts", (
                 <div className="layout-section-stack" {...layoutSectionProps(layoutManifest, "history", "historical-charts")}>
                   <div className="history-chart-grid shpilkin-only-grid" data-tour="history-charts">
@@ -5520,7 +1827,6 @@ export function WorkspaceTabs({
           </section>
         </div>
       )}
-
 
       {activeTab === "electronic" && (
         <div className="tab-panel-content">
@@ -5975,8 +2281,8 @@ export function WorkspaceTabs({
               <article>
                 <strong>Latest selected-state import</strong>
                 <span>
-                  {latestRun
-                    ? `${latestRun.status} - ${dateLabel(latestRun.finishedAt ?? latestRun.startedAt)}`
+                  {inventory?.latestImportStatus
+                    ? `${inventory.latestImportStatus}${inventory.latestImportAt ? " - " + dateLabel(inventory.latestImportAt) : ""}`
                     : "No import run found for this state."}
                 </span>
               </article>
@@ -6467,53 +2773,51 @@ export function WorkspaceTabs({
                 <Database aria-hidden size={18} />
               </div>
             </div>))}
-            {captureProduction("downloads", (<div className="export-downloads" style={{ order: Math.min(workspaceSectionState(layoutManifest, "exports", "downloads").order, workspaceSectionState(layoutManifest, "exports", "review-packet").order) }}>
-              <div className="export-grid">
-                <button onClick={exportResults} type="button" {...layoutSectionProps(layoutManifest, "exports", "downloads")}>
-                  <Download aria-hidden size={16} />
-                  Results CSV
-                </button>
-                <button onClick={exportIndicators} type="button" {...layoutSectionProps(layoutManifest, "exports", "downloads")}>
-                  <Download aria-hidden size={16} />
-                  Review CSV
-                </button>
-                <button disabled={!reviewRows.length} onClick={exportReviewRows} type="button" {...layoutSectionProps(layoutManifest, "exports", "downloads")}>
-                  <Download aria-hidden size={16} />
-                  Review Rows CSV
-                </button>
-                <button disabled={!turnoutRows.length} onClick={exportTurnoutRows} type="button" {...layoutSectionProps(layoutManifest, "exports", "downloads")}>
-                  <Download aria-hidden size={16} />
-                  Turnout CSV
-                </button>
-                <button disabled={!historicalExportRows.length} onClick={exportHistoricalRows} type="button" {...layoutSectionProps(layoutManifest, "exports", "downloads")}>
-                  <Download aria-hidden size={16} />
-                  Historical Rows CSV
-                </button>
-                <button onClick={exportSources} type="button" {...layoutSectionProps(layoutManifest, "exports", "downloads")}>
-                  <Download aria-hidden size={16} />
-                  Sources CSV
-                </button>
-                <button onClick={exportCoverage} type="button" {...layoutSectionProps(layoutManifest, "exports", "downloads")}>
-                  <Download aria-hidden size={16} />
-                  Coverage CSV
-                </button>
-                <button disabled={!voteMethodRows.length} onClick={exportVoteMethods} type="button" {...layoutSectionProps(layoutManifest, "exports", "downloads")}>
-                  <Download aria-hidden size={16} />
-                  Vote Methods CSV
-                </button>
-                <button disabled={!equipmentRows.length} onClick={exportEquipmentRows} type="button" {...layoutSectionProps(layoutManifest, "exports", "downloads")}>
-                  <Download aria-hidden size={16} />
-                  Equipment CSV
-                </button>
-                <button onClick={exportSourceManifest} type="button" {...layoutSectionProps(layoutManifest, "exports", "downloads")}>
-                  <Download aria-hidden size={16} />
-                  Source Manifest JSON
-                </button>
-                <button onClick={exportImportSummary} type="button" {...layoutSectionProps(layoutManifest, "exports", "downloads")}>
-                  <Download aria-hidden size={16} />
-                  Import Summary JSON
-                </button>
-              </div>
+            {captureProduction("downloads", (<div className="export-grid" style={{ order: Math.min(workspaceSectionState(layoutManifest, "exports", "downloads").order, workspaceSectionState(layoutManifest, "exports", "review-packet").order) }}>
+              <button onClick={exportResults} type="button" {...layoutSectionProps(layoutManifest, "exports", "downloads")}>
+                <Download aria-hidden size={16} />
+                Results CSV
+              </button>
+              <button onClick={exportIndicators} type="button" {...layoutSectionProps(layoutManifest, "exports", "downloads")}>
+                <Download aria-hidden size={16} />
+                Review CSV
+              </button>
+              <button disabled={!reviewRows.length} onClick={exportReviewRows} type="button" {...layoutSectionProps(layoutManifest, "exports", "downloads")}>
+                <Download aria-hidden size={16} />
+                Review Rows CSV
+              </button>
+              <button disabled={!turnoutRows.length} onClick={exportTurnoutRows} type="button" {...layoutSectionProps(layoutManifest, "exports", "downloads")}>
+                <Download aria-hidden size={16} />
+                Turnout CSV
+              </button>
+              <button disabled={!historicalRows.length} onClick={exportHistoricalRows} type="button" {...layoutSectionProps(layoutManifest, "exports", "downloads")}>
+                <Download aria-hidden size={16} />
+                Historical Rows CSV
+              </button>
+              <button onClick={exportSources} type="button" {...layoutSectionProps(layoutManifest, "exports", "downloads")}>
+                <Download aria-hidden size={16} />
+                Sources CSV
+              </button>
+              <button onClick={exportCoverage} type="button" {...layoutSectionProps(layoutManifest, "exports", "downloads")}>
+                <Download aria-hidden size={16} />
+                Coverage CSV
+              </button>
+              <button disabled={!voteMethodRows.length} onClick={exportVoteMethods} type="button" {...layoutSectionProps(layoutManifest, "exports", "downloads")}>
+                <Download aria-hidden size={16} />
+                Vote Methods CSV
+              </button>
+              <button disabled={!equipmentRows.length} onClick={exportEquipmentRows} type="button" {...layoutSectionProps(layoutManifest, "exports", "downloads")}>
+                <Download aria-hidden size={16} />
+                Equipment CSV
+              </button>
+              <button onClick={exportSourceManifest} type="button" {...layoutSectionProps(layoutManifest, "exports", "downloads")}>
+                <Download aria-hidden size={16} />
+                Source Manifest JSON
+              </button>
+              <button onClick={exportImportSummary} type="button" {...layoutSectionProps(layoutManifest, "exports", "downloads")}>
+                <Download aria-hidden size={16} />
+                Import Summary JSON
+              </button>
               {!reviewRows.length && (
                 <p className="export-availability-note" role="status">
                   No {electionYear} review rows are loaded for {stateName}. Review Rows CSV is unavailable; use Results CSV for election totals when results are available.
@@ -6569,7 +2873,7 @@ export function WorkspaceTabs({
               </li>
               <li>
                 <strong>Results</strong>
-                <code>/api/results?state={selectedStateCode}&amp;year={electionYear}&amp;level={results[0]?.level ?? "county"}</code>
+                <code>/api/results?state={selectedStateCode}&amp;year={electionYear}&amp;level=county</code>
               </li>
               <li>
                 <strong>Indicators</strong>

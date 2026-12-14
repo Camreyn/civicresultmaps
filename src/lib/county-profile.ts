@@ -1,13 +1,13 @@
 import {
-  listEquipmentRows,
-  listHistoricalResultRows,
   listIndicators,
   listResults,
   listSources,
-  listTurnoutRows,
   listVoteMethodRows,
+  readPublicSnapshot,
 } from "./api";
+import { listAllEquipmentRows, listAllHistoricalRows, listAllTurnoutRows } from "./complete-rows";
 import { findCanonicalCountyByFips } from "./county-search";
+import type { CanonicalJurisdiction } from "./jurisdiction-tags";
 import { buildCountyProfile, type CountyProfile } from "./county-profile-core";
 
 export async function loadCountyProfile(fips: string): Promise<CountyProfile | null> {
@@ -16,6 +16,10 @@ export async function loadCountyProfile(fips: string): Promise<CountyProfile | n
     return null;
   }
 
+  return readPublicSnapshot(() => readCountyProfile(county));
+}
+
+async function readCountyProfile(county: CanonicalJurisdiction) {
   const state = county.state;
   const [
     currentResults,
@@ -29,15 +33,15 @@ export async function loadCountyProfile(fips: string): Promise<CountyProfile | n
     voteMethodRows,
     indicators,
   ] = await Promise.all([
-    listResults({ level: "county", state, year: 2024 }),
-    listHistoricalResultRows({ includeMetrics: true, limit: 5000, state, year: 2016 }),
-    listHistoricalResultRows({ includeMetrics: true, limit: 5000, state, year: 2020 }),
-    listTurnoutRows({ limit: 5000, state, year: 2024 }),
+    listResults({ level: "county", office: "president", state, year: 2024 }),
+    listAllHistoricalRows({ includeMetrics: true, state, year: 2016 }),
+    listAllHistoricalRows({ includeMetrics: true, state, year: 2020 }),
+    listAllTurnoutRows({ state, year: 2024 }),
     listSources({ state, year: 2016 }),
     listSources({ state, year: 2020 }),
     listSources({ state, year: 2024 }),
-    listEquipmentRows({ limit: 20000, state, year: 2024 }),
-    listVoteMethodRows({ limit: 20000, state, year: 2024 }),
+    listAllEquipmentRows({ state, year: 2024 }),
+    listVoteMethodRows({ complete: true, state, year: 2024 }),
     listIndicators({ state, year: 2024 }),
   ]);
 

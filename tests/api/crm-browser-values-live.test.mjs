@@ -83,7 +83,11 @@ function fixtureHtml() {
     <td data-crm-field="margin">${row.cells.margin}</td>
     <td><button type="button">Inspect</button></td>
   </tr>`).join("\n");
-  const paths = display.map((row) => `<path data-crm-map-jurisdiction="${row.code}"><title>${row.cells.jurisdictionName}: ${row.cells.winner} by ${row.cells.margin.match(/\(([^)]+)\)/)[1]}</title></path>`).join("\n");
+  const paths = display.map((row) => {
+    const pct = row.cells.margin.match(/\(([^)]+)\)/)?.[1];
+    const suffix = pct && row.cells.winner !== "Tie" ? ` by ${pct}` : "";
+    return `<path data-crm-map-jurisdiction="${row.code}"><title>${row.cells.jurisdictionName}: ${row.cells.winner}${suffix}</title></path>`;
+  }).join("\n");
   return `<!doctype html>
 <html><head><meta charset="utf-8"><title>Results fixture</title></head><body>
   <main class="results-explorer" data-crm-state="WI" data-crm-year="2024">
