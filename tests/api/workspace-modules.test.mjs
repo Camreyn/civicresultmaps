@@ -80,6 +80,22 @@ test("tour targets switch to the fallback steps when history or review rows are 
   assert.ok(ids(true).includes("fingerprints"));
 });
 
+test("workspace tour steps carry the displayed chapter for each destination", () => {
+  const chapters = {
+    map: "Map", review: "Review", history: "History", electronic: "Records", planner: "Sources",
+    data: "Data", methodology: "Method", exports: "Exports", imports: "Imports", support: "Support",
+  };
+  for (const loaded of [false, true]) {
+    const steps = buildWorkspaceTourSteps({
+      visibleTabs: Object.keys(chapters), stateName: "Example", hasReviewRows: loaded, hasHistoricalRows: loaded,
+    });
+    assert.deepEqual(new Set(steps.map(step => step.chapter)), new Set(["Orientation", ...Object.values(chapters)]));
+    for (const step of steps) {
+      assert.equal(step.chapter, step.tab ? chapters[step.tab] : "Orientation", step.id);
+    }
+  }
+});
+
 test("tour steps never navigate to a tab hidden by the active layout", () => {
   const steps = buildWorkspaceTourSteps({ stateName: "Example", visibleTabs: ["map"], hasHistoricalRows: true });
   assert.ok(steps.some(step => step.id === "tabs"));

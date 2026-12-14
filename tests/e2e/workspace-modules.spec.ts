@@ -2,6 +2,9 @@ import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import JSZip from "jszip";
 import type { ResultRow } from "../../src/lib/types";
+import { prepareWorkspacePage } from "./workspace-page";
+
+test.beforeEach(prepareWorkspacePage);
 
 async function openMap(page: Page, query = "") {
   await page.route("**/wi-counties.geojson", route => route.fulfill({ json: {
@@ -60,12 +63,15 @@ test("a guided tour resumes the chosen step after a tab transition", async ({ pa
   await openMap(page);
   await page.locator('[data-tour="tour-launch"]').click();
   const step = page.getByLabel("Jump to tour step");
+  await expect(step.locator('option[value="tabs"]')).toContainText("Orientation:");
   await step.selectOption("history-empty");
   await expect(page.getByRole("heading", { name: "Historical Baselines" })).toBeVisible();
   await expect(step).toHaveValue("history-empty");
+  await expect(step.locator("option:checked")).toContainText("History:");
   await step.selectOption("map-controls");
   await expect(page.locator('[data-tour="map-controls"]')).toBeVisible();
   await expect(step).toHaveValue("map-controls");
+  await expect(step.locator("option:checked")).toContainText("Map:");
 });
 
 test("empty review and history views keep their advisory and availability messages", async ({ page }) => {
