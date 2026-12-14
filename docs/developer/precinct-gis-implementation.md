@@ -1,5 +1,11 @@
 # Precinct GIS Implementation Program
 
+### 2026-12-13 - North Carolina local 2026 review reader
+
+- Keep the 2026 precinct rehearsal local and opt-in. The reader and route do
+  not publish precinct data, assert a boundary match, or authorize release.
+  Hosted and production builds deny access. No private inputs ship with the code.
+
 ### 2026-08-24 - South Dakota certified-local publication and geometry audit
 
 - The four county-canvass bundles linked from the South Dakota Secretary of

@@ -1,3 +1,4 @@
+import { precinctReviewEnabled } from "@/lib/nc-2026-precinct-access";
 import type { Metadata } from "next";
 import { homeTitle, homeDescription, siteOrigin, identityJsonLd, serializeJsonLd } from "@/lib/seo";
 import { Analytics } from "@vercel/analytics/next";
@@ -64,7 +65,7 @@ export default function RootLayout({
         })} />
         {children}
         <SiteFooter />
-        <Analytics />
+        {!precinctReviewEnabled() && <Analytics />}
       </body>
     </html>
   );

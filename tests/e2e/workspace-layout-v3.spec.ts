@@ -1,7 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { prepareWorkspacePage } from "./workspace-page";
 
-test("schema-v2 design tokens reach the public workspace at desktop and mobile widths", async ({ page }) => {
+test.beforeEach(prepareWorkspacePage);
+
+test("schema-v2 design tokens reach the public workspace at desktop and mobile widths", { tag: "@dev-only" }, async ({ page }) => {
   const errors: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
@@ -38,7 +41,7 @@ test("schema-v2 design tokens reach the public workspace at desktop and mobile w
   expect(errors).toEqual([]);
 });
 
-test("schema-v3 renderer keeps multi-segment production content in one manifest slot", async ({ page }) => {
+test("schema-v3 renderer keeps multi-segment production content in one manifest slot", { tag: "@dev-only" }, async ({ page }) => {
   const errors: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
@@ -62,7 +65,7 @@ test("schema-v3 renderer keeps multi-segment production content in one manifest 
   expect(errors).toEqual([]);
 });
 
-test("schema-v3 renderer preserves the Electronic layout when source requests are empty", async ({ page }) => {
+test("schema-v3 renderer preserves the Electronic layout when source requests are empty", { tag: "@dev-only" }, async ({ page }) => {
   const errors: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
@@ -78,7 +81,7 @@ test("schema-v3 renderer preserves the Electronic layout when source requests ar
   expect(errors).toEqual([]);
 });
 
-test("Review Center renders configured navigation and selection", async ({ page }) => {
+test("Review Center renders configured navigation and selection", { tag: "@dev-only" }, async ({ page }) => {
   await page.goto("/?state=WA&tab=review");
   const subnav = page.getByRole("tablist", { name: "Review Center views" });
   await expect(subnav).toBeVisible();

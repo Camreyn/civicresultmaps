@@ -70,6 +70,9 @@ jobs:
         id: typecheck
         run: npm run typecheck
 
+      - name: Local-only North Carolina precinct reader tests
+        run: npm run test:nc-precinct-review
+
       - name: SEO contracts
         run: node --experimental-strip-types tests/api/seo.test.mjs
 
@@ -165,7 +168,11 @@ jobs:
 
       - name: Workspace layout browser tests
         id: browser
-        run: npm run test:e2e:workspace
+        # Use compiled routes for the public workspace and admin checks. The v3
+        # renderer and opt-in builder harness require the development server.
+        run: |
+          PLAYWRIGHT_USE_BUILD=1 npm run test:e2e:workspace -- --workers=1 --grep-invert @dev-only
+          npm run test:e2e:workspace -- --workers=1 --grep @dev-only
 
       - name: Workspace analytics browser tests
         id: analytics_browser
