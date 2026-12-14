@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { apiEnvelope, apiErrorEnvelope, publicApiErrorHeaders, publicDataCacheHeaders } from "@/lib/api";
 import { publicApiSchemaVersion } from "@/lib/api-version";
+import { publicSnapshotResponse } from "@/lib/public-data-page-response";
 import { queryNationalCountyComparisons } from "@/lib/national-county-comparison-data";
 import {
   nationalComparisonYears,
@@ -117,23 +118,27 @@ export async function GET(request: NextRequest) {
     return invalidQuery(parsed.error);
   }
 
+  return publicSnapshotResponse(() => comparisonResponse(parsed.data));
+}
+
+async function comparisonResponse(query: z.infer<typeof flipsQuery>) {
   const result = await queryNationalCountyComparisons({
-    direction: parsed.data.direction,
-    fips: parsed.data.fips,
-    from: parsed.data.from as NationalComparisonYear,
-    limit: parsed.data.limit,
-    offset: parsed.data.offset,
-    query: parsed.data.q,
-    state: parsed.data.state,
-    to: parsed.data.to as NationalComparisonYear,
+    direction: query.direction,
+    fips: query.fips,
+    from: query.from as NationalComparisonYear,
+    limit: query.limit,
+    offset: query.offset,
+    query: query.q,
+    state: query.state,
+    to: query.to as NationalComparisonYear,
   });
 
-  if (parsed.data.format === "csv") {
-    const scope = parsed.data.state ? `-${parsed.data.state.toLowerCase()}` : "";
+  if (query.format === "csv") {
+    const scope = query.state ? `-${query.state.toLowerCase()}` : "";
     return new NextResponse(nationalCountyComparisonsToCsv(result.rows), {
       headers: {
         ...publicDataCacheHeaders,
-        "Content-Disposition": `attachment; filename="county-comparison-${parsed.data.from}-${parsed.data.to}${scope}.csv"`,
+        "Content-Disposition": `attachment; filename="county-comparison-${query.from}-${query.to}${scope}.csv"`,
         "Content-Type": "text/csv; charset=utf-8",
         "X-Pagination-Limit": String(result.pagination.limit),
         "X-Pagination-Offset": String(result.pagination.offset),
@@ -142,20 +147,20 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  const responseRows = parsed.data.view === "compact" ? result.rows.map(compactComparisonRow) : result.rows;
+  const responseRows = query.view === "compact" ? result.rows.map(compactComparisonRow) : result.rows;
 
   return NextResponse.json(
     apiEnvelope(responseRows, {
       apiVersion: publicApiSchemaVersion,
       coverage: result.coverage,
       filters: {
-        direction: parsed.data.direction,
-        fips: parsed.data.fips ?? null,
-        from: parsed.data.from,
-        q: parsed.data.q ?? null,
-        state: parsed.data.state ?? null,
-        to: parsed.data.to,
-        view: parsed.data.view,
+        direction: query.direction,
+        fips: query.fips ?? null,
+        from: query.from,
+        q: query.q ?? null,
+        state: query.state ?? null,
+        to: query.to,
+        view: query.view,
       },
       pagination: result.pagination,
       summary: result.summary,

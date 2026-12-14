@@ -3,7 +3,6 @@ import { z } from "zod";
 import { unstable_cache } from "next/cache";
 import {
   currentDataSource,
-  getCoverageSummary as uncachedGetCoverageSummary,
   getPublicDataRevision as uncachedGetPublicDataRevision,
   listCompletenessReport as uncachedListCompletenessReport,
   listEquipmentRows as uncachedListEquipmentRows,
@@ -17,13 +16,26 @@ import {
   listStates as uncachedListStates,
   listTurnoutRows as uncachedListTurnoutRows,
 } from "./data-access";
+import { getCoverageSummary as uncachedGetCoverageSummary } from "./election-data";
+import { PublicPageError } from "./public-data-pagination";
 import { listVoteMethodRows as uncachedListVoteMethodRows } from "./vote-methods";
+import { summarizeVoteMethods } from "./vote-method-summary";
 import { publicApiSchemaVersion, securityIncidentApiSchemaVersion } from "./api-version";
 import { listSecurityIncidents as uncachedListSecurityIncidents } from "./security-incidents";
 
 export const publicDataRevalidateSeconds = 15 * 60;
-const publicDataCacheNamespace = "public-data-historical-advisory-2026-07-12";
-const currentPublicDataRevision = cache(uncachedGetPublicDataRevision);
+const publicDataCacheNamespace = "public-data-verified-coverage-v3";
+export const currentPublicDataRevision = cache(uncachedGetPublicDataRevision);
+
+// The first read must match the key used by cachePublicData. Always bypass
+// the request cache for the final check, even when the individual pages agree.
+export async function readPublicSnapshot<T>(read: (revision: string) => Promise<T>) {
+  const revision = await currentPublicDataRevision();
+  if (!revision) throw new PublicPageError("database_revision_unavailable", 503);
+  const value = await read(revision);
+  if (revision !== await uncachedGetPublicDataRevision()) throw new PublicPageError("data_revision_changed", 409);
+  return value;
+}
 
 function cachePublicData<Args extends unknown[], Result>(
   loader: (...args: Args) => Promise<Result>,
@@ -202,10 +214,20 @@ const cachedVoteMethodRows = unstable_cache(
   [publicDataCacheNamespace, "vote-method-rows"],
   { revalidate: publicDataRevalidateSeconds },
 );
+// Full downloads (e.g. Wisconsin) exceed the persistent cache's 2 MB limit.
 const fullVoteMethodRows = cache(uncachedListVoteMethodRows);
 export function listVoteMethodRows(input: Parameters<typeof uncachedListVoteMethodRows>[0]) {
-  return (input.limit ?? 500) > 1000 ? fullVoteMethodRows(input) : cachedVoteMethodRows(input);
+  return input.complete || (input.limit ?? 500) > 1000 ? fullVoteMethodRows(input) : cachedVoteMethodRows(input);
 }
+
+// The EAC files are local, like the paged reader above. Persist the small
+// projection, never the full source rows or a truncated first page.
+export const getVoteMethodSummary = unstable_cache(
+  async (state: string, year: number) =>
+    summarizeVoteMethods(await uncachedListVoteMethodRows({ state, year, complete: true })),
+  [publicDataCacheNamespace, "vote-method-summary-v1"],
+  { revalidate: publicDataRevalidateSeconds },
+);
 
 export { listNativeSourcePackages } from "./native-source-packages";
 export { listAdminSourceStatuses } from "./admin-source-packages";

@@ -8764,3 +8764,11 @@ evidence against its verified top-level package.
 - Extended the guarded synthetic chart regression to exercise actual turnout
   and the participation proxy with both appearance modes. No source artifact,
   ETL parser, production data, or geography relationship was changed by this resolution.
+
+### 2026-12-13 - Workspace evidence and result selection
+
+- Complete the paged state reads before rendering or exporting. Preserve
+  reporting-unit identities for the selected-election History charts.
+- Batch only the fixed presidential display grains. Local result requests
+  still use the parent, publication and candidate-suppression checks.
+  No boundary, release decision, source package or production data changes.

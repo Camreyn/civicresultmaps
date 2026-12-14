@@ -1,0 +1,73 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { registerHooks } from "node:module";
+import test from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import ts from "typescript";
+
+// Use the project's JSX runtime for actual server-rendered markup. Node's
+// built-in type stripping handles .ts dependencies, but not .tsx components.
+const src = new URL("../../src/", import.meta.url);
+const hooks = registerHooks({
+  resolve(specifier, context, next) {
+    const path = specifier.startsWith("@/") ? new URL(specifier.slice(2), src)
+      : specifier.startsWith(".") && context.parentURL?.startsWith(src.href)
+        ? new URL(specifier, context.parentURL) : null;
+    if (path) {
+      for (const ext of [".ts", ".tsx"]) {
+        const url = new URL(path.href + ext);
+        if (existsSync(url)) return next(url.href, context);
+      }
+    }
+    return next(specifier, context);
+  },
+  load(url, context, next) {
+    if (!url.startsWith(src.href) || !url.endsWith(".tsx")) return next(url, context);
+    const { outputText } = ts.transpileModule(readFileSync(new URL(url), "utf8"), {
+      fileName: url,
+      compilerOptions: { jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+    });
+    return { format: "module", source: outputText, shortCircuit: true };
+  },
+});
+test.after(() => hooks.deregister());
+
+const { HistoryCharts, HistorySummary } = await import("../../src/app/workspace/history.tsx");
+const { useHistorySelection } = await import("../../src/app/workspace/history-selection.ts");
+const { staticChartDiagnostic } = await import("../../src/app/workspace/diagnostics.ts");
+const { GatedChart } = await import("../../src/app/workspace/quality.tsx");
+
+test("a populated history renders the three historical baseline charts and retains the raw source row", () => {
+  function Fixture() {
+    const selection = useHistorySelection([{
+      id: "1", state: "WI", electionYear: 2020, sourceId: "fixture-source", sourceDocumentId: "database",
+      sourceLevel: "county", rowMethod: "fixture", jurisdictionCode: "55001", jurisdictionName: "Example",
+      jurisdictionTag: "county:55001", localUnit: "Example", demVotes: 55, repVotes: 40, otherVotes: 5,
+      totalVotes: 100, metrics: {},
+    }], "WI");
+    return createElement("main", null,
+      createElement(HistorySummary, { selection }),
+      createElement(HistoryCharts, { selection, countyLabel: "County", selectedStateCode: "WI", stateName: "Wisconsin" }),
+    );
+  }
+  const html = renderToStaticMarkup(createElement(Fixture));
+  assert.ok(html.includes("D 55.0% / R 40.0%"));
+  assert.ok(html.includes("Vote Share in Reporting Counties"));
+  assert.ok(html.includes("fixture-source"));
+  assert.equal(html.match(/data-tour="chart-caveat-gate"/g)?.length, 3);
+});
+
+test("blocked charts cannot be acknowledged and acknowledged limits remain visible", () => {
+  const render = (rowCount, acknowledged) => renderToStaticMarkup(createElement(GatedChart, {
+    acknowledged, onAcknowledge: () => {}, children: "Plot",
+    diagnostic: staticChartDiagnostic({
+      acknowledgementKey: "fixture", title: "Example", summary: "Source limitation", issues: ["Partial"], rowCount,
+    }),
+  }));
+  assert.ok(render(0, false).includes("This chart cannot be evaluated yet"));
+  assert.ok(!render(0, false).includes("I acknowledge these limits"));
+  assert.ok(render(1, false).includes("I acknowledge these limits"));
+  assert.ok(!render(1, true).includes("is-gated"));
+  assert.ok(render(1, true).includes("Source limitation"));
+});

@@ -1,29 +1,32 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getPublicDataRevision } from "@/lib/data-access";
-import {
-  apiEnvelope,
-  apiErrorEnvelope,
-  levelQuery,
-  listResults,
-  officeQuery,
-  parentGeoidQuery,
-  publicApiErrorHeaders,
-  publicDataCacheHeaders,
-  stateQuery,
-  yearQuery,
-} from "@/lib/api";
+import { z } from "zod";
+import { apiErrorEnvelope, parentGeoidQuery, publicApiErrorHeaders, apiEnvelope, levelQuery, listResults, officeQuery, publicDataCacheHeaders, yearQuery } from "@/lib/api";
+import { publicSnapshotResponse } from "@/lib/public-data-page-response";
+import { invalidPublicQuery, publicStateQuery } from "@/lib/public-api-query";
+
 import {
   isValidLocalGeographyParentId,
   localGeographyParentValidationMessage,
 } from "@/lib/local-geography-parent";
 
+const resultsQuery = z.object({
+  state: publicStateQuery,
+  year: yearQuery.default(2024),
+  level: levelQuery,
+  office: officeQuery.removeDefault().min(1).optional(),
+});
+
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
-  const state = stateQuery.parse(params.get("state") ?? "");
-  const year = yearQuery.parse(params.get("year") ?? "2024");
-  const level = levelQuery.parse(params.get("level") ?? "county");
-  const officeParam = params.get("office");
-  const office = officeParam ? officeQuery.parse(officeParam) : undefined;
+  const parsed = resultsQuery.safeParse({
+    state: params.get("state") ?? undefined,
+    year: params.get("year") ?? undefined,
+    level: params.get("level") ?? undefined,
+    office: params.get("office") ?? undefined,
+  });
+  if (!parsed.success) return invalidPublicQuery(parsed.error);
+
+  const { state, level } = parsed.data;
   const parentGeoidParam = params.get("parentGeoid");
   const parsedParentGeoid = parentGeoidParam
     ? parentGeoidQuery.safeParse(parentGeoidParam)
@@ -56,16 +59,8 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  const before = await getPublicDataRevision();
-  const rows = await listResults({
-    state,
-    year,
-    level,
-    office,
-    parentGeoid,
-  });
-  const after = await getPublicDataRevision();
-  return NextResponse.json(apiEnvelope(rows, { dataRevision: before === after ? after : null }), {
-    headers: publicDataCacheHeaders,
+  return publicSnapshotResponse(async (dataRevision) => {
+    const rows = await listResults({ ...parsed.data, parentGeoid });
+    return NextResponse.json(apiEnvelope(rows, { dataRevision }), { headers: publicDataCacheHeaders });
   });
 }

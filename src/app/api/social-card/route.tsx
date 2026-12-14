@@ -1,10 +1,14 @@
+import { isSupportedPresidentialYear } from "@/lib/api-version";
+import { candidateNamesForYear } from "@/lib/state-year-results";
 import { readThumbnailPaths, type ThumbnailShape } from "@/lib/social-map-assets";
 import { mapViewBox } from "@/lib/social-map-geometry";
 import { ImageResponse } from "next/og";
 import { NextRequest } from "next/server";
 import { workspaceMapPreview } from "@/lib/workspace-map-preview-data";
 import { renderWorkspaceMapCard } from "./workspace-map-card";
-import { listCompletenessReport, listIndicators, listResults } from "@/lib/api";
+import { listIndicators } from "@/lib/api";
+import type { ResultRow } from "@/lib/types";
+import { publicSnapshotResponse } from "@/lib/public-data-page-response";
 import { securityIncidentMetricText } from "@/lib/security-incident-summary";
 import { getNationalSecurityIncidentReport } from "@/lib/security-incidents";
 import {
@@ -68,33 +72,27 @@ function resultNameForFeature(state: string, name: string) {
 }
 
 
-function countyFill(winner: string) {
-  if (/harris|dem/i.test(winner)) {
+function countyFill(winner: string, candidates: { dem: string; rep: string }) {
+  if (winner === candidates.dem) {
     return "#82b8ff";
   }
 
-  if (/trump|rep/i.test(winner)) {
+  if (winner === candidates.rep) {
     return "#ff8f7e";
   }
 
   return "#2c302e";
 }
 
-async function loadMapPaths(state: string, year: number): Promise<MapFeaturePath[]> {
+async function loadMapPaths(state: string, year: number, results: ResultRow[]): Promise<MapFeaturePath[]> {
   if (!state || state === "US") {
     return [];
   }
 
-  const [{ counties }, countyResults, cityResults, cityTownResults, townResults, stateResults, indicators] = await Promise.all([
+  const [{ counties }, indicators] = await Promise.all([
     readThumbnailPaths(state),
-    listResults({ state, year, level: "county" }),
-    listResults({ state, year, level: "city" }),
-    listResults({ state, year, level: "city_town" }),
-    listResults({ state, year, level: "town" }),
-    listResults({ state, year, level: "state" }),
     listIndicators({ state, year }),
   ]);
-  const results = countyResults.length ? countyResults : cityResults.length ? cityResults : cityTownResults.length ? cityTownResults : townResults.length ? townResults : stateResults;
   const resultsByName = new Map(results.map((row) => [normalizeName(row.jurisdictionName), row]));
   const indicatorNames = new Set(indicators.map((indicator) => normalizeName(indicator.jurisdictionName)));
   const indicatorCodes = new Set(indicators.map((indicator) => indicator.jurisdictionCode));
@@ -114,7 +112,7 @@ async function loadMapPaths(state: string, year: number): Promise<MapFeaturePath
   });
 }
 
-type CompletenessReport = Awaited<ReturnType<typeof listCompletenessReport>>;
+type CompletenessReport = Awaited<ReturnType<typeof buildStateSocialPreview>>["nationalReport"];
 
 function readinessColor(status: string) {
   if (status === "complete") {
@@ -368,20 +366,26 @@ export async function GET(request: NextRequest) {
     return buildSecuritySocialCard();
   }
   if (params.has("mode")) {
-    const map = await workspaceMapPreview(Object.fromEntries(params), true);
-    if (!map) return new Response("Unsupported map preview", { status: 400 });
-    return setSocialCardCache(await renderWorkspaceMapCard(map));
+    return publicSnapshotResponse(async () => {
+      const map = await workspaceMapPreview(Object.fromEntries(params), true);
+      if (!map) return new Response("Unsupported map preview", { status: 400 });
+      return setSocialCardCache(await renderWorkspaceMapCard(map));
+    });
   }
 
+  return publicSnapshotResponse(() => electionCard(params));
+}
+
+async function electionCard(params: URLSearchParams) {
   const preview = await buildStateSocialPreview({
     state: params.get("state") ?? undefined,
     year: parseYear(params.get("year")),
   });
+  const candidates = isSupportedPresidentialYear(preview.year)
+    ? candidateNamesForYear(preview.year) : { dem: "Democratic", rep: "Republican" };
   const isNational = preview.stateCode === "US";
-  const [paths, nationalReport] = await Promise.all([
-    loadMapPaths(preview.stateCode, preview.year),
-    isNational ? listCompletenessReport({ year: preview.year }) : Promise.resolve([] as CompletenessReport),
-  ]);
+  const paths = await loadMapPaths(preview.stateCode, preview.year, preview.mapRows);
+  const nationalReport = preview.nationalReport;
   const hasMap = paths.length > 0;
   const flaggedCount = paths.filter((item) => item.flagged).length;
 
@@ -467,8 +471,8 @@ export async function GET(request: NextRequest) {
                 </>
               ) : (
                 <>
-                  <span style={{ display: "flex", alignItems: "center", gap: 6 }}><i style={{ width: 18, height: 12, background: "#82b8ff" }} />Harris</span>
-                  <span style={{ display: "flex", alignItems: "center", gap: 6 }}><i style={{ width: 18, height: 12, background: "#ff8f7e" }} />Trump</span>
+                  <span style={{ display: "flex", alignItems: "center", gap: 6 }}><i style={{ width: 18, height: 12, background: "#82b8ff" }} />{candidates.dem}</span>
+                  <span style={{ display: "flex", alignItems: "center", gap: 6 }}><i style={{ width: 18, height: 12, background: "#ff8f7e" }} />{candidates.rep}</span>
                   <span style={{ display: "flex", alignItems: "center", gap: 6 }}><i style={{ width: 18, height: 12, background: "transparent", border: "2px solid #f0c36a" }} />Advisory outline</span>
                 </>
               )}
@@ -484,7 +488,7 @@ export async function GET(request: NextRequest) {
                 <path
                   key={feature.key}
                   d={feature.path}
-                  fill={countyFill(feature.winner)}
+                  fill={countyFill(feature.winner, candidates)}
                   stroke="#101112"
                   strokeWidth={0.85}
                 />

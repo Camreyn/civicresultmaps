@@ -16,7 +16,7 @@ import type { ComponentType, SVGProps } from "react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { hasBaseResultGeometry } from "@/lib/map-geometry";
 import { threatCountText } from "@/lib/security-incident-summary";
-import type { CompletenessSummary, SecurityIncidentStateSummary, StateSummary } from "@/lib/types";
+import type { StateCompletenessSummary, SecurityIncidentStateSummary, StateSummary } from "@/lib/types";
 import {
   workspaceContextChangeEvent,
   workspaceNavigationContextFromSearchParams,
@@ -25,7 +25,7 @@ import {
 } from "@/lib/workspace-navigation";
 
 type StateSwitcherProps = {
-  completenessReport: CompletenessSummary[];
+  completenessReport: StateCompletenessSummary[];
   navigationContext: WorkspaceNavigationContext;
   securityIncidentStates: SecurityIncidentStateSummary[];
   selectedState: string;
@@ -81,7 +81,7 @@ const stateFilterOptions: Array<{ label: string; value: StateFilter }> = [
   { label: "Has history", value: "has-history" },
 ];
 
-function stateStatus(summary: CompletenessSummary | undefined, state: StateSummary) {
+function stateStatus(summary: StateCompletenessSummary | undefined, state: StateSummary) {
   if (!summary) {
     return state.capabilities.certifiedResults
       ? { className: "status-partial", label: "Tracked" }
@@ -185,7 +185,7 @@ function reviewTitle(reviewCapable: boolean, reviewRows: number, countyIndicator
 
   return "Review rows are not loaded for this state; advisory flags have not been evaluated";
 }
-function stateDataBadges(state: StateSummary, summary: CompletenessSummary | undefined): StateDataBadge[] {
+function stateDataBadges(state: StateSummary, summary: StateCompletenessSummary | undefined): StateDataBadge[] {
   const capabilities = summary?.capabilities ?? state.capabilities;
   const resultRows = summary?.resultRows ?? 0;
   const sourceCount = summary?.sourceCount ?? 0;
@@ -275,7 +275,7 @@ function stateDataBadges(state: StateSummary, summary: CompletenessSummary | und
 
 function stateMatchesFilter(
   state: StateSummary,
-  summary: CompletenessSummary | undefined,
+  summary: StateCompletenessSummary | undefined,
   filter: StateFilter,
   securityIncidentStateCodes: Set<string>,
 ) {

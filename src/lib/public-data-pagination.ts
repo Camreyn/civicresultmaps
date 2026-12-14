@@ -22,10 +22,30 @@ export function parsePublicPage(params: URLSearchParams): PublicPageInput {
   return { limit: integer("limit", 1000, 4000), offset, revision };
 }
 
-export async function readStablePublicPage<T>(input: PublicPageInput, deps: {
+type PageReader<T> = {
   revision: () => Promise<string | null>;
   rows: (request: { limit: number; offset: number; strict: true }) => Promise<T[]>;
-}) {
+};
+
+/** Server consumers need every row or an error, not a successful partial export. */
+export async function readCompletePublicRows<T extends { id: string }>(deps: PageReader<T>) {
+  const rows: T[] = [];
+  const seen = new Set<string>();
+  let revision: string | undefined;
+  for (;;) {
+    const page = await readStablePublicPage({ limit: 1000, offset: rows.length, revision }, deps);
+    revision = page.meta.dataRevision;
+    for (const row of page.data) {
+      if (!row.id || seen.has(row.id)) throw new PublicPageError("missing_or_duplicate_row", 503);
+      seen.add(row.id);
+      rows.push(row);
+    }
+    if (!page.meta.hasMore) return rows;
+    if (rows.length >= 200_000) throw new PublicPageError("complete_read_limit_exceeded", 503);
+  }
+}
+
+export async function readStablePublicPage<T>(input: PublicPageInput, deps: PageReader<T>) {
   const before = await deps.revision();
   if (!before || !/^public:[1-9]\d{0,19}$/.test(before)) throw new PublicPageError("database_revision_unavailable", 503);
   if (input.revision && before !== input.revision) throw new PublicPageError("data_revision_changed", 409);
@@ -38,6 +58,6 @@ export async function readStablePublicPage<T>(input: PublicPageInput, deps: {
     source: "database", paginationVersion: 1, dataRevision: before,
     offset: input.offset, limit: input.limit, hasMore,
     nextOffset: hasMore ? input.offset + data.length : null,
-    ...(!hasMore && (input.offset === 0 || data.length > 0) ? { total: input.offset + data.length } : {}),
+    ...(hasMore ? {} : { total: input.offset + data.length }),
   } };
 }

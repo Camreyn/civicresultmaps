@@ -174,11 +174,11 @@ export default async function CountyPage({ params }: CountyPageProps) {
                     <td>{formatNumber(row.otherVotes)}</td>
                     <td><strong>{formatNumber(row.totalVotes)}</strong></td>
                     <td>
-                      {row.available ? (
+                      {row.leader ? (
                         <span className={row.leader === "Democratic" ? styles.demText : row.leader === "Republican" ? styles.repText : ""}>
                           {row.leader} +{formatNumber(row.marginVotes)} ({formatPct(row.marginPct)})
                         </span>
-                      ) : <span className={styles.muted}>No canonical row</span>}
+                      ) : <span className={styles.muted}>{row.totalVotes === 0 ? "No votes reported" : "Winner unavailable"}</span>}
                     </td>
                     <td><ConfidenceBadge confidence={row.confidence} /></td>
                     <td>

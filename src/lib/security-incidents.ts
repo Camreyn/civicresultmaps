@@ -10,6 +10,7 @@ import type {
 } from "./types";
 
 type SecurityIncidentQuery = {
+  complete?: boolean;
   limit?: number;
   state?: string;
   year: number;
@@ -27,7 +28,7 @@ function sortedRows(rows: SecurityIncidentSummary[]) {
   );
 }
 
-export async function listSecurityIncidents({ limit = 5000, state, year }: SecurityIncidentQuery) {
+export async function listSecurityIncidents({ complete, limit = 5000, state, year }: SecurityIncidentQuery) {
   const requestedState = state?.toUpperCase();
   const boundedLimit = Math.min(Math.max(limit, 1), 5000);
 
@@ -35,7 +36,7 @@ export async function listSecurityIncidents({ limit = 5000, state, year }: Secur
     registryRows.filter(
       (row) => row.electionYear === year && (!requestedState || row.state === requestedState),
     ),
-  ).slice(0, boundedLimit);
+  ).slice(0, complete ? undefined : boundedLimit);
 }
 
 export function listSecurityIncidentStateSummaries(year = 2024): SecurityIncidentStateSummary[] {

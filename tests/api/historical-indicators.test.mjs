@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+const crmDirection = readFileSync("src/app/results/review-direction.ts", "utf8");
+
 const importer = readFileSync("src/db/native-import.ts", "utf8");
 const schema = readFileSync("src/db/schema.ts", "utf8");
 const dataAccess = readFileSync("src/lib/data-access.ts", "utf8");
@@ -52,25 +54,28 @@ test("coverage reads capability flags for the selected election year", () => {
 });
 
 test("historical maps load same-year indicators and distinguish not evaluated", () => {
-  assert.match(page, /const needsIndicators = activeTab === "map" \|\| needsReview/);
-  assert.match(page, /listIndicators\(\{ state: selectedState, year: selectedYear \}\)/);
-  assert.match(page, /listReviewRows\(\{\s*state: selectedState,\s*year: selectedYear/);
+  const workspace = readFileSync("src/lib/workspace-data.ts", "utf8");
+  assert.match(workspace, /const scope = \{ state, year \}/);
+  assert.match(workspace, /plan.review \? listIndicators\(scope\)/);
+  assert.match(workspace, /needsReviewRows .*listAllReviewRows.*includeMetrics: true/);
   assert.match(page, /indicatorsEvaluated/);
-  assert.match(page, /not been evaluated for advisory indicators/);
+  assert.match(workspaceTabs, /Advisory indicators are not evaluated/);
   assert.match(page, /indicatorEvaluation\.broadSignalWarning/);
   assert.match(workspaceTabs, /historicalBroadSignalWarning/);
   assert.match(workspaceTabs, /Broad-signal caution/);
   assert.match(explorer, /mapIndicatorsByTag/);
   assert.match(explorer, /indicatorsByTag/);
   assert.match(explorer, /Advisory indicators are not evaluated for this state-year/);
-  assert.match(explorer, /demCorrelation/);
-  assert.match(explorer, /repCorrelation/);
+  assert.match(crmDirection, /demCorrelation/);
+  assert.match(crmDirection, /repCorrelation/);
+
 });
 
 test("historical exports keep one election context across data, metadata, and API examples", () => {
   assert.match(page, /workspaceTabSupportsHistoricalYear\(activeTab\) \? requestedYear : 2024/);
-  assert.match(page, /loadDisplaySources\(selectedState, selectedYear, activeTab !== "exports"\)/);
-  assert.match(page, /listTurnoutRows\(\{\s*state: selectedState,\s*year: selectedYear/);
+  const workspace = readFileSync("src/lib/workspace-data.ts", "utf8");
+  assert.match(workspace, /year !== 2024 && tab !== "exports"/);
+  assert.match(workspace, /listAllTurnoutRows\(\{ \.\.\.scope/);
   assert.match(workspaceTabs, /selectedStateCode\.toLowerCase\(\)\}-\$\{electionYear\}-president/);
   assert.match(workspaceTabs, /candidateNamesForYear\(electionYear\)/);
   assert.match(workspaceTabs, /activeTab !== "exports" \|\| run\.electionYear === electionYear/);

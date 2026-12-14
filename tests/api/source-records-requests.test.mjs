@@ -71,7 +71,7 @@ test("source records API and UI are wired as a distinct workflow", () => {
   assert.match(api, /listSourceRecordsRequests/);
   assert.match(route, /records-request workflow only/);
   assert.match(route, /fraud, misconduct, or tampering/);
-  assert.match(page, /listSourceRecordsRequests/);
+  assert.match(readFileSync("src/lib/workspace-data.ts", "utf8"), /listSourceRecordsRequests\(context\)/);
   assert.match(page, /sourceRecordsRequests=\{sourceRecordsRequests\}/);
   assert.match(tabs, /Separate source-records requests/);
   assert.match(tabs, /Prepared draft/);

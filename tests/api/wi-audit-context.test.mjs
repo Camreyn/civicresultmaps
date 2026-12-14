@@ -97,7 +97,7 @@ test("read adapter, cache version, UI placements and documented threshold stay c
   assert.match(readFileSync("src/lib/api.ts", "utf8"), /indicators-wi-audit-correction-v1/);
   const tabs = readFileSync("src/app/workspace-tabs.tsx", "utf8");
   assert.equal((tabs.match(/<WisconsinAuditReportNote state=\{selectedStateCode\} electionYear=\{electionYear\}/g) ?? []).length, 2);
-  assert.match(tabs, /return `\$\{scope\}\$\{aggregate\}\$\{correctionNote\}\$\{caveat\}`/);
+  assert.match(readFileSync("src/app/workspace/review.ts", "utf8"), /return `\$\{scope\}\$\{aggregate\}\$\{correctionNote\}\$\{caveat\}`/);
   const policy = readFileSync("src/lib/review-policy.ts", "utf8");
   assert.match(policy, /downBallotAverageThresholdPct: 2/);
   assert.match(readFileSync("docs/review-graph-calculations.md", "utf8"), /2 percentage points, in a scope with at least 8 local rows/);

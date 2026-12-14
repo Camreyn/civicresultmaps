@@ -141,7 +141,7 @@ test("comparison, county profile, global search, and confidence surfaces are wir
   assert.match(home, /key=\{"county-profile-search-" \+ selectedStateCode\}/);
   assert.match(workspaceContext, /supportedPresidentialYears/);
   assert.match(home, /initialMapMode/);
-  assert.match(home, /needsReview/);
+  assert.match(home, /loadWorkspaceData\(selectedState, selectedYear, activeTab\)/);
   assert.match(compare, /National geometry contains/);
   assert.match(compare, /selectedFips/);
   assert.match(compare, /Export CSV/);

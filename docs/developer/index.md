@@ -284,6 +284,20 @@ Workers should verify the relevant state appears through the public API or UI pa
 
 If an endpoint is missing or incomplete, document that as remaining risk or add the smallest implementation needed.
 
+### Workspace regression checks
+
+`src/lib/workspace-data.ts` chooses the rows needed by each tab. The map uses
+county vote-method summaries; Methods and Exports need complete EAC rows.
+Group results by level, office and jurisdiction before selecting a presidential
+display. Keep parent-scoped local queries separate from the display batch.
+
+Run `npm run test:api` for query, paging, rendering and export regressions,
+and `npm run test:e2e:workspace` for browser coverage. After a production build,
+`npm run benchmark:workspace` starts a temporary seed-data server and measures
+five fresh Chromium contexts. Compare decoded HTML/JS bytes, time to filter
+Waukesha and time to display Minnesota after a state switch. These local
+measurements are diagnostic, not production timings or CI thresholds.
+
 ### Merge-gated API verification
 
 Every pull request runs the `Public API integration` GitHub check. It boots the

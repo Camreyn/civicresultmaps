@@ -122,7 +122,8 @@ test("workspace navigation and state selector adapt on small screens", async ({ 
   const stateRail = page.getByRole("complementary", { name: "State coverage" });
   await expect(stateRail).toHaveClass(/is-mobile-open/);
   await stateRail.getByRole("button", { name: "Close state selector" }).click();
-  await expect(stateRail).not.toHaveClass(/is-mobile-open/);
+  await expect(stateTrigger).toHaveAttribute("aria-expanded", "false");
+  await expect(stateRail).toBeHidden();
 
   const electionYear = page.getByLabel("Workspace election year", { exact: true });
   await electionYear.selectOption("2020");

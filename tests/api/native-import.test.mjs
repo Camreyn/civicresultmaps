@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+const crmDirection = readFileSync("src/app/results/review-direction.ts", "utf8");
+const crmTable = readFileSync("src/app/results/results-table.tsx", "utf8");
+
 test("native importer promotes validated staging artifacts only", () => {
   const importer = readFileSync("src/db/native-import.ts", "utf8");
-  const explorer = readFileSync("src/app/results-explorer.tsx", "utf8");
   const script = readFileSync("scripts/promote-native-staging.mjs", "utf8");
   const policy = readFileSync("src/lib/review-policy.ts", "utf8");
   const calculator = readFileSync("src/lib/analysis-indicators.ts", "utf8");
@@ -46,12 +48,12 @@ test("native importer promotes validated staging artifacts only", () => {
   assert.match(calculator, /directionalScreenReason/);
   assert.match(calculator, /presidentVsGovernor/);
   assert.match(calculator, /presidentVsUSHouse/);
-  assert.match(explorer, /Harris \/ DEM \(low\)/);
-  assert.match(explorer, /Governor-only/);
-  assert.match(explorer, /DEM pres > House/);
-  assert.match(explorer, /REP pres > House/);
-  assert.match(explorer, /Harris share pattern/);
-  assert.match(explorer, /presidential-over-House dropoff direction instead of candidate benefit/);
+  assert.match(crmDirection, /Harris \/ DEM \(low\)/);
+  assert.match(crmTable, /Governor-only/);
+  assert.match(crmDirection, /DEM pres > House/);
+  assert.match(crmDirection, /REP pres > House/);
+  assert.match(crmDirection, /Harris share pattern/);
+  assert.match(crmDirection, /presidential-over-House dropoff direction instead of candidate benefit/);
   assert.match(calculator, /jurisdictionName: `\$\{group\.city\}, \$\{group\.county\} County`/);
   assert.match(importer, /insert into analysis_indicators/);
   assert.match(importer, /storedIndicatorRows/);

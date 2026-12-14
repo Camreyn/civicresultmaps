@@ -1,7 +1,8 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ImageResponse } from "next/og";
-import { listEquipmentRows, listSecurityIncidents, listVoteMethodRows } from "@/lib/api";
+import { listAllEquipmentRows } from "@/lib/complete-rows";
+import { listSecurityIncidents, listVoteMethodRows } from "@/lib/api";
 import { buildVotePrisms } from "@/lib/county-vote-prisms";
 import { countyVoteColors } from "@/lib/county-vote-style";
 import { hasBaseResultGeometry } from "@/lib/map-geometry";
@@ -50,12 +51,12 @@ async function flatMapArt({ state, year, mode, focus }: WorkspaceMapPreview): Pr
   const [geometry, results, methodRows, equipmentRows, incidents] = await Promise.all([
     readThumbnailPaths(state),
     !equipment && !security && !methods ? loadDisplayResults(state, year) : null,
-    methods ? listVoteMethodRows({ state, year, limit: 20000 }) : [],
-    equipment ? listEquipmentRows({ state, year, limit: 20000 }) : [],
-    security ? listSecurityIncidents({ state, year, limit: 5000 }) : [],
+    methods ? listVoteMethodRows({ state, year, complete: true }) : [],
+    equipment ? listAllEquipmentRows({ state, year }) : [],
+    security ? listSecurityIncidents({ state, year, complete: true }) : [],
   ]);
-  let rows = results ? [results.countyResults, results.cityResults, results.cityTownResults, results.townResults].find(r => r.length) ?? [] : [];
-  const supplemental = state === "AK" && year === 2024 && Boolean(results?.stateResults.length) && !rows.length;
+  let rows = results?.results.filter(row => row.level !== "state") ?? [];
+  const supplemental = state === "AK" && year === 2024 && results?.results[0]?.level === "state";
   if (supplemental) {
     // Same explicitly supplemental district overlay as the interactive flat map; never assign statewide votes to counties.
     const file = await readFile(path.join(process.cwd(), "data", "ak-2024-legacy-house-district-overlay.json"), "utf8");

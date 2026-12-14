@@ -1,6 +1,17 @@
 import type { HistoricalResultRowSummary, ResultRow } from "./types";
 import type { SupportedPresidentialYear } from "./api-version";
 
+import { calculateVotes, voteLabel } from "./election-calculations.ts";
+export { calculateVotes as presidentialOutcome } from "./election-calculations.ts";
+
+export const presidentialCandidates = {
+  2012: { dem: "Barack Obama", rep: "Mitt Romney" },
+  2016: { dem: "Hillary Clinton", rep: "Donald Trump" },
+  2020: { dem: "Joe Biden", rep: "Donald Trump" },
+  2024: { dem: "Kamala Harris", rep: "Donald Trump" },
+} as const satisfies Record<SupportedPresidentialYear, { dem: string; rep: string }>;
+
+// These are the normalized column names, not an attempt to parse source names.
 const candidateNames: Record<SupportedPresidentialYear, { dem: string; rep: string }> = {
   2012: { dem: "Obama", rep: "Romney" },
   2016: { dem: "Clinton", rep: "Trump" },
@@ -12,21 +23,81 @@ export function candidateNamesForYear(year: SupportedPresidentialYear) {
   return candidateNames[year];
 }
 
+export function historicalSourceId(row: HistoricalResultRowSummary) {
+  return row.sourceDocumentId && row.sourceDocumentId !== "database" ? row.sourceDocumentId : row.sourceId;
+}
+
+export function presidentialCounts(row: ResultRow, year: SupportedPresidentialYear) {
+  const names = candidateNamesForYear(year);
+  return {
+    demVotes: row.votes[names.dem] ?? null, repVotes: row.votes[names.rep] ?? null,
+    otherVotes: row.votes.Other ?? null, totalVotes: row.totalVotes,
+  };
+}
+
+export function historicalCountyEligible(row: Pick<HistoricalResultRowSummary, "state" | "sourceLevel">) {
+  return row.sourceLevel === "county" || row.sourceLevel === "county_equivalent"
+    || (row.state === "VA" && row.sourceLevel === "locality");
+}
+
+export function presidentialRows(rows: ResultRow[], state: string, year: number) {
+  return rows.filter(row => row.state === state && row.year === year && row.office.trim().toLowerCase() === "president");
+}
+
+// Only normalized presidential buckets use this rule. Named, all-candidate
+// results retain their actual top-two ranking.
+export function resolvePresidentialBuckets(row: ResultRow): ResultRow {
+  if (row.office.trim().toLowerCase() !== "president" || row.year !== 2024 || !row.totalVotes
+    || !Object.keys(row.votes).every(name => ["Harris", "Trump", "Other"].includes(name))) return row;
+  const outcome = calculateVotes(presidentialCounts(row, 2024));
+  return {
+    ...row,
+    winner: voteLabel(outcome?.leader ?? "unavailable", candidateNamesForYear(2024)),
+    marginVotes: outcome?.margin ?? 0,
+    marginPct: Number(outcome?.marginPct?.toFixed(2) ?? 0),
+  };
+}
+
+export function selectPresidentialDisplay(rows: ResultRow[], state: string, year: number) {
+  const scoped = presidentialRows(rows, state, year);
+  const grain = ["county", "city", "city_town", "town", "state"].find(level => scoped.some(row => row.level === level));
+  const results = scoped.filter(row => row.level === grain);
+  const extras = scoped.filter(row => row.level === "federal_precincts" || row.level === "non_geographic");
+  const statewideRows = grain === "state" ? results : Array.from(new Map(
+    [...results, ...extras].map(row => [row.level + ":" + row.jurisdictionCode, row]),
+  ).values());
+  return { results, statewideRows };
+}
+
+// A tag is only usable once per election. A subcounty unit with the same
+// parent tag does not compete with the actual county observation.
+export function uniqueHistoricalCounties(rows: HistoricalResultRowSummary[]) {
+  const unique = new Map<string, HistoricalResultRowSummary | null>();
+  for (const row of rows) {
+    const tag = row.jurisdictionTag;
+    if (!tag || !/^county:\d{5}$/.test(tag) || !historicalCountyEligible(row)) continue;
+    const key = `${row.state}:${row.electionYear}:${tag}`;
+    unique.set(key, unique.has(key) ? null : row);
+  }
+  return Array.from(unique.values()).filter(row => row !== null);
+}
+
 export function historicalCountyRowsToResults(
   rows: HistoricalResultRowSummary[],
   year: Exclude<SupportedPresidentialYear, 2024>,
 ): ResultRow[] {
   const candidates = candidateNamesForYear(year);
-  return rows
-    .filter((row) => row.electionYear === year && /^county:\d{5}$/.test(row.jurisdictionTag ?? ""))
-    .map((row) => {
-      const demVotes = Number(row.demVotes ?? 0);
-      const repVotes = Number(row.repVotes ?? 0);
-      const otherVotes = Number(row.otherVotes ?? Math.max(Number(row.totalVotes ?? 0) - demVotes - repVotes, 0));
-      const totalVotes = Number(row.totalVotes ?? demVotes + repVotes + otherVotes);
-      const winner = demVotes > repVotes ? candidates.dem : repVotes > demVotes ? candidates.rep : "Tie";
-      const marginVotes = Math.abs(demVotes - repVotes);
-      return {
+  return uniqueHistoricalCounties(rows.filter(row => row.electionYear === year))
+    .flatMap((row): ResultRow[] => {
+      const outcome = calculateVotes(row);
+      if (!outcome) return [];
+      const { total: totalVotes, other, leader, margin } = outcome;
+      const winner = voteLabel(leader, candidates);
+      const votes: Record<string, number> = {};
+      if (row.demVotes != null) votes[candidates.dem] = row.demVotes;
+      if (row.repVotes != null) votes[candidates.rep] = row.repVotes;
+      if (other != null) votes.Other = other;
+      return [{
         state: row.state,
         year,
         office: "president",
@@ -34,17 +105,13 @@ export function historicalCountyRowsToResults(
         jurisdictionCode: row.jurisdictionCode,
         jurisdictionName: row.jurisdictionName,
         jurisdictionTag: row.jurisdictionTag,
-        votes: {
-          [candidates.dem]: demVotes,
-          [candidates.rep]: repVotes,
-          Other: otherVotes,
-        },
+        votes,
         totalVotes,
-        marginVotes,
-        marginPct: totalVotes > 0 ? Number(((marginVotes / totalVotes) * 100).toFixed(2)) : 0,
+        marginVotes: margin ?? 0,
+        marginPct: Number(outcome.marginPct?.toFixed(2) ?? 0),
         winner,
-        sourceId: row.sourceDocumentId || row.sourceId,
-      } satisfies ResultRow;
+        sourceId: historicalSourceId(row),
+      }];
     })
     .sort((left, right) => left.jurisdictionName.localeCompare(right.jurisdictionName));
 }

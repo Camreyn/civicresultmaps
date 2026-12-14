@@ -45,7 +45,10 @@ test("URL state/year loads and state navigation use only resolved properties", a
 
   await page.getByLabel("Workspace state", { exact: true }).selectOption("WI");
   await expect(page.getByLabel("Workspace state", { exact: true })).toHaveValue("WI");
+  // Client navigation keeps the same analytics queue. Each state contributes
+  // exactly one event, and the raw URL and county selection stay out of both.
   await expect.poll(() => stateLoadEvents(page)).toEqual([
+    { name: "state_loaded", data: { state: "WA", year: 2020, selection: "explicit" } },
     { name: "state_loaded", data: { state: "WI", year: 2020, selection: "explicit" } },
   ]);
 

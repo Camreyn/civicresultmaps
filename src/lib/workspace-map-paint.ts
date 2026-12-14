@@ -68,8 +68,8 @@ function mixColor(start: [number, number, number], end: [number, number, number]
 }
 
 type VoteMethodAggregate = {
-  method: string;
-  methodLabel: string;
+  method?: string;
+  methodLabel?: string;
   reportedRows: number;
   totalVoters: number;
   unavailableRows: number;

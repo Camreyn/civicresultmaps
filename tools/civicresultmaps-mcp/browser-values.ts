@@ -15,23 +15,33 @@ export function expectedDisplayRows(rows: Row[], state: string, year: 2012 | 201
   const candidates = candidateNamesForYear(year);
   const publicRows = year === 2024 ? rows : historicalCountyRowsToResults(rows as unknown as HistoricalResultRowSummary[], year) as unknown as Row[];
   const seen = new Set<string>();
-  return publicRows.filter((row) => row.level === "county").map((row) => {
+  return publicRows.filter((row) => row.level === "county"
+    && (row.office == null || String(row.office).trim().toLowerCase() === "president")).map((row) => {
     if (row.state !== state || row.year !== year || typeof row.jurisdictionCode !== "string" || !row.jurisdictionCode
       || typeof row.jurisdictionName !== "string" || !row.jurisdictionName || seen.has(row.jurisdictionCode)) throw new Error("ambiguous_expected_display_identity");
     seen.add(row.jurisdictionCode);
     const votes = row.votes as Record<string, unknown>;
     if (!votes || typeof votes !== "object" || Array.isArray(votes)) throw new Error("missing_expected_votes");
     const ranked = Object.entries(votes).map(([name, value]) => [name, count(value)] as const).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-    const total = ranked.reduce((sum, [, value]) => sum + value, 0);
-    const margin = year === 2024 ? (ranked[0]?.[1] ?? 0) - (ranked[1]?.[1] ?? 0) : Math.abs(count(votes[candidates.dem]) - count(votes[candidates.rep]));
-    if (!Number.isSafeInteger(total) || count(row.totalVotes) !== total) throw new Error("inconsistent_expected_total");
-    const winner = !total && year === 2024 ? "" : margin === 0 ? "Tie" : year === 2024 ? ranked[0][0]
+    const known = ranked.reduce((sum, [, value]) => sum + value, 0);
+    const total = count(row.totalVotes);
+    const missing = votes[candidates.dem] == null || votes[candidates.rep] == null;
+    if (known > total || ((!missing || year === 2024) && known !== total)) throw new Error("inconsistent_expected_total");
+    const buckets = year !== 2024 || ranked.every(([name]) => [candidates.dem, candidates.rep, "Other"].includes(name));
+    const ambiguous = buckets && (missing || total - Number(votes[candidates.dem]) - Number(votes[candidates.rep])
+      >= Math.max(Number(votes[candidates.dem]), Number(votes[candidates.rep])));
+    const margin = !buckets ? (ranked[0]?.[1] ?? 0) - (ranked[1]?.[1] ?? 0)
+      : ambiguous ? 0 : Math.abs(count(votes[candidates.dem]) - count(votes[candidates.rep]));
+    const winner = !total ? (year === 2024 ? "" : "No votes reported") : ambiguous ? "Winner unavailable"
+      : margin === 0 ? "Tie" : year === 2024 ? ranked[0][0]
       : Number(votes[candidates.dem]) > Number(votes[candidates.rep]) ? candidates.dem : candidates.rep;
     if (row.winner !== winner || row.marginVotes !== margin || Math.abs(Number(row.marginPct) - Number((total ? margin / total * 100 : 0).toFixed(2))) > 1e-8) throw new Error("inconsistent_expected_outcome");
     return { code: row.jurisdictionCode, tag: typeof row.jurisdictionTag === "string" ? row.jurisdictionTag : null, name: row.jurisdictionName, cells: {
-      jurisdictionName: row.jurisdictionName, winner,
-      demVotes: formatted(count(votes[candidates.dem] ?? 0)), repVotes: formatted(count(votes[candidates.rep] ?? 0)), totalVotes: formatted(total),
-      margin: `${formatted(margin)} (${(total ? margin / total * 100 : 0).toFixed(2)}%)`,
+      jurisdictionName: row.jurisdictionName, winner: total ? winner : "No votes reported",
+      demVotes: votes[candidates.dem] == null ? "Unavailable" : formatted(count(votes[candidates.dem])),
+      repVotes: votes[candidates.rep] == null ? "Unavailable" : formatted(count(votes[candidates.rep])),
+      totalVotes: formatted(total),
+      margin: !total || ambiguous ? "Unavailable" : `${formatted(margin)} (${(margin / total * 100).toFixed(2)}%)`,
     } };
   });
 }
@@ -79,7 +89,8 @@ export async function verifyNumericPage(page: import("playwright").Page, expecte
     const paths = titles.filter((title) => title.code === row.code);
     if (!paths.length) { missingMapCodes.push(row.code); continue; }
     const percentage = /\(([^)]+)\)/.exec(row.cells.margin)?.[1];
-    if (paths.some((path) => !path.title.includes(`${row.cells.winner} by ${percentage}`))) wrongMapCodes.push(row.code);
+    const label = percentage && row.cells.winner !== "Tie" ? `${row.cells.winner} by ${percentage}` : row.cells.winner;
+    if (paths.some((path) => !path.title.includes(label))) wrongMapCodes.push(row.code);
   }
   const drawerChecks: Array<{ code: string; status: string; fields: string[] }> = [];
   // Table and tooltip checks cover every expected county; interactive drawer is

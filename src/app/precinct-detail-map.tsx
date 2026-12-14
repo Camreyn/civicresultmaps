@@ -311,6 +311,10 @@ export function PrecinctDetailMap({
 
     void (async () => {
       try {
+        // A mount can be discarded immediately (including React's development
+        // replay). Don't start discovery for an already cancelled selection.
+        await Promise.resolve();
+        if (controller.signal.aborted) return;
         const data = await fetchApiData(
           geographyManifestApiPath({
             state: selectedState,

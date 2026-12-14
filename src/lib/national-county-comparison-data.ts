@@ -1,12 +1,12 @@
-import { neon } from "@neondatabase/serverless";
-import { hasDatabase } from "@/db";
-import { getDatabaseUrl } from "@/db/url";
+import { getReadSql, hasReadableDatabase, rethrowReadErrorIfStrict } from "@/db/read-sql";
 import {
   getCanonicalJurisdictionRegistry,
   jurisdictionTagForRow,
   resolveJurisdictionTag,
 } from "./jurisdiction-tags";
 import { seedResults, seedSources } from "./seed-data";
+import { historicalCountyEligible } from "./state-year-results";
+import { PublicPageError } from "./public-data-pagination";
 import {
   buildNationalCountyComparison,
   dataConfidenceForPath,
@@ -308,7 +308,7 @@ function resultDataset(
       observedUnits.add(unitKey);
     }
     const tag = canonicalTagFor(row.state, row.jurisdictionTag);
-    if (!tag) continue;
+    if (!tag || row.level !== "county") continue;
     const group = groups.get(tag) ?? { rows: [], unitKeys: new Set<string>() };
     group.rows.push(row);
     group.unitKeys.add(unitKey);
@@ -325,15 +325,16 @@ function resultDataset(
       continue;
     }
 
-    let demVotes = 0;
-    let repVotes = 0;
+    let demVotes: number | null = null;
+    let repVotes: number | null = null;
     let otherVotes = 0;
     for (const row of group.rows) {
       const family = partyFamily(row.candidateName, row.party);
-      if (family === "dem") demVotes += Number(row.votes);
-      else if (family === "rep") repVotes += Number(row.votes);
+      if (family === "dem") demVotes = (demVotes ?? 0) + Number(row.votes);
+      else if (family === "rep") repVotes = (repVotes ?? 0) + Number(row.votes);
       else otherVotes += Number(row.votes);
     }
+    const totalVotes = (demVotes ?? 0) + (repVotes ?? 0) + otherVotes;
     const first = group.rows[0];
     const sourceStatus = group.rows.every((row) => row.sourceStatus === "loaded") ? "loaded" : first.sourceStatus;
     const parserPath = first.sourceParser ?? "certified county result";
@@ -349,7 +350,7 @@ function resultDataset(
       sourceLevel: first.level,
       sourceParser: classificationPath,
       sourceStatus,
-      totalVotes: demVotes + repVotes + otherVotes,
+      totalVotes,
     });
     const snapshot = makeNationalCountySnapshot({
       caveat: joinCaveats(
@@ -364,7 +365,7 @@ function resultDataset(
       sourceConfidence: first.sourceConfidence,
       sourceId: first.sourceId,
       sourceUrl: first.sourceUrl,
-      totalVotes: demVotes + repVotes + otherVotes,
+      totalVotes,
       turnout: turnout.get(tag) ?? null,
       year,
     });
@@ -406,7 +407,7 @@ function historicalDataset(
       level: row.sourceLevel,
       state: row.state,
     });
-    if (!tag) continue;
+    if (!tag || !historicalCountyEligible(row)) continue;
     groups.set(tag, [...(groups.get(tag) ?? []), row]);
   }
 
@@ -503,7 +504,7 @@ function seedResultCandidates(year: NationalComparisonYear): RawResultCandidate[
 }
 
 async function loadDatabaseResultCandidates(year: NationalComparisonYear) {
-  const sql = neon(getDatabaseUrl());
+  const sql = getReadSql();
   return (await sql`
     select
       result_rows.state_code as "state",
@@ -533,7 +534,7 @@ async function loadDatabaseResultCandidates(year: NationalComparisonYear) {
 }
 
 async function loadDatabaseHistoricalRows(year: NationalComparisonYear) {
-  const sql = neon(getDatabaseUrl());
+  const sql = getReadSql();
   return (await sql`
     select
       historical_result_rows.state_code as "state",
@@ -563,7 +564,7 @@ async function loadDatabaseHistoricalRows(year: NationalComparisonYear) {
 }
 
 async function loadDatabaseTurnoutRows(year: NationalComparisonYear) {
-  const sql = neon(getDatabaseUrl());
+  const sql = getReadSql();
   return (await sql`
     select
       turnout_rows.state_code as "state",
@@ -582,7 +583,7 @@ async function loadDatabaseTurnoutRows(year: NationalComparisonYear) {
 }
 
 async function loadNationalYearDatasetUncached(year: NationalComparisonYear): Promise<NationalYearDataset> {
-  if (!hasDatabase()) {
+  if (!hasReadableDatabase()) {
     if (year === 2024) {
       return resultDataset(year, seedResultCandidates(year), [], "seed_fallback");
     }
@@ -603,11 +604,9 @@ async function loadNationalYearDatasetUncached(year: NationalComparisonYear): Pr
       turnoutRowsPromise,
     ]);
     return historicalDataset(year, historicalRows, turnoutRows, "database");
-  } catch {
-    if (year === 2024) {
-      return resultDataset(year, seedResultCandidates(year), [], "seed_fallback");
-    }
-    return historicalDataset(year, [], [], "seed_fallback");
+  } catch (error) {
+    rethrowReadErrorIfStrict(error);
+    throw new PublicPageError("database_read_unavailable", 503);
   }
 }
 
