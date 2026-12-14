@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { prepareWorkspacePage } from "./workspace-page";
+
+test.beforeEach(prepareWorkspacePage);
 
 const browserErrors = new WeakMap<object, string[]>();
 
@@ -189,7 +192,8 @@ test("historical election context remains selected in Exports and API examples",
 });
 
 test("layout administration fails safely when Clerk is not configured", async ({ page }) => {
-  await page.goto("/admin/layout");
+  const response = await page.goto("/admin/layout");
+  expect(response?.status()).toBe(200);
   await expect(page.getByRole("heading", { name: "Layout editor setup required" })).toBeVisible();
   await expect(page.getByText(/public workspace remains on the embedded default/i)).toBeVisible();
 });

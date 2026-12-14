@@ -1,0 +1,63 @@
+.page {
+  max-width: 76rem;
+  margin-inline: auto;
+  padding: clamp(1rem, 4vw, 3rem);
+  color: var(--foreground, #f4f1ea);
+  line-height: 1.55;
+}
+.header { max-width: 53rem; margin-block-end: 1.5rem; }
+.header h1 { font-size: clamp(2rem, 4.8vw, 3.8rem); line-height: 1.08; margin: .35rem 0 .75rem; }
+.page h2 { font-size: clamp(1.25rem, 2.4vw, 1.75rem); line-height: 1.23; margin: .25rem 0 .7rem; }
+.page p { margin: .5rem 0; }
+.eyebrow { color: var(--accent, #35c7a3); font-weight: 650; font-size: .83rem; letter-spacing: .045em; }
+.hint { color: var(--muted, #b2b6b1); font-size: .93rem; }
+.page a { color: var(--blue, #82b8ff); text-underline-offset: .15em; }
+.selectors, .panel {
+  border: 1px solid var(--line, #343a36);
+  border-radius: .65rem;
+  background: var(--panel, #171918);
+  padding: clamp(.85rem, 2.8vw, 1.55rem);
+  margin-block-end: 1rem;
+}
+.selectors { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 1.2rem; }
+.selectors form { display: grid; align-content: start; gap: .45rem; min-width: 0; }
+.selectors label { font-weight: 700; }
+.selectors button, .selectors select {
+  color: var(--foreground, #f4f1ea);
+  background: var(--panel-strong, #222623);
+  border: 1px solid var(--accent-line, #488a78);
+  border-radius: .35rem;
+  padding: .5rem .65rem;
+  font: inherit;
+  min-height: 2.6rem;
+  max-width: 100%;
+}
+.selectors select { width: 100%; text-overflow: ellipsis; }
+.selectors button { justify-self: start; font-weight: 650; cursor: pointer; }
+.selectors button:hover { border-color: var(--accent, #35c7a3); }
+.page :focus-visible { outline: 3px solid var(--gold, #f0c36a); outline-offset: 2px; }
+.tableWrap { max-width: 100%; overflow: auto; margin-block: 1rem .25rem; }
+.tableWrap table { border-collapse: collapse; font-size: .94rem; width: 100%; }
+.tableWrap caption { text-align: left; color: var(--muted, #b2b6b1); padding-bottom: .45rem; }
+.tableWrap th, .tableWrap td { padding: .55rem .7rem; border-bottom: 1px solid var(--line, #343a36); text-align: left; }
+.tableWrap thead th { font-size: .85rem; background: var(--panel-strong, #222623); }
+.tableWrap .numeric { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.map { display: block; width: 100%; max-height: 28rem; margin-block: 1rem; background: var(--background, #101112); border-radius: .4rem; }
+.map path { fill: #345953; stroke: #92afa7; stroke-width: 1; }
+.map a { cursor: pointer; }
+.map a[aria-current="true"] path { fill: #9c7730; stroke: #ffe19a; stroke-width: 2; }
+.map a:hover path, .map a:focus-visible path { fill: #4c8077; stroke: white; stroke-width: 3; }
+.notes { display: grid; grid-template-columns: fit-content(14rem) minmax(0, 1fr); gap: .4rem 1rem; }
+.notes dt { color: var(--muted, #b2b6b1); }
+.notes dd { margin: 0; overflow-wrap: anywhere; }
+.panel ul { padding-inline-start: 1.35rem; }
+.panel li + li { margin-top: .35rem; }
+@media (max-width: 38rem) {
+  .selectors { gap: 1rem; }
+  .notes { grid-template-columns: minmax(0, 1fr); gap: .05rem; }
+  .notes dd { margin-bottom: .5rem; }
+}
+@media (forced-colors: active) {
+  .map path { fill: Canvas; stroke: CanvasText; }
+  .map a[aria-current="true"] path, .map a:focus-visible path { fill: Highlight; stroke: HighlightText; }
+}

@@ -1,6 +1,9 @@
 import { expect, test } from "@playwright/test";
+import { prepareWorkspacePage } from "./workspace-page";
 
-test("workspace builder v4 supports live tokens, finite undo, responsive comparison, and recovery", async ({ page }) => {
+test.beforeEach(prepareWorkspacePage);
+
+test("workspace builder v4 supports live tokens, finite undo, responsive comparison, and recovery", { tag: "@dev-only" }, async ({ page }) => {
   const errors: string[] = [];
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(message.text());
@@ -47,7 +50,7 @@ test("workspace builder v4 supports live tokens, finite undo, responsive compari
   expect(errors).toEqual([]);
 });
 
-test("workspace builder harness remains explicitly opt-in", async ({ page }) => {
+test("workspace builder harness remains explicitly opt-in", { tag: "@dev-only" }, async ({ page }) => {
   const response = await page.goto("/layout-test-harness");
   expect(response?.status()).toBe(200);
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
