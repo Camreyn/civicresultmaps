@@ -273,6 +273,7 @@ test("Compare rejects malformed, mismatched or incomplete responses instead of i
     payload => { payload.meta.summary.redToBlue = 0; payload.meta.summary.blueToRed = 1; },
     payload => { payload.meta.coverage.canonicalRegistryRows = 0; },
     payload => { payload.meta.coverage.missingBothRows = null; },
+    payload => { payload.meta.coverage.missingBothRows = 1; },
     payload => { payload.meta.filters.from = 2016; },
     payload => { payload.meta.pagination.hasMore = true; },
     payload => { payload.meta.pagination.total = 2; },

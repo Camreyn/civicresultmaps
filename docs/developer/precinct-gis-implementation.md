@@ -1,5 +1,16 @@
 # Precinct GIS Implementation Program
 
+### 2026-12-14 - Historical county map coverage
+
+- County profiles check each presidential election from 2012 through 2024
+  independently. Use only the reviewed event's geography level (for example,
+  North Carolina's 2012 VTDs, not a later precinct layer), exact date, county
+  parent, eligible manifest and confirmed publication. Show boundary vintage.
+- Report missing, ambiguous or unverified years without suppressing verified
+  links for other years. A link is not evidence of a successful parent join;
+  the workspace still checks delivery and local results. No geometry, result
+  rows, release gates or publication state changed.
+
 ### 2026-12-14 - County profile navigation
 
 - County profiles may link to the existing pinned workspace detail only for a

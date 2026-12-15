@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { compactWorkspaceReviewRows } from "../../src/lib/workspace-review-payload.ts";
+import { compactWorkspaceReviewRows, hasComparableGaps } from "../../src/lib/workspace-review-payload.ts";
 
 const row = {
   id: "review-test",
@@ -75,4 +75,18 @@ test("large duplicated source metadata is not serialized into browser props", ()
   const compact = compactWorkspaceReviewRows([row], "map");
   assert.ok(JSON.stringify(compact).length < JSON.stringify([row]).length / 4);
   assert.equal(JSON.stringify(compact).includes("normalizedSourceRow"), false);
+});
+
+test("compaction preserves same-row candidate exclusions without copying comparison totals", () => {
+  for (const present of [true, false]) {
+    const original = { ...row, demDropoff: 0, repDropoff: 1, metrics: {
+      coverageMode: "presidentVsSenate", comparisonDemCandidatePresent: true, comparisonRepCandidatePresent: present,
+      comparisonDemVotes: 25, comparisonRepVotes: 0,
+    } };
+    const [compact] = compactWorkspaceReviewRows([original], "review");
+    assert.equal(hasComparableGaps(original), present);
+    assert.equal(hasComparableGaps(compact), present);
+    assert.equal(compact.metrics.comparisonRepVotes, undefined);
+    assert.equal(compact.metrics.comparisonExcluded, present ? undefined : true);
+  }
 });

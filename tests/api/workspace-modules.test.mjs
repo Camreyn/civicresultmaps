@@ -9,7 +9,7 @@ import { countyFill } from "../../src/lib/workspace-map-paint.ts";
 import { PRIVACY_SUPPRESSED_TOTAL_LABEL } from "../../src/lib/result-row-summary.ts";
 import { summarizeVoteMethods } from "../../src/lib/vote-method-summary.ts";
 import { buildDataNoteSections } from "../../src/app/workspace/data-notes.ts";
-import { buildTicketSplitSummary } from "../../src/app/workspace/review.ts";
+import { buildEvidenceReadinessDimensions, buildTicketSplitSummary } from "../../src/app/workspace/review.ts";
 import { dropoffHistogram, linearRegression, staticChartDiagnostic } from "../../src/app/workspace/diagnostics.ts";
 import { buildWorkspaceTourSteps } from "../../src/app/workspace/tour.ts";
 
@@ -308,4 +308,33 @@ test("map keyboard navigation wraps, skips empty maps and leaves other keys alon
   assert.equal(boundaryKeyIndex("End", 0, 0), null);
   assert.equal(boundaryKeyIndex("ArrowRight", 0, 1), 0);
   for (const key of ["Enter", " ", "Tab", "Escape"]) assert.equal(boundaryKeyIndex(key, 0, 3), null);
+});
+
+test("readiness and Screening agree on usable same-row comparisons and keep grains and contests apart", () => {
+  const row = { state: "WI", electionYear: 2024, level: "county",
+    metrics: { coverageMode: "presidentVsSenate" }, demDropoff: 0, repDropoff: 2 };
+  const invalid = [{ ...row, metrics: { comparisonContest: " " } }, { ...row, metrics: { comparisonContest: "mixed" } },
+    { ...row, demDropoff: null }, { ...row, repDropoff: Infinity },
+    ...["voteShareOnly", "oneSidedHouseComparison", "multiDistrictHouseComparison", "mixed"].map(
+      coverageMode => ({ ...row, metrics: { coverageMode, comparisonContest: "U.S. House" } })),
+  ];
+  function readiness(reviewRows) {
+    return buildEvidenceReadinessDimensions({
+      reviewRows, sources: [], sourceRecordsRequestRows: [], dataNotes: [], indicators: [], turnoutRows: [], historicalRows: [],
+    }).dimensions.find(item => item.label === "Comparison contest");
+  }
+  assert.equal(readiness(invalid).status, "missing");
+  assert.equal(readiness([row, ...invalid]).status, "partial");
+  assert.equal(readiness([row]).status, "ready");
+  const summary = buildTicketSplitSummary([row, { ...row, demDropoff: 6 }, ...invalid,
+    { ...row, metrics: { comparisonContest: "Governor" }, demDropoff: 60 },
+    { ...row, level: "ward", demDropoff: -3 }, { ...row, electionYear: 2020, demDropoff: 8 },
+  ]);
+  assert.equal(summary.rowCount, 5);
+  assert.equal(summary.averageDemDropoff, null);
+  assert.equal(summary.averageRepDropoff, null);
+  assert.deepEqual(summary.breakdown.map(group => [group.contest, group.level, group.year, group.count, group.averageDemDropoff]), [
+    ["United States Senator", "county", 2024, 2, 3], ["Governor", "county", 2024, 1, 60],
+    ["United States Senator", "ward", 2024, 1, -3], ["United States Senator", "county", 2020, 1, 8],
+  ]);
 });

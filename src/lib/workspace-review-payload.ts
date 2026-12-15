@@ -1,4 +1,17 @@
 import type { ReviewRowSummary } from "./types";
+import { isComparableDownBallotRow } from "./analysis-indicators.ts";
+
+// Keep the same exclusions as the indicator calculator, including one-sided
+// races and rows covering multiple House districts, even after compaction.
+export function hasComparableGaps(row: ReviewRowSummary) {
+  if (row.demDropoff == null || row.repDropoff == null ||
+      !Number.isFinite(row.demDropoff) || !Number.isFinite(row.repDropoff) ||
+      row.metrics.comparisonExcluded === true || row.metrics.coverageMode === "mixed") return false;
+  return isComparableDownBallotRow({
+    ...row.metrics, county: row.jurisdictionName, localUnit: row.localUnit, sourceId: row.sourceId,
+    demDropoff: row.demDropoff, repDropoff: row.repDropoff,
+  });
+}
 
 /**
  * Keep the workspace's browser payload small without changing the public API.
@@ -15,6 +28,11 @@ export function compactWorkspaceReviewRows(
       if (typeof row.metrics[key] === "string") {
         metrics[key] = row.metrics[key];
       }
+    }
+
+    // A compact label alone cannot reproduce a candidate-presence exclusion.
+    if (Number.isFinite(row.demDropoff) && Number.isFinite(row.repDropoff) && !hasComparableGaps(row)) {
+      metrics.comparisonExcluded = true;
     }
 
     // Historical charts need the source-backed participation proxy as well.

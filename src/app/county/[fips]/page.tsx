@@ -92,7 +92,7 @@ function SourceLink({ source }: { source: CountySourceReference }) {
 export default async function CountyPage({ params, searchParams }: CountyPageProps) {
   const [{ fips }, query] = await Promise.all([params, searchParams]);
   if (!/^\d{5}$/.test(fips)) notFound();
-  const profile = await loadCountyProfile(fips);
+  const profile = await loadCountyProfile(fips, "all");
   if (!profile) notFound();
 
   const semanticCounty = countyByTag(profile.jurisdictionTag);
@@ -128,7 +128,7 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
               <p className={styles.aliases}><strong>Also indexed as:</strong> {profile.aliases.join(", ")}</p>
             ) : null}
             <p className={styles.lede}>
-              A permanent, source-linked view of the county&apos;s 2016, 2020, and 2024 presidential history,
+              A permanent, source-linked view of the county&apos;s 2012, 2016, 2020, and 2024 presidential history,
               turnout, election-administration context, and non-conclusive review signals.
             </p>
             <div className={styles.actions}>
@@ -168,7 +168,7 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
           <div className={styles.panelHead}>
             <div>
               <p className={styles.eyebrow}>Presidential results</p>
-              <h2 id="presidential-history">2016–2024 county history</h2>
+              <h2 id="presidential-history">2012–2024 county history</h2>
             </div>
             <span>{availableYears} of {profile.history.length} years available</span>
           </div>

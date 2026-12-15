@@ -5,7 +5,8 @@ import {
   resolveJurisdictionTag,
 } from "./jurisdiction-tags";
 import { seedResults, seedSources } from "./seed-data";
-import { historicalCountyEligible } from "./state-year-results";
+import { isVoteCount } from "./election-calculations";
+import { countyTurnoutEligible, historicalCountyEligible } from "./state-year-results";
 import { PublicPageError } from "./public-data-pagination";
 import {
   buildNationalCountyComparison,
@@ -271,6 +272,7 @@ function partyFamily(candidateName: string, party: string) {
 function turnoutByTag(rows: RawTurnout[]) {
   const grouped = new Map<string, RawTurnout[]>();
   for (const row of rows) {
+    if (!countyTurnoutEligible(row)) continue;
     const tag = canonicalTagFor(row.state, row.jurisdictionTag);
     if (!tag) continue;
     grouped.set(tag, [...(grouped.get(tag) ?? []), row]);
@@ -278,11 +280,10 @@ function turnoutByTag(rows: RawTurnout[]) {
 
   const result = new Map<string, CountyTurnoutSnapshot>();
   for (const [tag, matches] of grouped) {
-    const unitKeys = new Set(matches.map((row) => `${row.jurisdictionCode}\u0000${row.level}\u0000${row.ballotsCast}`));
-    if (unitKeys.size !== 1) continue;
-    const row = matches[0];
+    const [row] = matches;
+    if (matches.length !== 1 || !isVoteCount(row.ballotsCast)) continue;
     result.set(tag, {
-      ballotsCast: Number(row.ballotsCast),
+      ballotsCast: row.ballotsCast,
       denominatorNote: row.denominatorNote,
       registeredVoters: row.registeredVoters == null ? null : Number(row.registeredVoters),
       turnoutPct: row.turnoutPct == null ? null : Number(row.turnoutPct),
