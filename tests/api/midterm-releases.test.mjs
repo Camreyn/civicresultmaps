@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { verifyReleaseHistory } from "../../scripts/verify-2026-releases.mjs";
 import {
@@ -24,6 +25,13 @@ const third = { ...second, id: "third", supersedes: "second", publishedAt: at(7)
   statusCheckedAt: at(7), certificationStatus: "certified", certificationEvidenceUrl: example + "canvass" };
 const catalog = (...releases) => ({ eventId: midtermEvent.id, releases });
 const read = (...releases) => readMidtermReleases(catalog(...releases));
+
+test("Vercel includes the public release catalog while excluding raw data", () => {
+  const rules = readFileSync(".vercelignore", "utf8").split(/\r?\n/);
+  const excluded = rules.lastIndexOf("data/**");
+  assert.ok(excluded >= 0);
+  assert.ok(rules.lastIndexOf("!data/2026-general-releases.json") > excluded);
+});
 
 test("one source URL can have multiple immutable revisions; corrections never inherit certification", () => {
   const fourth = { ...second, id: "fourth", supersedes: "third", publishedAt: at(8), statusCheckedAt: at(8),
