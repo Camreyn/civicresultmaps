@@ -181,6 +181,18 @@
   letter-spacing: -0.04em;
 }
 
+.metrics[aria-busy="true"] strong,
+.metrics[data-unavailable="true"] strong {
+  color: var(--muted);
+  font-size: 15px;
+  letter-spacing: normal;
+}
+
+.controlActions button:disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
 .metrics article small {
   color: var(--quiet);
   font-size: 11px;
@@ -314,6 +326,7 @@
 .legendBlueToRed { background: #d65b5f; }
 .legendHeldBlue { background: #294f79; }
 .legendHeldRed { background: #6f383c; }
+.legendTie { background: #b8964e; }
 .legendMissing { background: #252a28; }
 
 .mapLayout {

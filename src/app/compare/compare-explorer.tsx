@@ -12,7 +12,9 @@ import {
   Search,
   Share2,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { usStateOptions } from "@/lib/us-states";
+import { readComparison, type ComparisonData, type ComparisonRow, type ElectionSnapshot } from "./comparison-response";
 import styles from "./compare.module.css";
 
 const comparisonYears = [2016, 2020, 2024] as const;
@@ -25,7 +27,6 @@ const directions = [
 ] as const;
 
 type DirectionFilter = (typeof directions)[number]["value"];
-type Winner = "blue" | "red" | "tie" | "unavailable";
 type Confidence = "exact" | "derived" | "partial" | "proxy" | "unavailable";
 type SortKey = "county" | "state" | "direction" | "swing" | "fromTotal" | "toTotal" | "voteChange" | "confidence";
 type SortOrder = "asc" | "desc";
@@ -41,63 +42,6 @@ export type CompareInitialState = {
   sort?: string;
   state?: string;
   to?: string;
-};
-
-type TurnoutSnapshot = {
-  ballotsCast: number | null;
-  registeredVoters: number | null;
-  turnoutPct: number | null;
-};
-
-type ElectionSnapshot = {
-  caveat: string | null;
-  confidence: Confidence;
-  demCandidate: string;
-  demMarginPct: number | null;
-  demVotes: number | null;
-  otherVotes: number | null;
-  repCandidate: string;
-  repVotes: number | null;
-  sourceAuthority: string | null;
-  sourceUrl: string | null;
-  totalVotes: number | null;
-  turnout: TurnoutSnapshot | null;
-  winner: Winner;
-  year: number;
-};
-
-type ComparisonRow = {
-  caveat: string | null;
-  confidence: Confidence;
-  county: string;
-  direction: "red_to_blue" | "blue_to_red" | "no_flip";
-  fips: string;
-  from: ElectionSnapshot;
-  jurisdictionTag: string;
-  marginSwingPct: number | null;
-  state: string;
-  to: ElectionSnapshot;
-  totalVoteChange: number | null;
-  totalVoteChangePct: number | null;
-};
-
-type ComparisonSummary = {
-  blueToRed: number;
-  matchedCount: number;
-  noFlip: number;
-  redToBlue: number;
-  selectedCount: number;
-};
-
-type ComparisonCoverage = {
-  canonicalRegistryRows: number;
-  caveats: string[];
-  matchedCanonicalRows: number;
-  missingBothRows: number;
-  missingFromRows: number;
-  missingToRows: number;
-  notComparableRows: number;
-  scope: string;
 };
 
 type NationalFeature = {
@@ -121,214 +65,13 @@ type FeatureCollection = {
   type: "FeatureCollection";
 };
 
-type UnknownRecord = Record<string, unknown>;
 type Point = [number, number];
 
-const emptySummary: ComparisonSummary = {
-  blueToRed: 0,
-  matchedCount: 0,
-  noFlip: 0,
-  redToBlue: 0,
-  selectedCount: 0,
-};
+type ComparisonResponse =
+  | { key: string; status: "ready"; data: ComparisonData }
+  | { key: string; status: "error"; message: string };
 
-const emptyCoverage: ComparisonCoverage = {
-  canonicalRegistryRows: 0,
-  caveats: [],
-  matchedCanonicalRows: 0,
-  missingBothRows: 0,
-  missingFromRows: 0,
-  missingToRows: 0,
-  notComparableRows: 0,
-  scope: "US",
-};
-
-function isRecord(value: unknown): value is UnknownRecord {
-  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
-}
-
-function record(value: unknown) {
-  return isRecord(value) ? value : {};
-}
-
-function stringValue(value: UnknownRecord, ...keys: string[]) {
-  for (const key of keys) {
-    const candidate = value[key];
-    if (typeof candidate === "string" && candidate.trim()) {
-      return candidate.trim();
-    }
-  }
-  return null;
-}
-
-function numberValue(value: UnknownRecord, ...keys: string[]) {
-  for (const key of keys) {
-    const candidate = value[key];
-    if (typeof candidate === "number" && Number.isFinite(candidate)) {
-      return candidate;
-    }
-    if (typeof candidate === "string" && candidate.trim() && Number.isFinite(Number(candidate))) {
-      return Number(candidate);
-    }
-  }
-  return null;
-}
-
-function normalizeConfidence(value: unknown): Confidence {
-  const normalized = String(value ?? "").trim().toLowerCase().replaceAll("-", "_");
-  if (normalized === "exact" || normalized === "derived" || normalized === "partial" || normalized === "proxy") {
-    return normalized;
-  }
-  return normalized === "unavailable" || normalized === "missing" ? "unavailable" : "partial";
-}
-
-function normalizeWinner(value: unknown, demVotes: number | null, repVotes: number | null): Winner {
-  const normalized = String(value ?? "").trim().toLowerCase();
-  if (/blue|democrat|clinton|biden|harris/.test(normalized)) return "blue";
-  if (/red|republican|trump/.test(normalized)) return "red";
-  if (/tie|draw/.test(normalized)) return "tie";
-  if (demVotes == null || repVotes == null) return "unavailable";
-  if (demVotes > repVotes) return "blue";
-  if (repVotes > demVotes) return "red";
-  return "tie";
-}
-
-function defaultCandidate(year: number, party: "dem" | "rep") {
-  if (party === "rep") return "Donald Trump";
-  if (year === 2016) return "Hillary Clinton";
-  if (year === 2020) return "Joe Biden";
-  if (year === 2024) return "Kamala Harris";
-  return "Democratic candidate";
-}
-
-function normalizeSnapshot(input: unknown, fallbackYear: number): ElectionSnapshot {
-  const source = record(input);
-  const demVotes = numberValue(source, "demVotes", "democraticVotes", "democratVotes", "blueVotes");
-  const repVotes = numberValue(source, "repVotes", "republicanVotes", "redVotes");
-  const totalVotes = numberValue(source, "totalVotes", "votes", "presidentialVotes");
-  const otherVotes = numberValue(source, "otherVotes", "thirdPartyVotes")
-    ?? (totalVotes != null && demVotes != null && repVotes != null ? Math.max(totalVotes - demVotes - repVotes, 0) : null);
-  const year = numberValue(source, "year", "electionYear") ?? fallbackYear;
-  const turnoutSource = record(source.turnout);
-  const ballotsCast = numberValue(turnoutSource, "ballotsCast", "totalBallots", "turnout")
-    ?? numberValue(source, "ballotsCast", "turnout");
-  const registeredVoters = numberValue(turnoutSource, "registeredVoters", "registration")
-    ?? numberValue(source, "registeredVoters");
-  const turnoutPct = numberValue(turnoutSource, "turnoutPct", "percentage")
-    ?? (ballotsCast != null && registeredVoters != null && registeredVoters > 0
-      ? (ballotsCast / registeredVoters) * 100
-      : null);
-  const inferredMargin = demVotes != null && repVotes != null && totalVotes != null && totalVotes > 0
-    ? ((demVotes - repVotes) / totalVotes) * 100
-    : null;
-
-  return {
-    caveat: stringValue(source, "caveat", "note"),
-    confidence: normalizeConfidence(source.confidence),
-    demCandidate: stringValue(source, "demCandidate", "democraticCandidate") ?? defaultCandidate(year, "dem"),
-    demMarginPct: numberValue(source, "demMarginPct", "marginPct", "democraticMarginPct") ?? inferredMargin,
-    demVotes,
-    otherVotes,
-    repCandidate: stringValue(source, "repCandidate", "republicanCandidate") ?? defaultCandidate(year, "rep"),
-    repVotes,
-    sourceAuthority: stringValue(source, "sourceAuthority", "authority"),
-    sourceUrl: stringValue(source, "sourceUrl", "url"),
-    totalVotes,
-    turnout: ballotsCast != null || registeredVoters != null || turnoutPct != null
-      ? { ballotsCast, registeredVoters, turnoutPct }
-      : null,
-    winner: normalizeWinner(source.winner, demVotes, repVotes),
-    year,
-  };
-}
-
-function normalizeDirection(value: unknown, from: Winner, to: Winner) {
-  const normalized = String(value ?? "").trim().toLowerCase().replaceAll("-", "_").replaceAll(" ", "_");
-  if (normalized === "red_to_blue" || normalized === "blue_to_red" || normalized === "no_flip") {
-    return normalized;
-  }
-  if (from === "red" && to === "blue") return "red_to_blue";
-  if (from === "blue" && to === "red") return "blue_to_red";
-  return "no_flip";
-}
-
-function normalizeRow(input: unknown, fromYear: number, toYear: number): ComparisonRow | null {
-  const source = record(input);
-  const from = normalizeSnapshot(source.from ?? source.fromSnapshot ?? record(source.years)[String(fromYear)], fromYear);
-  const to = normalizeSnapshot(source.to ?? source.toSnapshot ?? record(source.years)[String(toYear)], toYear);
-  const jurisdictionTag = stringValue(source, "jurisdictionTag", "jurisdiction_tag") ?? "";
-  const fips = (stringValue(source, "fips", "geoid", "GEOID") ?? jurisdictionTag.replace(/^county:/, "")).padStart(5, "0");
-  const state = stringValue(source, "state", "stateCode")?.toUpperCase() ?? "";
-  const county = stringValue(source, "county", "jurisdictionName", "countyName", "name") ?? fips;
-  if (!/^\d{5}$/.test(fips) || !/^[A-Z]{2}$/.test(state)) {
-    return null;
-  }
-  const direction = normalizeDirection(source.direction ?? source.flipDirection, from.winner, to.winner);
-  let marginSwingPct = numberValue(source, "marginSwingPct", "swingPct", "netSwingPct");
-  if (marginSwingPct == null && from.demMarginPct != null && to.demMarginPct != null) {
-    marginSwingPct = to.demMarginPct - from.demMarginPct;
-  }
-  if (direction === "blue_to_red" && marginSwingPct != null && marginSwingPct > 0) {
-    marginSwingPct *= -1;
-  }
-  if (direction === "red_to_blue" && marginSwingPct != null && marginSwingPct < 0) {
-    marginSwingPct *= -1;
-  }
-  const totalVoteChange = numberValue(source, "totalVoteChange", "voteChange")
-    ?? (from.totalVotes != null && to.totalVotes != null ? to.totalVotes - from.totalVotes : null);
-
-  return {
-    caveat: stringValue(source, "caveat", "coverageCaveat", "sourceCaveat") ?? from.caveat ?? to.caveat,
-    confidence: normalizeConfidence(source.confidence ?? record(source.coverage).confidence),
-    county,
-    direction,
-    fips,
-    from,
-    jurisdictionTag: jurisdictionTag || `county:${fips}`,
-    marginSwingPct,
-    state,
-    to,
-    totalVoteChange,
-    totalVoteChangePct: numberValue(source, "totalVoteChangePct", "voteChangePct")
-      ?? (totalVoteChange != null && from.totalVotes != null && from.totalVotes > 0
-        ? (totalVoteChange / from.totalVotes) * 100
-        : null),
-  };
-}
-
-function normalizeSummary(value: unknown, rows: ComparisonRow[]): ComparisonSummary {
-  const source = record(value);
-  const calculated = rows.reduce(
-    (summary, row) => {
-      if (row.direction === "red_to_blue") summary.redToBlue += 1;
-      if (row.direction === "blue_to_red") summary.blueToRed += 1;
-      if (row.direction === "no_flip") summary.noFlip += 1;
-      return summary;
-    },
-    { blueToRed: 0, noFlip: 0, redToBlue: 0 },
-  );
-  return {
-    blueToRed: numberValue(source, "blueToRed", "blue_to_red") ?? calculated.blueToRed,
-    matchedCount: numberValue(source, "matchedCount", "matchedRows", "comparableRows") ?? rows.length,
-    noFlip: numberValue(source, "noFlip", "no_flip") ?? calculated.noFlip,
-    redToBlue: numberValue(source, "redToBlue", "red_to_blue") ?? calculated.redToBlue,
-    selectedCount: numberValue(source, "selectedCount", "filteredCount") ?? rows.length,
-  };
-}
-
-function normalizeCoverage(value: unknown): ComparisonCoverage {
-  const source = record(value);
-  return {
-    canonicalRegistryRows: numberValue(source, "canonicalRegistryRows", "registryCountyEquivalentCount", "geometryRows") ?? 0,
-    caveats: Array.isArray(source.caveats) ? source.caveats.filter((item): item is string => typeof item === "string") : [],
-    matchedCanonicalRows: numberValue(source, "matchedCanonicalRows", "matchedRows", "comparableRows") ?? 0,
-    missingBothRows: numberValue(source, "missingBothRows", "missingBoth") ?? 0,
-    missingFromRows: numberValue(source, "missingFromRows", "missingFrom") ?? 0,
-    missingToRows: numberValue(source, "missingToRows", "missingTo") ?? 0,
-    notComparableRows: numberValue(source, "notComparableRows", "unavailableRows") ?? 0,
-    scope: stringValue(source, "scope") ?? "US",
-  };
-}
+const noRows: ComparisonRow[] = [];
 
 function normalizePair(fromValue?: string, toValue?: string) {
   const from = Number(fromValue);
@@ -354,15 +97,15 @@ function clampInteger(value: string | undefined, fallback: number, min: number, 
 }
 
 function formatNumber(value: number | null | undefined) {
-  return value == null ? "—" : Math.round(value).toLocaleString("en-US");
+  return value == null ? "Unavailable" : Math.round(value).toLocaleString("en-US");
 }
 
 function formatPct(value: number | null | undefined, digits = 1) {
-  return value == null ? "—" : `${Math.abs(value).toFixed(digits)}%`;
+  return value == null ? "Unavailable" : `${Math.abs(value).toFixed(digits)}%`;
 }
 
 function signedNumber(value: number | null | undefined) {
-  if (value == null) return "—";
+  if (value == null) return "Unavailable";
   return `${value > 0 ? "+" : ""}${Math.round(value).toLocaleString("en-US")}`;
 }
 
@@ -374,8 +117,8 @@ function marginLabel(snapshot: ElectionSnapshot) {
 
 function swingLabel(value: number | null) {
   if (value == null) return "Swing unavailable";
-  if (Math.abs(value) < 0.005) return "No net swing";
-  return `${value > 0 ? "D" : "R"} +${formatPct(value)} swing`;
+  if (value === 0) return "No net swing";
+  return `${value > 0 ? "D" : "R"} +${Math.abs(value).toFixed(2)} pp swing`;
 }
 
 function directionLabel(row: ComparisonRow) {
@@ -383,19 +126,16 @@ function directionLabel(row: ComparisonRow) {
   if (row.direction === "blue_to_red") return "Blue → red";
   if (row.from.winner === "blue" && row.to.winner === "blue") return "Held blue";
   if (row.from.winner === "red" && row.to.winner === "red") return "Held red";
-  return "No party flip";
+  return row.from.winner === row.to.winner ? "Tied both years" : `Tie in ${row.from.winner === "tie" ? row.from.year : row.to.year}`;
 }
 
 function directionClass(row: ComparisonRow) {
   if (row.direction === "red_to_blue") return styles.redToBlue;
   if (row.direction === "blue_to_red") return styles.blueToRed;
+  if (row.from.winner === "tie") return styles.tie;
   if (row.to.winner === "blue") return styles.heldBlue;
   if (row.to.winner === "red") return styles.heldRed;
   return styles.tie;
-}
-
-function turnoutValue(snapshot: ElectionSnapshot) {
-  return snapshot.turnout?.ballotsCast ?? snapshot.totalVotes;
 }
 
 function confidenceRank(value: Confidence) {
@@ -516,6 +256,7 @@ function mapFill(row: ComparisonRow | undefined) {
   if (!row) return "#252a28";
   if (row.direction === "red_to_blue") return "#4f95e8";
   if (row.direction === "blue_to_red") return "#d65b5f";
+  if (row.from.winner === "tie") return "#b8964e";
   if (row.to.winner === "blue") return "#294f79";
   if (row.to.winner === "red") return "#6f383c";
   return "#b8964e";
@@ -529,10 +270,9 @@ function voteBlock(snapshot: ElectionSnapshot) {
       <span><i className={styles.repDot} />{snapshot.repCandidate}: <strong>{formatNumber(snapshot.repVotes)}</strong></span>
       <span>Other: <strong>{formatNumber(snapshot.otherVotes)}</strong></span>
       <span>Total presidential votes: <strong>{formatNumber(snapshot.totalVotes)}</strong></span>
-      {turnout?.ballotsCast != null && turnout.ballotsCast !== snapshot.totalVotes ? (
-        <span>Ballots cast: <strong>{formatNumber(turnout.ballotsCast)}</strong></span>
-      ) : null}
-      {turnout?.turnoutPct != null ? <span>Registered-voter turnout: <strong>{formatPct(turnout.turnoutPct)}</strong></span> : null}
+      <span>Ballots cast: <strong>{formatNumber(turnout?.ballotsCast)}</strong></span>
+      <span>Registered-voter turnout: <strong>{formatPct(turnout?.turnoutPct)}</strong></span>
+      {turnout?.denominatorNote && <small>{turnout.denominatorNote}</small>}
       <small>{marginLabel(snapshot)}</small>
     </div>
   );
@@ -568,7 +308,7 @@ function SortButton({
 export function CompareExplorer({ initialState }: { initialState: CompareInitialState }) {
   const initialPair = normalizePair(initialState.from, initialState.to);
   const requestedState = (initialState.state ?? "").toUpperCase();
-  const initialStateCode = /^[A-Z]{2}$/.test(requestedState) ? requestedState : "";
+  const initialStateCode = usStateOptions.some(([code]) => code === requestedState) ? requestedState : "";
   const [fromYear, setFromYear] = useState<number>(initialPair.from);
   const requestedFips = initialState.fips ?? "";
   const initialFips = /^\d{5}$/.test(requestedFips) ? requestedFips : null;
@@ -581,14 +321,11 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
   const [order, setOrder] = useState<SortOrder>(initialState.order === "asc" ? "asc" : "desc");
   const [page, setPage] = useState(clampInteger(initialState.page, 1, 1, 10000));
   const [pageSize, setPageSize] = useState(clampInteger(initialState.pageSize, 50, 25, 100));
-  const [rows, setRows] = useState<ComparisonRow[]>([]);
-  const [summary, setSummary] = useState<ComparisonSummary>(emptySummary);
-  const [coverage, setCoverage] = useState<ComparisonCoverage>(emptyCoverage);
-  const [features, setFeatures] = useState<NationalFeature[]>([]);
-  const [dataStatus, setDataStatus] = useState<"error" | "loading" | "ready">("loading");
-  const [geometryStatus, setGeometryStatus] = useState<"error" | "loading" | "ready">("loading");
-  const [errorMessage, setErrorMessage] = useState("");
+  const [response, setResponse] = useState<ComparisonResponse | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [features, setFeatures] = useState<NationalFeature[]>([]);
+  const [geometryError, setGeometryError] = useState("");
+  const [geometryRetry, setGeometryRetry] = useState(0);
   const [selectedFips, setSelectedFips] = useState<string | null>(initialFips);
   const [focusedFips, setFocusedFips] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -596,7 +333,6 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
 
   useEffect(() => {
     const controller = new AbortController();
-    setGeometryStatus("loading");
     fetch("/data/national-counties.geojson", { cache: "force-cache", signal: controller.signal })
       .then((response) => {
         if (!response.ok) throw new Error(`Geometry request returned ${response.status}.`);
@@ -607,17 +343,13 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
         if (loaded.length !== 3144) {
           throw new Error(`National geometry contains ${loaded.length.toLocaleString()} features; expected 3,144.`);
         }
-        setFeatures(loaded);
-        setGeometryStatus("ready");
+        if (!controller.signal.aborted) setFeatures(loaded);
       })
       .catch((error: Error) => {
-        if (error.name !== "AbortError") {
-          setGeometryStatus("error");
-          setErrorMessage(error.message);
-        }
+        if (!controller.signal.aborted) setGeometryError(error.message);
       });
     return () => controller.abort();
-  }, []);
+  }, [geometryRetry]);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => setDebouncedQuery(query), 250);
@@ -638,49 +370,41 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
     return params;
   }, [debouncedQuery, direction, fromYear, state, toYear]);
 
-  const loadRows = useCallback(() => {
+  const searchPending = query.trim() !== debouncedQuery.trim();
+  const requestKey = `${refreshKey}:${apiParameters}`;
+  // A render with new filters precedes effect cleanup. Expose one matching
+  // response (or none) to every surface, including during the search debounce.
+  const current = !searchPending && response?.key === requestKey ? response : null;
+  const data = current?.status === "ready" ? current.data : null;
+  const rows = data?.rows ?? noRows;
+  const summary = data?.summary;
+  const coverage = data?.coverage;
+  const pending = current === null;
+  const statusText = pending ? "Loading…" : "Unavailable";
+
+  useEffect(() => {
+    if (searchPending) return;
     const controller = new AbortController();
-    setDataStatus("loading");
-    setErrorMessage("");
-    fetch(`/api/flips?${apiParameters.toString()}`, { signal: controller.signal })
-      .then(async (response) => {
-        const payload = await response.json() as unknown;
-        if (!response.ok) {
-          const apiError = record(record(payload).error);
-          throw new Error(stringValue(apiError, "message") ?? `Comparison request returned ${response.status}.`);
-        }
-        return payload;
-      })
-      .then((payload) => {
-        const envelope = record(payload);
-        const rawRows = Array.isArray(envelope.data) ? envelope.data : Array.isArray(envelope.rows) ? envelope.rows : [];
-        const normalizedRows = rawRows
-          .map((item) => normalizeRow(item, fromYear, toYear))
-          .filter((item): item is ComparisonRow => Boolean(item));
-        const meta = record(envelope.meta);
-        setRows(normalizedRows);
-        setSummary(normalizeSummary(meta.summary ?? envelope.summary, normalizedRows));
-        setCoverage(normalizeCoverage(meta.coverage ?? envelope.coverage));
-        setDataStatus("ready");
-      })
-      .catch((error: Error) => {
-        if (error.name !== "AbortError") {
-          setRows([]);
-          setSummary(emptySummary);
-          setCoverage(emptyCoverage);
-          setDataStatus("error");
-          setErrorMessage(error.message);
-        }
-      });
-    return controller;
-  }, [apiParameters, fromYear, toYear]);
-
-  useEffect(() => {
-    const controller = loadRows();
+    const { signal } = controller;
+    async function load() {
+      try {
+        const result = await fetch(`/api/flips?${apiParameters}`, { signal });
+        if (!result.ok) throw new Error(`Comparison request failed (${result.status}).`);
+        const payload: unknown = await result.json();
+        if (signal.aborted) return;
+        setResponse({ key: requestKey, status: "ready", data: readComparison(payload, apiParameters) });
+      } catch (error) {
+        if (!signal.aborted) setResponse({
+          key: requestKey, status: "error",
+          message: error instanceof Error ? error.message : "Comparison data could not be loaded.",
+        });
+      }
+    }
+    void load();
     return () => controller.abort();
-  }, [loadRows, refreshKey]);
+  }, [apiParameters, requestKey, searchPending]);
 
-  useEffect(() => {
+  const viewQuery = useMemo(() => {
     const params = new URLSearchParams({
       direction,
       from: String(fromYear),
@@ -693,14 +417,21 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
     if (state) params.set("state", state);
     if (query.trim()) params.set("q", query.trim());
     if (selectedFips) params.set("fips", selectedFips);
-    window.history.replaceState(null, "", `/compare?${params.toString()}`);
+    return params.toString();
   }, [direction, fromYear, order, page, pageSize, query, selectedFips, sort, state, toYear]);
 
   useEffect(() => {
-    setPage(1);
-  }, [direction, fromYear, query, state, toYear]);
+    window.history.replaceState(null, "", `/compare?${viewQuery}`);
+  }, [viewQuery]);
 
-  const states = useMemo(() => Array.from(new Set(features.map((feature) => feature.properties.STATE))).sort(), [features]);
+  function resetView() {
+    setPage(1);
+    setSelectedFips(null);
+    setFocusedFips(null);
+    setCopied(false);
+    setRefreshKey(key => key + 1);
+  }
+
   const sortedRows = useMemo(() => [...rows].sort((left, right) => {
     const compared = compareRows(left, right, sort);
     return order === "asc" ? compared : -compared;
@@ -723,8 +454,8 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
   const activeMapFips = focusedFips ?? rows[0]?.fips ?? mapFeatures[0]?.fips ?? null;
 
   useEffect(() => {
-    if (page !== effectivePage) setPage(effectivePage);
-  }, [effectivePage, page]);
+    if (data && page !== effectivePage) setPage(effectivePage);
+  }, [data, effectivePage, page]);
 
   const csvUrl = useMemo(() => {
     const params = new URLSearchParams(apiParameters);
@@ -763,11 +494,8 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
     }
   }
 
-  const unavailableCount = Math.max(
-    coverage.canonicalRegistryRows - coverage.matchedCanonicalRows,
-    coverage.missingBothRows + coverage.missingFromRows + coverage.missingToRows + coverage.notComparableRows,
-    0,
-  );
+  const unavailableCount = coverage ? coverage.canonicalRegistryRows - coverage.matchedCanonicalRows : null;
+  const geographicScope = state || "US";
 
   return (
     <div className={styles.explorer}>
@@ -778,7 +506,7 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
             aria-label="Comparison start year"
             onChange={(event) => {
               setFromYear(Number(event.target.value));
-              setSelectedFips(null);
+              resetView();
             }}
             value={fromYear}
           >
@@ -793,7 +521,7 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
             aria-label="Comparison end year"
             onChange={(event) => {
               setToYear(Number(event.target.value));
-              setSelectedFips(null);
+              resetView();
             }}
             value={toYear}
           >
@@ -804,15 +532,15 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
         </label>
         <label>
           <span>Outcome</span>
-          <select value={direction} onChange={(event) => setDirection(event.target.value as DirectionFilter)}>
+          <select value={direction} onChange={(event) => { setDirection(event.target.value as DirectionFilter); resetView(); }}>
             {directions.map((entry) => <option key={entry.value} value={entry.value}>{entry.label}</option>)}
           </select>
         </label>
         <label>
           <span>State</span>
-          <select value={state} onChange={(event) => setState(event.target.value)}>
+          <select value={state} onChange={(event) => { setState(event.target.value); resetView(); }}>
             <option value="">All states + DC</option>
-            {states.map((stateCode) => <option key={stateCode} value={stateCode}>{stateCode}</option>)}
+            {usStateOptions.map(([stateCode]) => <option key={stateCode} value={stateCode}>{stateCode}</option>)}
           </select>
         </label>
         <label className={styles.searchLabel}>
@@ -821,7 +549,7 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
             <Search aria-hidden size={16} />
             <input
               aria-label="Search county name or FIPS"
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => { setQuery(event.target.value); resetView(); }}
               placeholder="e.g. Erie or 42049"
               type="search"
               value={query}
@@ -833,10 +561,11 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
             {copied ? <Check aria-hidden size={15} /> : <Share2 aria-hidden size={15} />}
             {copied ? "Copied" : "Share view"}
           </button>
-          <a href={csvUrl} download>
-            <Download aria-hidden size={15} />
-            Export CSV
-          </a>
+          {data ? (
+            <a href={csvUrl} download><Download aria-hidden size={15} />Export CSV</a>
+          ) : (
+            <button disabled type="button"><Download aria-hidden size={15} />Export CSV</button>
+          )}
           <button aria-label="Refresh comparison data" onClick={() => setRefreshKey((value) => value + 1)} type="button">
             <RefreshCw aria-hidden size={15} />
             Refresh
@@ -844,35 +573,23 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
         </div>
       </section>
 
-      <section className={styles.metrics} aria-label="Comparison summary">
-        <article>
-          <span>Comparable</span>
-          <strong>{summary.matchedCount.toLocaleString()}</strong>
-          <small>{coverage.scope === "US" ? "national county matches" : `${coverage.scope} county matches`}</small>
-        </article>
-        <article className={styles.metricBlue}>
-          <span>Red → blue</span>
-          <strong>{summary.redToBlue.toLocaleString()}</strong>
-          <small>party flips</small>
-        </article>
-        <article className={styles.metricRed}>
-          <span>Blue → red</span>
-          <strong>{summary.blueToRed.toLocaleString()}</strong>
-          <small>party flips</small>
-        </article>
-        <article>
-          <span>No party flip</span>
-          <strong>{summary.noFlip.toLocaleString()}</strong>
-          <small>same major-party winner</small>
-        </article>
-        <article className={unavailableCount ? styles.metricWarn : undefined}>
-          <span>Not comparable</span>
-          <strong>{unavailableCount.toLocaleString()}</strong>
-          <small>never force-matched</small>
-        </article>
+      <section className={styles.metrics} aria-label="Comparison summary" aria-busy={pending} data-unavailable={current?.status === "error"}>
+        {[
+          { label: "Comparable", value: summary?.matchedCount, hint: query.trim() ? "search matches" : `${geographicScope} county matches` },
+          { label: "Red → blue", value: summary?.redToBlue, hint: "party flips", style: styles.metricBlue },
+          { label: "Blue → red", value: summary?.blueToRed, hint: "party flips", style: styles.metricRed },
+          { label: "No party flip", value: summary?.noFlip, hint: "includes ties" },
+          { label: "Not comparable", value: unavailableCount, hint: `${geographicScope} coverage, before filters`, style: unavailableCount ? styles.metricWarn : undefined },
+        ].map(metric => (
+          <article className={metric.style} key={metric.label}>
+            <span>{metric.label}</span>
+            <strong>{metric.value?.toLocaleString() ?? statusText}</strong>
+            <small>{metric.hint}</small>
+          </article>
+        ))}
       </section>
 
-      {(coverage.caveats.length > 0 || unavailableCount > 0) && (
+      {coverage && (coverage.caveats.length > 0 || unavailableCount) ? (
         <aside className={styles.coverageNote}>
           <AlertTriangle aria-hidden size={18} />
           <div>
@@ -887,13 +604,20 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
             ) : null}
           </div>
         </aside>
-      )}
+      ) : null}
 
-      {(dataStatus === "error" || geometryStatus === "error") && (
+      {current?.status === "error" && (
         <div className={styles.error} role="alert">
           <AlertTriangle aria-hidden size={18} />
-          <span>{errorMessage || "The comparison explorer could not load its data."}</span>
-          <button onClick={() => setRefreshKey((value) => value + 1)} type="button">Try again</button>
+          <span>Comparison data unavailable. {current.message}</span>
+          <button onClick={() => setRefreshKey(key => key + 1)} type="button">Try again</button>
+        </div>
+      )}
+      {geometryError && (
+        <div className={styles.error} role="alert">
+          <AlertTriangle aria-hidden size={18} />
+          <span>Map unavailable. {geometryError}</span>
+          <button onClick={() => { setGeometryError(""); setGeometryRetry(key => key + 1); }} type="button">Retry map</button>
         </div>
       )}
 
@@ -908,14 +632,17 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
             <span><i className={styles.legendBlueToRed} />Blue → red</span>
             <span><i className={styles.legendHeldBlue} />Held blue</span>
             <span><i className={styles.legendHeldRed} />Held red</span>
+            <span><i className={styles.legendTie} />Tie in either year</span>
             <span><i className={styles.legendMissing} />Unavailable / filtered</span>
           </div>
         </header>
         <div className={styles.mapLayout}>
           <div className={styles.mapWrap}>
-            {geometryStatus === "loading" ? (
-              <div className={styles.mapLoading}><LoaderCircle aria-hidden className={styles.spin} size={24} />Building national map…</div>
-            ) : geometryStatus === "ready" ? (
+            {geometryError || current?.status === "error" ? (
+              <div className={styles.mapLoading}>{geometryError ? "Map unavailable" : "Comparison unavailable"}</div>
+            ) : !features.length || pending ? (
+              <div className={styles.mapLoading}><LoaderCircle aria-hidden className={styles.spin} size={24} />{pending ? "Loading comparison…" : "Building national map…"}</div>
+            ) : (
               <svg aria-labelledby="national-map-title national-map-description" className={styles.map} role="group" viewBox="0 0 1000 620">
                 <title id="national-map-title">U.S. county presidential result movement from {fromYear} to {toYear}</title>
                 <desc id="national-map-description">
@@ -975,15 +702,17 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
                   })}
                 </g>
               </svg>
-            ) : null}
-            <span className={styles.insetLabelAlaska}>Alaska</span>
-            <span className={styles.insetLabelHawaii}>Hawaii</span>
+            )}
+            {data && features.length > 0 && <>
+              <span className={styles.insetLabelAlaska}>Alaska</span>
+              <span className={styles.insetLabelHawaii}>Hawaii</span>
+            </>}
           </div>
           <aside className={styles.mapDetail} aria-live="polite">
-            {selectedFeature ? (
+            {!data ? <p>{pending ? "Loading county comparisons…" : "County comparisons unavailable."}</p> : selectedFeature || selectedRow ? (
               <>
-                <span className={styles.mono}>FIPS {selectedFeature.properties.GEOID}</span>
-                <h3>{selectedFeature.properties.NAME}, {selectedFeature.properties.STATE}</h3>
+                <span className={styles.mono}>FIPS {selectedFips}</span>
+                <h3>{selectedRow?.county ?? selectedFeature?.properties.NAME}, {selectedRow?.state ?? selectedFeature?.properties.STATE}</h3>
                 {selectedRow ? (
                   <>
                     <span className={`${styles.directionBadge} ${directionClass(selectedRow)}`}>{directionLabel(selectedRow)}</span>
@@ -996,7 +725,6 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
                       {selectedRow.confidence} confidence
                     </span>
                     {selectedRow.caveat ? <p>{selectedRow.caveat}</p> : null}
-                    <a href={`/county/${selectedRow.fips}`}>Open county profile <ExternalLink aria-hidden size={14} /></a>
                   </>
                 ) : (
                   <>
@@ -1005,9 +733,9 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
                       This polygon remains on the map even when the selected filters or source geography do not yield a
                       county-level comparison. No result is inferred from another reporting unit.
                     </p>
-                    <a href={`/county/${selectedFeature.properties.GEOID}`}>Open county profile <ExternalLink aria-hidden size={14} /></a>
                   </>
                 )}
+                <a href={`/county/${selectedFips}`}>Open county profile <ExternalLink aria-hidden size={14} /></a>
               </>
             ) : (
               <>
@@ -1026,8 +754,8 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
             <span className={styles.sectionLabel}>Auditable rows</span>
             <h2>Candidate totals and movement</h2>
             <p>
-              {summary.selectedCount.toLocaleString()} row{summary.selectedCount === 1 ? "" : "s"} match the current outcome filter.
-              Turnout shows ballots cast when loaded; otherwise the presidential vote total remains clearly labeled.
+              {summary ? `${summary.selectedCount.toLocaleString()} ${summary.selectedCount === 1 ? "row matches" : "rows match"} the current outcome filter. ` : null}
+              Ballots cast and presidential votes are separate measures.
             </p>
           </div>
           <label>
@@ -1039,9 +767,9 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
             </select>
           </label>
         </header>
-        <div className={styles.tableWrap} aria-busy={dataStatus === "loading"}>
-          {dataStatus === "loading" ? (
-            <div className={styles.tableLoading}><LoaderCircle aria-hidden className={styles.spin} size={20} />Loading comparison rows…</div>
+        <div className={styles.tableWrap} aria-busy={pending}>
+          {pending ? (
+            <div className={styles.tableLoading} role="status"><LoaderCircle aria-hidden className={styles.spin} size={20} />Loading comparison rows…</div>
           ) : null}
           <table>
             <thead>
@@ -1069,12 +797,14 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
                   <td><span className={`${styles.directionBadge} ${directionClass(row)}`}>{directionLabel(row)}</span></td>
                   <td>{voteBlock(row.from)}</td>
                   <td>{voteBlock(row.to)}</td>
-                  <td><strong className={row.marginSwingPct != null && row.marginSwingPct > 0 ? styles.towardBlue : styles.towardRed}>{swingLabel(row.marginSwingPct)}</strong></td>
+                  <td><strong className={!row.marginSwingPct ? undefined : row.marginSwingPct > 0 ? styles.towardBlue : styles.towardRed}>{swingLabel(row.marginSwingPct)}</strong></td>
                   <td>
                     <div className={styles.changeBlock}>
                       <strong>{signedNumber(row.totalVoteChange)} presidential votes</strong>
-                      <span>{row.totalVoteChangePct == null ? "Change rate unavailable" : `${row.totalVoteChangePct > 0 ? "+" : "−"}${formatPct(row.totalVoteChangePct)} vs. ${fromYear}`}</span>
-                      <small>{formatNumber(turnoutValue(row.from))} → {formatNumber(turnoutValue(row.to))} reported turnout / votes</small>
+                      <span>{row.totalVoteChangePct == null ? "Change rate unavailable" : `${row.totalVoteChangePct > 0 ? "+" : row.totalVoteChangePct < 0 ? "−" : ""}${formatPct(row.totalVoteChangePct)} vs. ${fromYear}`}</span>
+                      <small>{row.from.turnout && row.to.turnout
+                        ? `${signedNumber(row.to.turnout.ballotsCast - row.from.turnout.ballotsCast)} ballots cast`
+                        : "Ballot change unavailable"}</small>
                     </div>
                   </td>
                   <td>
@@ -1083,13 +813,13 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
                   </td>
                 </tr>
               ))}
-              {dataStatus === "ready" && visibleRows.length === 0 ? (
+              {data && visibleRows.length === 0 ? (
                 <tr><td className={styles.emptyRows} colSpan={8}>No comparable county rows match these filters. Try a broader outcome, state, or search.</td></tr>
               ) : null}
             </tbody>
           </table>
         </div>
-        <footer className={styles.pagination}>
+        {data && <footer className={styles.pagination}>
           <span>
             {sortedRows.length ? `${((effectivePage - 1) * pageSize + 1).toLocaleString()}–${Math.min(effectivePage * pageSize, sortedRows.length).toLocaleString()}` : "0"}
             {" "}of {sortedRows.length.toLocaleString()} loaded rows
@@ -1099,7 +829,7 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
             <span>Page {effectivePage.toLocaleString()} of {pageCount.toLocaleString()}</span>
             <button aria-label="Next page" disabled={effectivePage >= pageCount} onClick={() => setPage(effectivePage + 1)} type="button"><ChevronRight aria-hidden size={16} /></button>
           </div>
-        </footer>
+        </footer>}
       </section>
     </div>
   );

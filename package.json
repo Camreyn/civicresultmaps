@@ -244,7 +244,7 @@
     "test:e2e": "playwright test",
     "test:e2e:equipment": "playwright test tests/e2e/equipment-catalog.spec.ts tests/e2e/equipment-social-previews.spec.ts --workers=2",
     "test:e2e:equipment:ci": "playwright test tests/e2e/equipment-catalog.spec.ts tests/e2e/equipment-social-previews.spec.ts --workers=1",
-    "test:e2e:workspace": "playwright test tests/e2e/workspace-modules.spec.ts tests/e2e/workspace-layout.spec.ts tests/e2e/workspace-layout-v3.spec.ts tests/e2e/workspace-builder-v4.spec.ts --workers=2",
+    "test:e2e:workspace": "playwright test tests/e2e/compare-reliability.spec.ts tests/e2e/workspace-modules.spec.ts tests/e2e/workspace-layout.spec.ts tests/e2e/workspace-layout-v3.spec.ts tests/e2e/workspace-builder-v4.spec.ts --workers=2",
     "equipment:model:build": "node scripts/build-equipment-model.mjs && node scripts/build-clearaccess-model.mjs && node scripts/build-imagecast-x-model.mjs && node scripts/build-tabulator-models.mjs",
     "equipment:catalog:build": "npm run equipment:model:build && node scripts/build-equipment-catalog.mjs && npm run equipment:usage:build",
     "equipment:catalog:check": "node scripts/build-equipment-catalog.mjs --check",

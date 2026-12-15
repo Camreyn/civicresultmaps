@@ -1,0 +1,189 @@
+import { readFile } from "node:fs/promises";
+import { expect, test } from "@playwright/test";
+import { prepareWorkspacePage } from "./workspace-page";
+import {
+  compactComparisonRow,
+  makeNationalCountySnapshot,
+  nationalCountyComparisonsToCsv,
+  type NationalCountyComparisonRow,
+} from "../../src/lib/national-county-comparison";
+
+test.beforeEach(prepareWorkspacePage);
+
+// Synthetic counts; the real seed fallback intentionally has no national history.
+const county: NationalCountyComparisonRow = {
+  fips: "55025", jurisdictionTag: "county:55025", county: "Dane County", state: "WI",
+  confidence: "exact", direction: "blue_to_red", aliases: [], caveat: null,
+  from: makeNationalCountySnapshot({
+    year: 2020, demVotes: 60, repVotes: 40, totalVotes: 100, otherVotes: 0,
+    confidence: "exact", sourceId: "fixture-2020",
+    turnout: { ballotsCast: 112, registeredVoters: 140, turnoutPct: 80, denominatorNote: "Registered voters" },
+  }),
+  to: makeNationalCountySnapshot({
+    year: 2024, demVotes: 45, repVotes: 55, totalVotes: 100, otherVotes: 0,
+    confidence: "exact", sourceId: "fixture-2024",
+  }),
+  marginSwingPct: -30, totalVoteChange: 0, totalVoteChangePct: 0,
+  turnoutBallotsChange: null, turnoutBallotsChangePct: null,
+};
+
+function result(url: URL, rows = [county]) {
+  const { searchParams } = url;
+  const state = searchParams.get("state");
+  return {
+    data: rows.map(compactComparisonRow),
+    meta: {
+      filters: { ...Object.fromEntries(searchParams), state },
+      pagination: { hasMore: false, offset: 0, returned: rows.length, total: rows.length },
+      summary: {
+        matchedCount: rows.length, selectedCount: rows.length, redToBlue: 0,
+        blueToRed: rows.filter(row => row.direction === "blue_to_red").length,
+        noFlip: rows.filter(row => row.direction === "no_flip").length,
+      },
+      coverage: { scope: state ?? "US", canonicalRegistryRows: 1, matchedCanonicalRows: 1, missingBothRows: 0,
+        missingFromRows: 0, missingToRows: 0, notComparableRows: 0, caveats: [] },
+    },
+  };
+}
+
+test("Compare accepts the application API and exports the same filtered row count", async ({ page }) => {
+  const [response] = await Promise.all([
+    page.waitForResponse(res => new URL(res.url()).pathname === "/api/flips"),
+    page.goto("/compare?state=WI&direction=no_flip"),
+  ]);
+  expect(response.ok()).toBe(true);
+  const { data, meta } = await response.json();
+  expect(meta.filters).toMatchObject({ state: "WI", direction: "no_flip", view: "compact" });
+  const summary = page.getByRole("region", { name: "Comparison summary" });
+  await expect(summary.locator("strong").first()).toHaveText(meta.summary.matchedCount.toLocaleString("en-US"));
+  const link = page.getByRole("link", { name: "Export CSV" });
+  await expect(link).toHaveAttribute("href", /direction=no_flip.*state=WI.*format=csv/);
+  const csv = await page.request.get((await link.getAttribute("href"))!);
+  expect(csv.ok()).toBe(true);
+  expect(csv.headers()["x-total-count"]).toBe(String(data.length));
+  const downloadEvent = page.waitForEvent("download");
+  await link.click();
+  const exported = await readFile(await (await downloadEvent).path(), "utf8");
+  expect(exported).toEqual(await csv.text());
+  expect(exported.split("\r\n")[0]).toContain("from_ballots_cast");
+});
+
+test("Compare distinguishes loading, unavailable, retry and an evaluated zero", async ({ page }) => {
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  let attempts = 0;
+  await page.route("**/api/flips?*", async route => {
+    if (++attempts === 1) {
+      await pending;
+      await route.fulfill({ status: 503, json: { error: { message: "Unavailable" } } });
+    } else {
+      await route.fulfill({ json: result(new URL(route.request().url()), []) });
+    }
+  });
+  await page.goto("/compare");
+  const summary = page.getByRole("region", { name: "Comparison summary" });
+  await expect(summary.locator("strong")).toHaveText(Array(5).fill("Loading…"));
+  await expect(page.getByText(/of 0 loaded rows/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Export CSV" })).toBeDisabled();
+  release();
+  await expect(summary.locator("strong")).toHaveText(Array(5).fill("Unavailable"));
+  await expect(page.getByText(/No comparable county rows/)).toHaveCount(0);
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(summary.locator("strong")).toHaveText(Array(5).fill("0"));
+  await expect(page.getByText(/No comparable county rows/)).toBeVisible();
+});
+
+test("Compare keeps table, selected map county, summary and CSV on the same filters", async ({ page }) => {
+  test.setTimeout(60_000);
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  await page.route("**/api/flips?*", async route => {
+    const url = new URL(route.request().url());
+    if (url.searchParams.get("format") === "csv") {
+      await route.fulfill({
+        contentType: "text/csv",
+        headers: { "Content-Disposition": "attachment; filename=fixture.csv" },
+        body: nationalCountyComparisonsToCsv([county]),
+      });
+      return;
+    }
+    if (url.searchParams.get("q") === "Dane") await pending;
+    if (url.searchParams.has("q") && url.searchParams.get("q") !== "Dane") {
+      await route.fulfill({ json: result(url, []) });
+    } else {
+      await route.fulfill({ json: result(url) });
+    }
+  });
+  await page.goto("/compare?state=WI&fips=55025");
+  const table = page.locator("tbody");
+  const detail = page.locator('aside[aria-live="polite"]');
+  const summary = page.getByRole("region", { name: "Comparison summary" });
+  const download = page.getByRole("link", { name: "Export CSV" });
+  const map = page.getByRole("button", { name: /FIPS 55025:/ });
+  await expect(map).toHaveAccessibleName(/Blue → red, R \+30.00 pp swing/);
+  await expect(summary.locator("strong")).toHaveText(["1", "0", "1", "0", "0"]);
+  await expect(detail).toContainText("Dane County");
+  await expect(detail.getByText("100 votes")).toHaveCount(2);
+  await expect(table).toContainText("R +30.00 pp swing");
+  await expect(table).toContainText("Ballots cast: 112");
+  await expect(table).toContainText("Ballots cast: Unavailable");
+  await expect(table).toContainText("Ballot change unavailable");
+  await expect(table).toContainText("0.0% vs. 2020");
+  await expect(table).not.toContainText("−0.0%");
+  await expect(download).toHaveAttribute("href", /state=WI.*format=csv/);
+
+  // Chromium native downloads bypass page.route. Exercise the routed CSV
+  // via the actual link here; the unmocked test above checks the download.
+  const csv = await download.evaluate(async link => (await fetch(link.getAttribute("href")!)).text());
+  expect(csv).toEqual(nationalCountyComparisonsToCsv([county]));
+  const [headers, values] = csv.split("\r\n").map(line => line.split(","));
+  const column = (name: string) => values[headers.indexOf(name)];
+  expect(column("fips")).toBe(county.fips);
+  expect(column("margin_swing_pct")).toBe("-30");
+  expect(column("from_ballots_cast")).toBe("112");
+  expect(column("to_ballots_cast")).toBe("");
+  await expect(table).toContainText("Total presidential votes: " + column("from_total_votes"));
+  await expect(table).toContainText("Total presidential votes: " + column("to_total_votes"));
+
+  const search = page.getByLabel("Search county name or FIPS");
+  const first = page.waitForRequest(request => request.url().includes("/api/flips?") && request.url().includes("q=Dane"));
+  await search.fill("Dane");
+  await expect(table.locator("tr")).toHaveCount(0);
+  await expect(download).toHaveCount(0);
+  await expect(detail).not.toContainText("Dane County");
+  await expect(map).toHaveCount(0);
+  await expect(summary.locator("strong")).toHaveText(Array(5).fill("Loading…"));
+  await first;
+  await search.fill("no match");
+  await expect(download).toHaveAttribute("href", /q=no\+match/);
+  release();
+  await expect(summary.locator("strong")).toHaveText(Array(5).fill("0"));
+  await expect(table).not.toContainText("Dane County");
+  await expect(map).toHaveAccessibleName(/no comparison row/);
+  await expect(page).not.toHaveURL(/fips=/);
+});
+
+test("geometry failure and retry leave the current comparison and download available", async ({ page }) => {
+  const tied: NationalCountyComparisonRow = {
+    ...county, direction: "no_flip", marginSwingPct: -10,
+    from: makeNationalCountySnapshot({
+      year: 2020, demVotes: 50, repVotes: 50, totalVotes: 100, otherVotes: 0,
+      confidence: "exact", sourceId: "fixture-2020",
+    }),
+  };
+  let dataRequests = 0;
+  await page.route("**/api/flips?*", route => {
+    dataRequests++;
+    return route.fulfill({ json: result(new URL(route.request().url()), [tied]) });
+  });
+  await page.route("**/data/national-counties.geojson", route => route.fulfill({ status: 503 }), { times: 1 });
+  await page.goto("/compare?state=WI&fips=55025");
+  await expect(page.getByRole("alert").filter({ hasText: "Map unavailable" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "State", exact: true })).toHaveValue("WI");
+  await expect(page.locator("tbody")).toContainText("Dane County");
+  await expect(page.getByRole("link", { name: "Export CSV" })).toBeVisible();
+  await page.getByRole("button", { name: "Retry map" }).click();
+  await expect(page.getByRole("button", { name: /FIPS 55025:/ })).toHaveAccessibleName(/Tie in 2020/);
+  await expect(page.locator("tbody")).toContainText("Tie in 2020");
+  expect(dataRequests).toBe(1);
+});

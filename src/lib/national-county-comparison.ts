@@ -479,6 +479,43 @@ export function sumYearCoverage(values: NationalYearDatasetCoverage[]) {
   return values.reduce(addCoverage, emptyCoverage());
 }
 
+function compactSnapshot(snapshot: NationalCountyComparisonRow["from"]) {
+  return {
+    confidence: snapshot.confidence,
+    demCandidate: snapshot.demCandidate,
+    demMarginPct: snapshot.demMarginPct,
+    demMarginVotes: snapshot.demMarginVotes,
+    demSharePct: snapshot.demSharePct,
+    demVotes: snapshot.demVotes,
+    otherVotes: snapshot.otherVotes,
+    repCandidate: snapshot.repCandidate,
+    repSharePct: snapshot.repSharePct,
+    repVotes: snapshot.repVotes,
+    sourceId: snapshot.sourceId,
+    totalVotes: snapshot.totalVotes,
+    turnout: snapshot.turnout,
+    winner: snapshot.winner,
+    year: snapshot.year,
+  };
+}
+
+export function compactComparisonRow(row: NationalCountyComparisonRow) {
+  return {
+    caveat: row.caveat,
+    confidence: row.confidence,
+    county: row.county,
+    direction: row.direction,
+    fips: row.fips,
+    from: compactSnapshot(row.from),
+    jurisdictionTag: row.jurisdictionTag,
+    marginSwingPct: row.marginSwingPct,
+    state: row.state,
+    to: compactSnapshot(row.to),
+    totalVoteChange: row.totalVoteChange,
+    totalVoteChangePct: row.totalVoteChangePct,
+  };
+}
+
 function csvCell(value: unknown) {
   if (value == null) return "";
   const text = String(value);
@@ -521,6 +558,14 @@ export function nationalCountyComparisonsToCsv(rows: NationalCountyComparisonRow
     "from_source_url",
     "to_source_id",
     "to_source_url",
+    "from_ballots_cast",
+    "from_registered_voters",
+    "from_turnout_pct",
+    "from_denominator_note",
+    "to_ballots_cast",
+    "to_registered_voters",
+    "to_turnout_pct",
+    "to_denominator_note",
   ];
   const lines = rows.map((row) => [
     row.state,
@@ -557,6 +602,14 @@ export function nationalCountyComparisonsToCsv(rows: NationalCountyComparisonRow
     row.from.sourceUrl,
     row.to.sourceId,
     row.to.sourceUrl,
+    row.from.turnout?.ballotsCast,
+    row.from.turnout?.registeredVoters,
+    row.from.turnout?.turnoutPct,
+    row.from.turnout?.denominatorNote,
+    row.to.turnout?.ballotsCast,
+    row.to.turnout?.registeredVoters,
+    row.to.turnout?.turnoutPct,
+    row.to.turnout?.denominatorNote,
   ].map(csvCell).join(","));
 
   return [headers.join(","), ...lines].join("\r\n");
