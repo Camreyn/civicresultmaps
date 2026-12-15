@@ -152,6 +152,26 @@ export function buildOpenApiDocument() {
           },
         },
       },
+      "/api/v1/elections/2026/releases": {
+        get: {
+          tags: ["Releases"],
+          operationId: "listMidtermReleases",
+          summary: "Reviewed 2026 general election releases and source revisions",
+          description: "Choose a view or one releaseId, never both. Current returns the latest release per state, contest and reporting grain. An empty catalog does not indicate zero votes.",
+          parameters: [
+            { name: "view", in: "query", schema: { type: "string", enum: ["current", "history"], default: "current" } },
+            { name: "releaseId", in: "query", schema: { type: "string", pattern: "^[a-z0-9][a-z0-9_-]{0,119}$" } },
+          ],
+          responses: {
+            "200": {
+              description: "Public release metadata, newest first. A correction does not imply certification.",
+              content: { "application/json": { schema: { $ref: "#/components/schemas/MidtermReleaseEnvelope" } } },
+            },
+            "400": errorResponse,
+            "404": { ...errorResponse, description: "Unknown 2026 release." },
+          },
+        },
+      },
       "/api/v1/releases": {
         get: {
           tags: ["Releases"],
@@ -988,6 +1008,44 @@ export function buildOpenApiDocument() {
               },
             },
             meta: { $ref: "#/components/schemas/EnvelopeMeta" },
+          },
+        },
+        MidtermReleaseEnvelope: {
+          type: "object", required: ["data", "meta"],
+          properties: {
+            meta: { $ref: "#/components/schemas/EnvelopeMeta" },
+            data: { type: "array", items: { $ref: "#/components/schemas/MidtermRelease" } },
+          },
+        },
+        MidtermRelease: {
+          type: "object",
+          required: ["id", "state", "contestId", "contestTitle", "reportingGrain", "resultStatus", "certificationStatus", "statusSourceUrl", "certificationEvidenceUrl", "statusCheckedAt", "publishedAt", "supersedes", "correctionNote", "coverageNote", "sourceRevisions", "publicationEligible"],
+          properties: {
+            id: { type: "string" }, state: { type: "string" }, contestId: { type: "string" }, contestTitle: { type: "string" },
+            reportingGrain: { type: "string", enum: ["state", "district", "county", "county_district", "county_equivalent", "locality"] },
+            resultStatus: { enum: ["preliminary", "unofficial", "certified", "corrected"] },
+            certificationStatus: { enum: ["preliminary", "unofficial", "certified"] },
+            certificationEvidenceUrl: { type: ["string", "null"], format: "uri" },
+            statusSourceUrl: { type: "string", format: "uri" },
+            statusCheckedAt: { type: "string", format: "date-time" },
+            publishedAt: { type: "string", format: "date-time" },
+            supersedes: { type: ["string", "null"] },
+            correctionNote: { type: ["string", "null"] },
+            coverageNote: { type: "string" },
+            publicationEligible: { const: true },
+            sourceRevisions: {
+              type: "array", minItems: 1,
+              items: {
+                type: "object", required: ["sourceId", "authority", "sourceUrl", "parser", "sourceSha256", "retrievedAt", "sourceUpdatedAt"],
+                properties: {
+                  sourceId: { type: "string" }, authority: { type: "string" }, parser: { type: "string" },
+                  sourceUrl: { type: "string", format: "uri" },
+                  sourceSha256: { type: "string", pattern: "^[a-f0-9]{64}$" },
+                  retrievedAt: { type: "string", format: "date-time" },
+                  sourceUpdatedAt: { type: ["string", "null"], format: "date-time" },
+                },
+              },
+            },
           },
         },
         NationalDataRelease: {

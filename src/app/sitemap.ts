@@ -14,7 +14,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const availability = await loadSeoAvailability();
   const indexableStates = indexableStateCodes(availability);
   const paths = new Set([
-    "/", "/elections", "/elections/2024/president", "/states", "/counties", "/datasets",
+    "/", "/elections", "/elections/2026", "/elections/2024/president", "/states", "/counties", "/datasets",
     "/compare", "/connections", "/security", "/readiness", "/evidence", "/releases", "/developers", "/privacy",
     "/district-compactness", "/news",
   ]);

@@ -53,3 +53,17 @@ test("local geography routes reject a cross-state county parent at the API bound
     });
   }
 });
+
+test("2026 release API exposes only the public catalog and validates selectors", async ({ request }) => {
+  const path = "/api/v1/elections/2026/releases";
+  const [current, history] = await Promise.all([request.get(path), request.get(path + "?view=history")]);
+  expect(current.ok()).toBe(true);
+  expect(history.ok()).toBe(true);
+  const body = await current.json();
+  const all = await history.json();
+  expect(body.meta).toMatchObject({ source: "public-release-catalog", event: { id: "2026-11-03-general" }, view: "current" });
+  expect(all.meta.view).toBe("history");
+  expect(all.data.length).toBeGreaterThanOrEqual(body.data.length);
+  if (all.data.length === 0) expect(body.data).toEqual([]);
+  expect((await request.get(path + "?view=history&releaseId=first")).status()).toBe(400);
+});

@@ -23,6 +23,9 @@ const hooks = registerHooks({
     return next(specifier, context);
   },
   load(url, context, next) {
+    if (url === new URL("app/platform-pages.module.css", src).href) {
+      return { format: "module", source: "export default {};", shortCircuit: true };
+    }
     if (!url.startsWith(src.href) || !url.endsWith(".tsx")) return next(url, context);
     const { outputText } = ts.transpileModule(readFileSync(new URL(url), "utf8"), {
       fileName: url,
@@ -70,4 +73,39 @@ test("blocked charts cannot be acknowledged and acknowledged limits remain visib
   assert.ok(render(1, false).includes("I acknowledge these limits"));
   assert.ok(!render(1, true).includes("is-gated"));
   assert.ok(render(1, true).includes("Source limitation"));
+});
+
+test("release cards distinguish a pending correction from an earlier certified version", async () => {
+  const { default: Page } = await import("../../src/app/elections/2026/page.tsx");
+  const { publicMidtermReleases } = await import("../../src/lib/public-midterm-releases.ts");
+  const { readMidtermReleases, midtermEvent } = await import("../../src/lib/midterm-releases.ts");
+  const original = publicMidtermReleases.slice();
+  const time = "2026-11-09T08:30:00.000Z";
+  const certified = {
+    id: "canvass", state: "WI", contestId: "test", contestTitle: "Fixture", reportingGrain: "county",
+    certificationStatus: "certified", statusSourceUrl: "https://example.org/status", statusCheckedAt: time,
+    certificationEvidenceUrl: "https://example.org/document", coverageNote: "For testing", publishedAt: time,
+    supersedes: null, correctionNote: null, publicationEligible: true, sourceRevisions: [{
+      authority: "Example", sourceId: "example", sourceUrl: "https://example.org/results",
+      sourceUpdatedAt: null, retrievedAt: time, sourceSha256: "c".repeat(64), parser: "test",
+    }],
+  };
+  const correction = {
+    ...certified, id: "update", publishedAt: "2026-11-10T09:15:00.000Z", correctionNote: "Updated export",
+    supersedes: certified.id, certificationStatus: "unofficial", certificationEvidenceUrl: null,
+  };
+  const releases = readMidtermReleases({ eventId: midtermEvent.id, releases: [certified, correction] });
+  try {
+    publicMidtermReleases.splice(0, original.length, ...releases.toReversed());
+    const html = renderToStaticMarkup(createElement(Page));
+    const [current, previous] = html.split('id="release-update"')[1].split('id="release-canvass"');
+    assert.match(current, /Latest release.*Corrected.*unofficial.*Updated export/);
+    assert.match(current, /href="#release-canvass"/);
+    assert.match(current, /SHA-256: c{64}/);
+    assert.match(current, /2026-11-09 08:30:00 UTC/);
+    assert.doesNotMatch(current, /Certification record/);
+    assert.match(previous, /Superseded.*certified.*https:\/\/example.org\/document/);
+  } finally {
+    publicMidtermReleases.splice(0, publicMidtermReleases.length, ...original);
+  }
 });

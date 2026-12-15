@@ -59,6 +59,30 @@ test("result and dataset initial HTML reconcile with the existing API", async ({
   await context.close();
 });
 
+test("2026 release status is accessible on mobile and matches the public catalog", async ({ page, request }) => {
+  const path = "/api/v1/elections/2026/releases";
+  const history = await request.get(path + "?view=history");
+  expect(history.ok()).toBe(true);
+  const all = await history.json();
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/elections");
+  await page.getByRole("link", { name: "2026 general election releases" }).click();
+  await expect(page.getByRole("heading", { name: "2026 election releases" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Release history (JSON)" })).toHaveAttribute("href", path + "?view=history");
+  for (const name of ["Preliminary", "Unofficial", "Certified", "Corrected"]) {
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+  }
+  if (all.data.length === 0) {
+    await expect(page.getByLabel("Publication status")).toContainText("No 2026 results published here yet");
+    await expect(page.getByText(/Missing results are not zero votes/)).toBeVisible();
+  } else {
+    const release = all.data[0];
+    await page.locator("#release-" + release.id).getByText(/Source revisions/).click();
+    await expect(page.getByText("SHA-256: " + release.sourceRevisions[0].sourceSha256).first()).toBeVisible();
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
 test("public county landing HTML does not assign or embed a layout visitor", async ({ request }) => {
   const path = "/counties/wisconsin/outagamie";
   const first = await request.get(path, { headers: { cookie: "" } });
