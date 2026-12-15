@@ -29,12 +29,13 @@ type TableProps = {
   pinnedMapIndicators: AnalysisIndicator[];
   inspectJurisdiction: (name: string, tag?: string | null) => void;
   clearPinnedJurisdiction: () => void;
+  showSharing: () => void;
 };
 
 export function ResultsTable({
   selectedState, countyLabel, yearCandidates, results, reviewRows, indicatorsEvaluated, indicatorsForRow,
   sourceById, selectedMapName, pinnedMapName, pinnedMapResult, pinnedMapIndicators, inspectJurisdiction,
-  clearPinnedJurisdiction,
+  clearPinnedJurisdiction, showSharing,
 }: TableProps) {
   const [query, setQuery] = useState("");
   const [showFlaggedOnly, setShowFlaggedOnly] = useState(false);
@@ -68,7 +69,7 @@ export function ResultsTable({
   );
 
   return (
-    <section className="panel" aria-label={`${selectedState} county results table`}>
+    <section className="panel" id="workspace-results" tabIndex={-1} aria-label={`${selectedState} county results table`}>
       <div className="panel-header">
         <div>
           <h2>{countyLabel} Results</h2>
@@ -156,7 +157,7 @@ export function ResultsTable({
               </div>
               <div className="selected-result-actions">
                 <span>{indicatorsEvaluated ? formatIndicatorScopeSummary(pinnedMapIndicatorSummary) : "Not evaluated"}</span>
-                <a href="#selected-result-sharing">Cite or share</a>
+                <a href="#selected-result-sharing" onClick={showSharing}>Cite or share</a>
                 {pinnedSource?.sourceUrl && (
                   <a href={pinnedSource.sourceUrl} rel="noreferrer" target="_blank">
                     <ExternalLink aria-hidden size={14} />

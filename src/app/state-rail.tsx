@@ -2,7 +2,7 @@
 
 import { MapPinned, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 
 const stateRailStorageKey = "crm-state-rail-collapsed";
 
@@ -14,6 +14,9 @@ type StateRailProps = {
 
 export function StateRail({ children, loadedCount, selectedState }: StateRailProps) {
   const contentId = useId();
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const railRef = useRef<HTMLElement>(null);
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -21,19 +24,46 @@ export function StateRail({ children, loadedCount, selectedState }: StateRailPro
     setCollapsed(window.localStorage.getItem(stateRailStorageKey) === "true");
   }, []);
 
+  function closeMobile() {
+    setMobileOpen(false);
+    triggerRef.current?.focus({ preventScroll: true });
+  }
+
   useEffect(() => {
     if (!mobileOpen) return;
 
     const previousOverflow = document.body.style.overflow;
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMobileOpen(false);
+    const desktop = window.matchMedia("(min-width: 981px)");
+    const leaveMobile = () => {
+      if (desktop.matches) setMobileOpen(false);
+    };
+    const handleKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeMobile();
+        return;
+      }
+      if (event.key !== "Tab" || !railRef.current) return;
+      const controls = Array.from(railRef.current.querySelectorAll<HTMLElement>(
+        "button:enabled, a[href], select:enabled, input:enabled",
+      )).filter(node => node.tabIndex >= 0 && node.getClientRects().length);
+      const first = controls[0];
+      const last = controls.at(-1);
+      if (first && last && document.activeElement === (event.shiftKey ? first : last)) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+      }
     };
 
     document.body.style.overflow = "hidden";
-    window.addEventListener("keydown", closeOnEscape);
+    closeRef.current?.focus({ preventScroll: true });
+    desktop.addEventListener("change", leaveMobile);
+    window.addEventListener("keydown", handleKey);
     return () => {
       document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", closeOnEscape);
+      desktop.removeEventListener("change", leaveMobile);
+      window.removeEventListener("keydown", handleKey);
     };
   }, [mobileOpen]);
 
@@ -49,6 +79,7 @@ export function StateRail({ children, loadedCount, selectedState }: StateRailPro
     <>
       <button
         aria-controls={contentId}
+        ref={triggerRef}
         aria-expanded={mobileOpen}
         className="state-rail-mobile-trigger"
         onClick={() => setMobileOpen(true)}
@@ -63,12 +94,15 @@ export function StateRail({ children, loadedCount, selectedState }: StateRailPro
         <button
           aria-label="Close state selector"
           className="state-rail-backdrop"
-          onClick={() => setMobileOpen(false)}
+          tabIndex={-1}
+          aria-hidden="true"
+          onClick={closeMobile}
           type="button"
         />
       )}
 
       <aside
+        ref={railRef}
         aria-label="State coverage"
         className={`sidebar state-rail ${collapsed ? "is-collapsed" : ""} ${mobileOpen ? "is-mobile-open" : ""}`}
         data-tour="state-sidebar"
@@ -91,8 +125,9 @@ export function StateRail({ children, loadedCount, selectedState }: StateRailPro
           </button>
           <button
             aria-label="Close state selector"
+            ref={closeRef}
             className="state-rail-mobile-close"
-            onClick={() => setMobileOpen(false)}
+            onClick={closeMobile}
             type="button"
           >
             <X aria-hidden size={18} />

@@ -4,6 +4,7 @@ import { chromium, expect } from "@playwright/test";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import next from "next";
+import { measureWorkspaceLoad, workspaceBudget } from "../tests/e2e/workspace-budget.ts";
 
 Object.assign(process.env, {
   DATABASE_URL: "", POSTGRES_URL: "", CONNECTIONS_DATABASE_URL: "",
@@ -33,14 +34,7 @@ async function sample(origin) {
     }).toPass({ timeout: 10000 });
     const filterMs = Math.round(performance.now() - start);
     await page.waitForLoadState("networkidle");
-    const sizes = await page.evaluate(() => {
-      const scripts = performance.getEntriesByType("resource")
-        .filter(entry => /\/_next\/static\/.*\.js($|\?)/.test(entry.name));
-      return {
-        jsBytes: scripts.reduce((total, entry) => total + entry.decodedBodySize, 0),
-        htmlBytes: performance.getEntriesByType("navigation")[0].decodedBodySize,
-      };
-    });
+    const sizes = await page.evaluate(measureWorkspaceLoad);
     const switchStart = performance.now();
     await page.locator(".state-switcher .state-button", { hasText: "Minnesota" }).click();
     await page.getByRole("region", { name: "MN county results table" }).waitFor();
@@ -60,8 +54,13 @@ try {
   const runs = [];
   for (let i = 0; i < 5; i++) runs.push(await sample(origin));
   console.table(runs);
-  console.log("Median", Object.fromEntries(Object.keys(runs[0]).map(key =>
-    [key, runs.map(run => run[key]).sort((a, b) => a - b)[2]])));
+  const median = Object.fromEntries(Object.keys(runs[0]).map(key =>
+    [key, runs.map(run => run[key]).sort((a, b) => a - b)[2]]));
+  console.log("Median", median);
+  for (const [key, budget] of Object.entries(workspaceBudget)) {
+    expect(median[key], key).toBeGreaterThan(0);
+    expect(median[key], key).toBeLessThanOrEqual(budget);
+  }
 } finally {
   await browser?.close();
   server.close();

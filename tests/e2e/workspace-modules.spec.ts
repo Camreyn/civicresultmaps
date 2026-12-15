@@ -1,7 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import JSZip from "jszip";
+import AxeBuilder from "@axe-core/playwright";
 import type { ResultRow } from "../../src/lib/types";
+import { measureWorkspaceLoad, workspaceBudget } from "./workspace-budget";
 import { prepareWorkspacePage } from "./workspace-page";
 
 test.beforeEach(prepareWorkspacePage);
@@ -11,7 +13,7 @@ async function openMap(page: Page, query = "", useAlternateName = false) {
     type: "FeatureCollection",
     features: ["Dane", "Waukesha"].map((NAME, i) => ({
       type: "Feature", properties: useAlternateName && !i ? { NAME: "Alternate label", GEOID: "55025" } : { NAME },
-      geometry: { type: "Polygon", coordinates: [[[i, 0], [i + 1, 0], [i, 1], [i, 0]]] },
+      geometry: { type: "Polygon", coordinates: [[[i, 0], [i + 1, 0], [i + 1, 1], [i, 1], [i, 0]]] },
     })),
   } }));
   await page.goto("/?state=WI&year=2024&tab=map" + query);
@@ -250,4 +252,114 @@ test("3D county inspection restores the selected county and race", async ({ page
   await page.getByRole("link", { name: "Back to 2024 3D map" }).first().click();
   await expect(page.getByLabel("Inspect 3D county")).toHaveValue("55025");
   await expect(page).toHaveURL(/race=president/);
+});
+
+test("keyboard users can skip the map or navigate it as one Tab stop without replacing a pin", async ({ page }) => {
+  await openMap(page);
+  // A desktop state rail can make the actual map narrower than a tablet.
+  for (const width of [1280, 981]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(() => page.evaluate(() => {
+      const panel = document.querySelector(".map-panel")!;
+      return panel.scrollWidth <= panel.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth;
+    })).toBe(true);
+  }
+  const map = page.locator(".county-map");
+  const dane = map.getByRole("button", { name: /^Dane,/ });
+  const waukesha = map.getByRole("button", { name: /^Waukesha,/ });
+  await expect(map.locator('[tabindex="0"]')).toHaveCount(1);
+  await dane.focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(waukesha).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(waukesha).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Home");
+  await expect(dane).toBeFocused();
+  await expect(waukesha).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("ArrowLeft");
+  await expect(waukesha).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(map.locator(":focus")).toHaveCount(0);
+  await page.keyboard.press("Shift+Tab");
+  await expect(waukesha).toBeFocused();
+  await page.getByRole("link", { name: "Go to results table" }).press("Enter");
+  await expect(page.locator("#workspace-results")).toBeFocused();
+});
+
+test.describe("phone map", () => {
+  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+
+  test("mobile details expand on tap, collapse without losing the pin and restore focus", async ({ page }) => {
+    await openMap(page);
+    const panel = page.locator(".map-panel");
+    const followUp = page.getByRole("button", { name: "Continue with this state" });
+    await expect(followUp).toHaveAttribute("aria-expanded", "false");
+    await followUp.tap();
+    await expect(page.getByRole("link", { name: /Verify the sources/ })).toBeVisible();
+    await followUp.tap();
+    for (const width of [390, 320]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(await panel.evaluate(node => node.getBoundingClientRect().top + window.scrollY)).toBeLessThan(800);
+      expect(await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+    await page.getByRole("link", { name: "Jump to map" }).tap();
+    await expect(page.locator("#workspace-map")).toBeInViewport();
+    await expect(page.getByRole("button", { name: "Pan map up" })).toHaveCount(0);
+    await page.getByRole("button", { name: "Zoom in" }).tap();
+    await expect(page.getByRole("button", { name: "Pan map up" })).toBeEnabled();
+    await page.getByRole("button", { name: "Reset map view" }).tap();
+    const drawer = page.getByLabel("Selected jurisdiction details");
+    const toggle = drawer.getByRole("button", { name: /Dane.*details/i });
+    const content = page.locator("#jurisdiction-content");
+    await page.locator('[data-crm-map-jurisdiction="WI-DANE"]').tap();
+    await expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await expect(content).toContainText("401,667");
+    await drawer.getByRole("button", { name: "Copy citation" }).press("Escape");
+    await expect(toggle).toBeFocused();
+    await expect(toggle).toHaveAttribute("aria-expanded", "false");
+    await expect(toggle).toContainText("401,667");
+    await expect(content).toBeHidden();
+    await expect(page.getByLabel("Workspace geography", { exact: true })).toHaveValue("55025");
+    await toggle.press("Enter");
+    await expect(content).toBeVisible();
+    await toggle.tap();
+    await page.getByRole("link", { name: "Cite or share" }).tap();
+    await expect(content).toBeVisible();
+    await expect(drawer.getByRole("button", { name: "Copy citation" })).toBeInViewport();
+    await toggle.tap();
+    await page.locator('[data-crm-map-jurisdiction="WI-WAUKESHA"]').tap();
+    await expect(content).toContainText("338,931");
+    await expect(content).toBeVisible();
+    expect(await panel.evaluate(node => node.scrollWidth <= node.clientWidth + 1)).toBe(true);
+    const audit = await new AxeBuilder({ page }).include(".map-panel").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+    expect(audit.violations.map(v => [v.id, v.nodes.map(node => [node.target, node.failureSummary])])).toEqual([]);
+  });
+});
+
+test("first load avoids unused state prefetches and fetches suggestions only on demand", async ({ page }) => {
+  const requests: URL[] = [];
+  page.on("request", req => requests.push(new URL(req.url())));
+  await openMap(page);
+  await page.waitForLoadState("networkidle");
+  expect(requests.filter(url => url.pathname === "/" && url.searchParams.has("_rsc") && url.searchParams.has("state"))).toEqual([]);
+  if (process.env.PLAYWRIGHT_USE_BUILD === "1") {
+    const sizes = await page.evaluate(measureWorkspaceLoad);
+    for (const key of ["jsBytes", "htmlBytes"] as const) {
+      expect(sizes[key], key).toBeGreaterThan(0);
+      expect(sizes[key], key).toBeLessThanOrEqual(workspaceBudget[key]);
+    }
+  }
+  const searches = () => requests.filter(url => url.pathname === "/api/jurisdictions/search");
+  expect(searches()).toHaveLength(0);
+  const search = page.getByRole("combobox", { name: "County or FIPS" });
+  await search.focus();
+  await expect(page.getByRole("listbox", { name: "County search results" })).toBeVisible();
+  expect(searches()).toHaveLength(1);
+  expect(searches()[0].searchParams.get("state")).toBe("WI");
+  await search.press("Escape");
+  await expect(search).toHaveAttribute("aria-expanded", "false");
+  await expect(search).not.toHaveAttribute("aria-activedescendant");
+  await search.fill("Dane");
+  await expect(page.getByRole("option", { name: /Dane County/ })).toBeVisible();
 });

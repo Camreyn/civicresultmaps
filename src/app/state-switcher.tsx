@@ -510,7 +510,8 @@ export function StateSwitcher({
 
           return (
             <Link
-              aria-pressed={state.code === selectedState}
+              aria-current={state.code === selectedState ? "page" : undefined}
+              prefetch={false}
               href={workspaceStateHref(liveNavigationContext, state.code)}
               className="state-button"
               key={state.code}

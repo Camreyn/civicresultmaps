@@ -306,8 +306,14 @@ Run `npm run test:api` for query, paging, rendering and export regressions,
 and `npm run test:e2e:workspace` for browser coverage. After a production build,
 `npm run benchmark:workspace` starts a temporary seed-data server and measures
 five fresh Chromium contexts. Compare decoded HTML/JS bytes, time to filter
-Waukesha and time to display Minnesota after a state switch. These local
-measurements are diagnostic, not production timings or CI thresholds.
+Waukesha and time to display Minnesota after a state switch. Timings are diagnostic, not production numbers or CI thresholds.
+
+The production WI seed page has decoded first-load budgets of 960,000 bytes of
+Next.js JavaScript and 220,000 bytes of HTML. The benchmark checks the median;
+the production workspace browser suite also checks a cold page and verifies no
+state-specific route prefetches or idle county searches. Both use
+`tests/e2e/workspace-budget.ts`. When changing these limits, compare like-for-like
+builds and document the reason. Do not extrapolate seed sizes to live state data.
 
 ### Merge-gated API verification
 

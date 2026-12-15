@@ -48,7 +48,7 @@ const KlimekFingerprint = dynamic(() => import("./klimek-fingerprint").then(mod 
 const ShpilkinHistogram = dynamic(() => import("./shpilkin-histogram").then(mod => mod.ShpilkinHistogram));
 import { WorkspaceGuidedLinks } from "./workspace-guided-links";
 import { Eli5 } from "./eli5";
-import { GuidedTour, type TourStep } from "./guided-tour";
+import type { TourStep } from "./guided-tour";
 import { ResultsExplorer } from "./results-explorer";
 import { WorkspaceContextBar } from "./workspace-context-bar";
 import { WorkspaceLayoutBlockV2 } from "./workspace-layout-v2-blocks";
@@ -93,7 +93,7 @@ import type {
   TurnoutRowSummary,
   VoteMethodRowSummary,
 } from "@/lib/types";
-import { buildWorkspaceTourSteps } from "./workspace/tour";
+import { useWorkspaceTour } from "./workspace/use-workspace-tour";
 import {
   flagMethodologyGuides,
   reviewerChecklist,
@@ -939,9 +939,10 @@ export function WorkspaceTabs({
     },
   ];
 
+  const { GuidedTour, buildWorkspaceTourSteps, loadError } = useWorkspaceTour();
   const workspaceTourSteps = useMemo(
     () =>
-      buildWorkspaceTourSteps({
+      buildWorkspaceTourSteps ? buildWorkspaceTourSteps({
         visibleTabs: layoutTabs.map(tab => tab.key),
         hasCoverage: Boolean(coverage),
         hasElectronicDraft: Boolean(electronicStateDraft),
@@ -957,8 +958,9 @@ export function WorkspaceTabs({
         hasVoteMethodRows: voteMethodCount > 0,
         hasEquipmentRows: layoutVisibilityContext.data.equipment,
         stateName,
-      }),
+      }) : [],
     [
+      buildWorkspaceTourSteps,
       coverage,
       electronicRequestRows.length,
       electronicStateDraft,
@@ -1083,14 +1085,15 @@ export function WorkspaceTabs({
         data-layout-tab-style={layoutDesignSettings.tabStyle}
         data-tour="tab-bar"
       >
-        <GuidedTour
+        {loadError && <span role="alert">Tour unavailable. Use Page tour to try again.</span>}
+        {GuidedTour && <GuidedTour
           activeTab={activeTab}
           launcher={false}
           onSelectTab={selectTab}
           onStepChange={syncReviewTourStep}
           steps={workspaceTourSteps}
           tourId="workspace"
-        />
+        />}
         <nav aria-label="Workspace sections" className="workspace-tab-list">
           <div className="workspace-primary-tabs" role="tablist">
             {workspaceNavigation.primary.map((tab) => renderWorkspaceTabButton(tab))}

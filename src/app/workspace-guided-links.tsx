@@ -1,4 +1,5 @@
-import { ArrowRight } from "lucide-react";
+import { useState } from "react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import type { SupportedPresidentialYear } from "@/lib/api-version";
 import type { WorkspaceTabId } from "@/lib/workspace-layout";
 import { workspaceNavigationHref, type WorkspaceMapMode } from "@/lib/workspace-navigation";
@@ -61,13 +62,17 @@ export function WorkspaceGuidedLinks({ activeTab, fips, mode, state, visibleTabs
   visibleTabs: WorkspaceTabId[];
   year: SupportedPresidentialYear;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const visible = new Set(visibleTabs);
   const destinations = guidedDestinations[activeTab]?.filter((destination) => visible.has(destination.tab));
   if (!destinations?.length) return null;
   return (
     <nav aria-label="Continue exploring" className="workspace-guided-links">
       <span>Continue with this state</span>
-      <div>
+      <button type="button" aria-expanded={expanded} aria-controls="guided-destinations" onClick={() => setExpanded(open => !open)}>
+        Continue with this state <ChevronDown aria-hidden size={16} />
+      </button>
+      <div id="guided-destinations">
         {destinations.map((destination) => (
           <a
             href={workspaceNavigationHref({ fips, mode, state, tab: destination.tab, year })}

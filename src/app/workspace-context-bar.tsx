@@ -151,6 +151,7 @@ export function WorkspaceContextBar({
             {selectedStateName} · <small>{electionYear} {contest}</small>
           </h1>
         </div>
+        {activeTab === "map" && !in3D && <a className="workspace-map-jump" href="#workspace-map">Jump to map</a>}
       </div>
 
       <div className="workspace-context-controls">
@@ -187,7 +188,7 @@ export function WorkspaceContextBar({
           </select>
         </label>
 
-        <div className="workspace-context-control">
+        <div className="workspace-context-control" data-fixed-contest={!in3D}>
           <span>Contest</span>
           <div className="workspace-context-readonly">
             {in3D ? <a href="#county-vote-race">{contest}</a> : <strong>President</strong>}
