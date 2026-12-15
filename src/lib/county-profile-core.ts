@@ -7,10 +7,11 @@ import {
   jurisdictionTagForRow,
   type CanonicalJurisdiction,
 } from "./jurisdiction-tags.ts";
+import { supportedPresidentialYears, type SupportedPresidentialYear } from "./api-version.ts";
 import { stateNameForCode } from "./us-states.ts";
 import { calculateVotes, isVoteCount, type VoteCounts } from "./election-calculations.ts";
 import {
-  historicalSourceId, presidentialCandidates, presidentialCounts, presidentialRows, uniqueHistoricalCounties,
+  countyTurnoutEligible, historicalCountyEligible, historicalSourceId, presidentialCandidates, presidentialCounts, presidentialRows,
 } from "./state-year-results.ts";
 import type {
   AnalysisIndicator,
@@ -22,8 +23,13 @@ import type {
   VoteMethodRowSummary,
 } from "./types.ts";
 
-export const countyProfileYears = [2016, 2020, 2024] as const;
-export type CountyProfileYear = (typeof countyProfileYears)[number];
+export type CountyProfileYear = SupportedPresidentialYear;
+export type CountyHistoryRange = "standard" | "all";
+
+// The original v1 array positions are part of the default county API contract.
+export function countyProfileYears(range: CountyHistoryRange) {
+  return range === "all" ? supportedPresidentialYears : supportedPresidentialYears.filter(year => year >= 2016);
+}
 
 export type CountySourceReference = {
   authority: string;
@@ -271,11 +277,17 @@ function historyForYear(input: CountyProfileBuildInput, year: CountyProfileYear)
     };
   }
 
-  const rows = uniqueHistoricalCounties(input.historicalRows.filter(candidate =>
+  const tagged = input.historicalRows.filter(candidate =>
     candidate.state === county.state && candidate.electionYear === year && candidate.jurisdictionTag === county.jurisdictionTag,
-  ));
+  );
+  const rows = tagged.filter(historicalCountyEligible);
   if (rows.length !== 1) {
-    return unavailableHistory(year, `No unique ${year} presidential baseline is joined to ${county.jurisdictionTag}.`);
+    const reason = rows.length > 1
+      ? "Multiple county results share this identifier; none was selected."
+      : tagged.length
+        ? "Only other reporting levels carry this county tag. They are not county totals."
+        : "No presidential result is linked to this county identifier.";
+    return unavailableHistory(year, `${year}: ${reason}`);
   }
   const [row] = rows;
 
@@ -317,8 +329,7 @@ function buildTurnout(input: CountyProfileBuildInput, year: CountyProfileYear): 
   // A parent tag alone does not establish complete, non-overlapping local coverage.
   const rows = input.turnoutRows.filter(row =>
     row.state === county.state && row.electionYear === year &&
-    (/^(county|county_equivalent|parish|borough|planning_region)$/i.test(row.level)
-      || (county.state === "VA" && row.level === "locality")) &&
+    countyTurnoutEligible(row) &&
     tagForRow(row) === county.jurisdictionTag,
   );
   const [row] = rows;
@@ -448,9 +459,10 @@ function profileCaveats(county: CanonicalJurisdiction, history: CountyElectionHi
   ]);
 }
 
-export function buildCountyProfile(input: CountyProfileBuildInput): CountyProfile {
-  const history = countyProfileYears.map((year) => historyForYear(input, year));
-  const turnoutHistory = countyProfileYears.map(year => buildTurnout(input, year));
+export function buildCountyProfile(input: CountyProfileBuildInput, range: CountyHistoryRange = "standard"): CountyProfile {
+  const years = countyProfileYears(range);
+  const history = years.map((year) => historyForYear(input, year));
+  const turnoutHistory = years.map(year => buildTurnout(input, year));
   const equipment = input.equipmentRows
     .filter((row) => row.state === input.county.state && row.electionYear === 2024 && tagForRow(row) === input.county.jurisdictionTag)
     .map((row) => ({

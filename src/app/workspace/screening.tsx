@@ -213,14 +213,30 @@ export function ReviewScreening({
                   </strong>
                 </article>
               </div>
+              {statewideTicketSplitSummary.breakdown.length > 1 && (
+                <>
+                  <p className="planner-note">Averages are shown separately for each contest, election and reporting level.</p>
+                  <ul>
+                    {statewideTicketSplitSummary.breakdown.map(group => (
+                      <li key={group.key}>
+                        {group.year} · {group.contest} · {group.level.replaceAll("_", " ")} ({group.count.toLocaleString()} rows):
+                        {" "}D {formatSignedPct(group.averageDemDropoff)} / R {formatSignedPct(group.averageRepDropoff)}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
               <p className="planner-note">
+                {reviewRows.length > statewideTicketSplitSummary.rowCount && (
+                  <>{(reviewRows.length - statewideTicketSplitSummary.rowCount).toLocaleString()} rows excluded: incomplete or non-comparable contest data.{" "}</>
+                )}
                 This is not ballot-level ticket-splitting. It is a comparison-contest proxy built from the same
                 review rows that feed the drop-off histogram and CSV export.
               </p>
             </>
           ) : (
             <p className="planner-note">
-              No same-row comparison contest is loaded for this state and election, so the ticket-splitting
+              No comparable contest has both same-row gap values for this state and election, so the ticket-splitting
               proxy is unavailable until review rows include presidential and comparison-contest values.
             </p>
           )}

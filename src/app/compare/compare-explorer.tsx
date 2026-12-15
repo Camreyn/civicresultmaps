@@ -12,11 +12,10 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ResultSharing } from "../result-sharing";
+import { supportedPresidentialYears as comparisonYears } from "@/lib/api-version";
 import { usStateOptions } from "@/lib/us-states";
 import { readComparison, type ComparisonData, type ComparisonRow, type ElectionSnapshot } from "./comparison-response";
 import styles from "./compare.module.css";
-
-const comparisonYears = [2016, 2020, 2024] as const;
 
 const directions = [
   { label: "All comparable counties", value: "all" },
@@ -577,12 +576,20 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
         <aside className={styles.coverageNote}>
           <AlertTriangle aria-hidden size={18} />
           <div>
-            <strong>Coverage stays explicit</strong>
+            <strong>County coverage · {fromYear} to {toYear}</strong>
             <p>
               {coverage.matchedCanonicalRows.toLocaleString()} of {coverage.canonicalRegistryRows.toLocaleString()} canonical
               county equivalents have a matched comparison in this scope. The national geometry still includes all 3,144
               current county equivalents, including Alaska rows with no county-grain presidential allocation.
             </p>
+            {Boolean(unavailableCount) && (
+              <p>
+                No matched county record for {fromYear} only: {coverage.missingFromRows.toLocaleString()};{" "}
+                {toYear} only: {coverage.missingToRows.toLocaleString()}; both years: {coverage.missingBothRows.toLocaleString()}.{" "}
+                Both years present but not comparable: {coverage.notComparableRows.toLocaleString()}.
+                A missing match is not zero votes. A local unit’s parent tag alone does not make it a county result.
+              </p>
+            )}
             {coverage.caveats.length ? (
               <ul>{coverage.caveats.map((caveat) => <li key={caveat}>{caveat}</li>)}</ul>
             ) : null}

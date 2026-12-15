@@ -1,7 +1,8 @@
+import { supportedPresidentialYears } from "./api-version.ts";
 import { calculateVotes } from "./election-calculations.ts";
 import { presidentialCandidates } from "./state-year-results.ts";
 
-export const nationalComparisonYears = [2016, 2020, 2024] as const;
+export const nationalComparisonYears = supportedPresidentialYears;
 
 export type NationalComparisonYear = (typeof nationalComparisonYears)[number];
 export type CountyWinner = "blue" | "red" | "tie" | "unavailable";
@@ -429,6 +430,12 @@ export function buildNationalCountyComparison(input: {
   ).length;
   const matchedCanonicalRows = Math.max(scopedReferences.length - missingFromRows - missingToRows - missingBothRows - notComparableRows, 0);
   const caveats = missingTagCaveats({ fromMap, references: scopedReferences, state, toMap });
+  if (input.from.year === 2012 || input.to.year === 2012) {
+    caveats.push("2012 coverage is limited to county results with a stored, matching county identifier. A county profile may show additional history that Compare cannot match.");
+  }
+  if (fromScopeCoverage.duplicateTags || toScopeCoverage.duplicateTags) {
+    caveats.push("Duplicate county results are excluded. They are not summed or selected arbitrarily.");
+  }
   if (input.from.source === "seed_fallback" || input.to.source === "seed_fallback") {
     caveats.unshift(
       "The database was unavailable or not configured, so this response uses the limited built-in seed fallback and is not a national comparison release.",

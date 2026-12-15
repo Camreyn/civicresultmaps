@@ -40,6 +40,12 @@ export function historicalCountyEligible(row: Pick<HistoricalResultRowSummary, "
     || (row.state === "VA" && row.sourceLevel === "locality");
 }
 
+// A local turnout row can carry its parent county tag without describing the county.
+export function countyTurnoutEligible(row: { state: string; level: string }) {
+  return /^(county|county_equivalent|parish|borough|planning_region)$/i.test(row.level)
+    || (row.state === "VA" && row.level === "locality");
+}
+
 export function presidentialRows(rows: ResultRow[], state: string, year: number) {
   return rows.filter(row => row.state === state && row.year === year && row.office.trim().toLowerCase() === "president");
 }

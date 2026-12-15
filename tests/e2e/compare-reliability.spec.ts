@@ -227,3 +227,23 @@ test("Compare citation preserves both original documents and the selected filter
   await page.goto(url.href);
   await expect(page.locator('aside[aria-live="polite"]')).toContainText("Dane County");
 });
+
+test("Compare retains a 2012 selection and separates missing records from non-comparable results", async ({ page }) => {
+  const early = { ...county, from: makeNationalCountySnapshot({
+    year: 2012, demVotes: 60, repVotes: 40, totalVotes: 100, otherVotes: 0,
+    confidence: "exact", sourceId: "fixture-2012", sourceAuthority: "Test 2012", sourceUrl: "https://example.org/2012.pdf",
+  }) };
+  await page.route("**/api/flips?*", route => {
+    const payload = result(new URL(route.request().url()), [early]);
+    Object.assign(payload.meta.coverage, {
+      canonicalRegistryRows: 5, missingFromRows: 1, missingToRows: 1, missingBothRows: 1, notComparableRows: 1,
+    });
+    return route.fulfill({ json: payload });
+  });
+  await page.goto("/compare?state=WI&from=2012&to=2024&fips=55025");
+  await expect(page.getByLabel("Comparison start year")).toHaveValue("2012");
+  await expect(page.getByText(/No matched county record for 2012 only: 1/)).toContainText("Both years present but not comparable: 1");
+  await expect(page.getByRole("table").getByText(/Barack Obama:/)).toBeVisible();
+  await expect(page.getByRole("table").getByText(/Mitt Romney:/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Export CSV" })).toHaveAttribute("href", /from=2012.*to=2024/);
+});

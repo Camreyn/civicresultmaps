@@ -1,4 +1,4 @@
-import { currentNationalReleaseId, equipmentCatalogApiSchemaVersion, publicApiSchemaVersion } from "./api-version";
+import { supportedPresidentialYears, currentNationalReleaseId, equipmentCatalogApiSchemaVersion, publicApiSchemaVersion } from "./api-version";
 import { connectionApiPaths, connectionApiSchemas } from "./connection-openapi";
 
 const envelopeMeta = {
@@ -56,8 +56,8 @@ export function buildOpenApiDocument() {
           operationId: "listCountyComparisons",
           summary: "List county flips and non-flips for a presidential year pair",
           parameters: [
-            { name: "from", in: "query", schema: { type: "integer", enum: [2016, 2020, 2024], default: 2020 } },
-            { name: "to", in: "query", schema: { type: "integer", enum: [2016, 2020, 2024], default: 2024 } },
+            { name: "from", in: "query", schema: { type: "integer", enum: supportedPresidentialYears, default: 2020 } },
+            { name: "to", in: "query", schema: { type: "integer", enum: supportedPresidentialYears, default: 2024 } },
             { name: "direction", in: "query", schema: { type: "string", enum: ["all", "red_to_blue", "blue_to_red", "no_flip"], default: "all" } },
             { name: "state", in: "query", schema: { type: "string", pattern: "^[A-Z]{2}$" } },
             { name: "fips", in: "query", schema: { type: "string", pattern: "^[0-9]{5}$" } },
@@ -84,13 +84,17 @@ export function buildOpenApiDocument() {
           tags: ["Counties"],
           operationId: "getCountyProfile",
           summary: "Get a permanent county profile by five-digit FIPS",
-          parameters: [{ name: "fips", in: "path", required: true, schema: { type: "string", pattern: "^[0-9]{5}$" } }],
+          parameters: [
+            { name: "fips", in: "path", required: true, schema: { type: "string", pattern: "^[0-9]{5}$" } },
+            { name: "history", in: "query", description: "Standard starts in 2016; all also includes 2012 results and turnout.",
+              schema: { type: "string", enum: ["standard", "all"], default: "standard" } },
+          ],
           responses: {
             "200": {
               description: "County profile with presidential history and available contextual data.",
               content: { "application/json": { schema: { $ref: "#/components/schemas/CountyProfileEnvelope" } } },
             },
-            "400": { ...errorResponse, description: "FIPS must be exactly five digits." },
+            "400": { ...errorResponse, description: "Invalid FIPS or history range." },
             "404": { ...errorResponse, description: "FIPS is not in the canonical registry." },
           },
         },
@@ -399,7 +403,7 @@ export function buildOpenApiDocument() {
             "totalVotes", "winner", "demMarginVotes", "demMarginPct", "confidence", "sourceId",
           ],
           properties: {
-            year: { type: "integer", enum: [2016, 2020, 2024] },
+            year: { type: "integer", enum: supportedPresidentialYears },
             demCandidate: { type: "string" },
             repCandidate: { type: "string" },
             demVotes: { type: ["integer", "null"] },
@@ -614,7 +618,7 @@ export function buildOpenApiDocument() {
           type: "object",
           required: ["year", "available", "demVotes", "repVotes", "otherVotes", "totalVotes", "leader", "marginVotes", "marginPct", "confidence"],
           properties: {
-            year: { type: "integer", enum: [2016, 2020, 2024] },
+            year: { type: "integer", enum: supportedPresidentialYears },
             available: { type: "boolean" },
             demVotes: { type: ["integer", "null"] },
             repVotes: { type: ["integer", "null"] },
@@ -643,14 +647,14 @@ export function buildOpenApiDocument() {
             jurisdictionTag: { type: "string", pattern: "^county:[0-9]{5}$" },
             displayName: { type: "string" },
             aliases: { type: "array", items: { type: "string" } },
-            history: { type: "array", minItems: 3, maxItems: 3, items: { $ref: "#/components/schemas/CountyElectionHistory" } },
+            history: { type: "array", minItems: 3, maxItems: 4, items: { $ref: "#/components/schemas/CountyElectionHistory" } },
             turnout: { type: "object", description: "2024 county turnout context.", additionalProperties: true },
             turnoutHistory: {
               type: "array", description: "County turnout by election, including unavailable years and denominator caveats.",
               items: {
                 type: "object", required: ["year", "available", "ballotsCast", "registeredVoters", "turnoutPct", "denominatorNotes", "warningRequired"],
                 properties: {
-                  year: { type: "integer", enum: [2016, 2020, 2024] },
+                  year: { type: "integer", enum: supportedPresidentialYears },
                   available: { type: "boolean" },
                   ballotsCast: { type: ["integer", "null"] },
                   registeredVoters: { type: ["integer", "null"] },

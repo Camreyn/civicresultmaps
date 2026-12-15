@@ -1,3 +1,4 @@
+import { hasComparableGaps } from "../../lib/workspace-review-payload.ts";
 import type {
   AnalysisIndicator,
   AdminSourceStatusSummary,
@@ -164,7 +165,7 @@ export function buildEvidenceReadinessDimensions(input: {
   turnoutRows: TurnoutRowSummary[];
 }) {
   const noteByKey = new Map(input.dataNotes.map((note) => [note.key, note]));
-  const comparisonRows = input.reviewRows.filter((row) => row.demDropoff !== null || row.repDropoff !== null).length;
+  const comparisonRows = input.reviewRows.filter(usableComparison).length;
   const sourceUrlGaps = input.sources.filter((source) => !source.sourceUrl.trim()).length;
   const loadedElectronicArtifacts = input.electronicIntegrityStatus?.artifacts.filter((artifact) => artifact.status === "loaded").length ?? 0;
   const requestRows = input.sourceRecordsRequestRows.length;
@@ -197,7 +198,9 @@ export function buildEvidenceReadinessDimensions(input: {
       why: noteByKey.get("review")?.why ?? "Flags need same-state local reporting-unit rows, not just statewide totals.",
     },
     {
-      detail: comparisonRows ? `${comparisonRows.toLocaleString()} review row${comparisonRows === 1 ? "" : "s"} include same-grain comparison-contest values.` : "No same-grain comparison contest values are loaded.",
+      detail: comparisonRows
+        ? `${comparisonRows.toLocaleString()} of ${input.reviewRows.length.toLocaleString()} review rows identify a comparison contest and have both same-row gap values.`
+        : "No review rows identify a comparison contest with both same-row gap values.",
       label: "Comparison contest",
       score: comparisonRows ? (comparisonRows === input.reviewRows.length ? 1 : 0.65) : 0,
       status: comparisonRows ? (comparisonRows === input.reviewRows.length ? "ready" : "partial") : "missing",
@@ -282,7 +285,7 @@ export function buildFlagExplanation(input: {
   const relatedSources = relatedSourceIds
     .map((sourceId) => input.sources.find((candidate) => candidate.id === sourceId))
     .filter((source): source is SourceSummary => Boolean(source));
-  const comparisonRows = relatedRows.filter((row) => row.demDropoff !== null || row.repDropoff !== null).length;
+  const comparisonRows = relatedRows.filter(usableComparison).length;
   const missingEvidence = input.dataNotes
     .filter((note) => note.status !== "ready")
     .slice(0, 4)
@@ -346,6 +349,10 @@ function comparisonContestFromCoverageMode(value: unknown) {
     return "United States Senator";
   }
 
+  if (normalized.includes("attorneygeneral")) {
+    return "Attorney General";
+  }
+
   if (normalized.includes("governor")) {
     return "Governor";
   }
@@ -358,9 +365,9 @@ function comparisonContestFromCoverageMode(value: unknown) {
 }
 
 function comparisonContestLabel(row: ReviewRowSummary) {
-  return typeof row.metrics.comparisonContest === "string" && row.metrics.comparisonContest
-    ? row.metrics.comparisonContest
-    : comparisonContestFromCoverageMode(row.metrics.coverageMode);
+  const label = typeof row.metrics.comparisonContest === "string" ? row.metrics.comparisonContest.trim() : "";
+  if (/^(unknown|unavailable|n\/a|mixed|multiple comparison contests)$/i.test(label)) return "";
+  return label || comparisonContestFromCoverageMode(row.metrics.coverageMode);
 }
 
 function reviewComparisonContests(rows: ReviewRowSummary[]) {
@@ -375,33 +382,44 @@ export function formatSignedPct(value: number | null) {
   return (value > 0 ? "+" : "") + value.toFixed(1) + "%";
 }
 
-export function buildTicketSplitSummary(rows: ReviewRowSummary[]) {
-  const values = rows
-    .filter((row) => comparisonContestLabel(row))
-    .map((row) => ({
-      demDropoff: normalizePct(row.demDropoff),
-      repDropoff: normalizePct(row.repDropoff),
-    }))
-    .filter(
-      (row): row is { demDropoff: number; repDropoff: number } =>
-        row.demDropoff !== null && row.repDropoff !== null,
-    );
-  const rowCount = values.length;
-  const averageDemDropoff = rowCount ? values.reduce((sum, row) => sum + row.demDropoff, 0) / rowCount : null;
-  const averageRepDropoff = rowCount ? values.reduce((sum, row) => sum + row.repDropoff, 0) / rowCount : null;
-  const thresholdPct = 5;
+function usableComparison(row: ReviewRowSummary) {
+  return hasComparableGaps(row) && Boolean(comparisonContestLabel(row));
+}
 
+export function buildTicketSplitSummary(rows: ReviewRowSummary[]) {
+  const thresholdPct = 5;
+  const groups = new Map<string, {
+    contest: string; level: string; year: number; count: number; dem: number; rep: number;
+  }>();
+  let rowCount = 0, demAheadRows = 0, repAheadRows = 0, materialRows = 0;
+  for (const row of rows) {
+    if (!usableComparison(row)) continue;
+    const dem = normalizePct(row.demDropoff);
+    const rep = normalizePct(row.repDropoff);
+    if (dem === null || rep === null) continue;
+    const contest = comparisonContestLabel(row);
+    const level = row.level || "unknown";
+    const key = JSON.stringify([row.state, row.electionYear, level, contest]);
+    const group = groups.get(key) ?? { contest, level, year: row.electionYear, count: 0, dem: 0, rep: 0 };
+    group.count++;
+    group.dem += dem;
+    group.rep += rep;
+    groups.set(key, group);
+    rowCount++;
+    if (dem > 0) demAheadRows++;
+    if (rep > 0) repAheadRows++;
+    if (Math.abs(dem) >= thresholdPct || Math.abs(rep) >= thresholdPct) materialRows++;
+  }
+  const breakdown = Array.from(groups, ([key, group]) => ({
+    key, contest: group.contest, level: group.level, year: group.year, count: group.count,
+    averageDemDropoff: group.dem / group.count, averageRepDropoff: group.rep / group.count,
+  }));
+  const single = breakdown.length === 1 ? breakdown[0] : null;
   return {
-    averageDemDropoff,
-    averageRepDropoff,
-    comparisonContests: [...reviewComparisonContests(rows)],
-    demAheadRows: values.filter((row) => row.demDropoff > 0).length,
-    materialRows: values.filter(
-      (row) => Math.abs(row.demDropoff) >= thresholdPct || Math.abs(row.repDropoff) >= thresholdPct,
-    ).length,
-    repAheadRows: values.filter((row) => row.repDropoff > 0).length,
-    rowCount,
-    thresholdPct,
+    averageDemDropoff: single?.averageDemDropoff ?? null,
+    averageRepDropoff: single?.averageRepDropoff ?? null,
+    comparisonContests: [...new Set(breakdown.map(group => group.contest))],
+    breakdown, demAheadRows, materialRows, repAheadRows, rowCount, thresholdPct,
   };
 }
 

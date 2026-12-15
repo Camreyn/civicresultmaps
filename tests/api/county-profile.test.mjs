@@ -10,7 +10,7 @@ import {
 import test from "node:test";
 import { mapResultIndex } from "../../src/lib/map-selection.ts";
 import { countyTrends } from "../../src/lib/county-trends.ts";
-import { countyDetailLinks } from "../../src/lib/county-detail-links.ts";
+import { countyDetailCoverage } from "../../src/lib/county-detail-links.ts";
 import { mapProfileHref, profileReturnLink, resultCountyFips } from "../../src/lib/county-navigation.ts";
 
 test("county turnout display does not assume every denominator is all registered voters", () => {
@@ -365,11 +365,12 @@ test("local detail requires one eligible, published county-parent layer for the 
   const profile = { state: "WI", fips: "55025", history: [{ year: 2024, available: true }] };
   const layer = {
     eligible: true, state: "WI", election: { year: 2024, date: "2024-11-05", office: "president", type: "general" },
-    geography: { level: "local_reporting_unit", parentLevel: "county" }, delivery: { format: "parent_scoped_geojson" },
+    geography: { level: "local_reporting_unit", parentLevel: "county", boundaryVintage: "2024" }, delivery: { format: "parent_scoped_geojson" },
   };
   const yes = async () => true;
+  const countyDetailLinks = async (...args) => (await countyDetailCoverage(...args)).filter(row => row.href);
   assert.deepEqual(await countyDetailLinks(profile, [layer], yes), [{
-    year: 2024, label: "local reporting unit", href: "/?state=WI&year=2024&tab=map&fips=55025#local-detail",
+    year: 2024, label: "local reporting unit", boundaryVintage: "2024", href: "/?state=WI&year=2024&tab=map&fips=55025#local-detail",
   }]);
   for (const layers of [[layer, layer], [{ ...layer, eligible: false }], [{ ...layer, state: "MN" }],
     [{ ...layer, geography: { ...layer.geography, parentLevel: "house_district" } }],
@@ -390,4 +391,58 @@ test("boundary identifiers outrank display names and ambiguous names do not reso
   assert.equal(mapResultIndex([first])({ name: "Same", tag: "county:55133" }), undefined);
   assert.equal(mapResultIndex([first])({ name: "Same County" }), first);
   assert.equal(mapResultIndex([first, first])({ name: "Same", tag: "county:55025" }), undefined);
+});
+
+test("extended history uses 2012 candidates, preserves gaps and reports non-comparable units", () => {
+  const early = { ...identity, electionYear: 2012, sourceLevel: "county", sourceId: "canvass",
+    demVotes: 55, repVotes: 40, otherVotes: 5, totalVotes: 100, metrics: {} };
+  const input = { ...countyInput,
+    historicalRows: [early, { ...early, electionYear: 2020, demVotes: 50, repVotes: 45 },
+      { ...early, state: "MN" }, { ...early, sourceLevel: "town" }],
+    turnoutRows: [participation(2012, { ballotsCast: 0 }), participation(2012, { level: "town" })],
+  };
+  assert.deepEqual(buildCountyProfile(input).history.map(row => row.year), [2016, 2020, 2024]);
+  const profile = buildCountyProfile(input, "all");
+  assert.deepEqual(profile.history.map(row => row.available), [true, false, true, false]);
+  assert.deepEqual(profile.history[0].candidateLabels, { dem: "Barack Obama", rep: "Mitt Romney" });
+  assert.deepEqual(profile.turnoutHistory.map(row => row.ballotsCast), [0, null, null, null]);
+  assert.deepEqual(countyTrends(profile).voteChanges, [{ from: 2012, to: 2020, dem: -5, rep: 5 }]);
+  for (const [historicalRows, reason] of [
+    [[{ ...early, sourceLevel: "town" }], /not county totals/],
+    [[early, early], /Multiple county results/],
+    [[{ ...early, jurisdictionTag: null }], /No presidential result/],
+  ]) {
+    const row = buildCountyProfile({ ...countyInput, historicalRows }, "all").history[0];
+    assert.equal(row.available, false);
+    assert.match(row.caveats[0], reason);
+  }
+});
+
+test("county map coverage checks the election's reviewed level and isolates publication failures", async () => {
+  const profile = { state: "NC", fips: "37001", history: [2012, 2016, 2020, 2024].map(year => ({ year, available: year !== 2024 })) };
+  const layer = (year, date, level) => ({
+    state: "NC", eligible: true, election: { year, date, type: "general", office: "president" },
+    geography: { level, parentLevel: "county", boundaryVintage: String(year) },
+    delivery: { format: "parent_scoped_geojson" },
+  });
+  const layers = [layer(2012, "2012-11-06", "vtd"), layer(2016, "2016-11-08", "precinct"),
+    layer(2020, "2020-11-03", "precinct"), layer(2024, "2024-11-05", "precinct")];
+  const checked = [];
+  const coverage = await countyDetailCoverage(profile, layers, async ({ election }) => {
+    checked.push(election.year);
+    if (election.year === 2016) throw new Error("unavailable");
+    return election.year === 2012;
+  });
+  assert.deepEqual(checked, [2012, 2016, 2020]);
+  assert.deepEqual(coverage[0], { year: 2012, label: "VTD", boundaryVintage: "2012",
+    href: "/?state=NC&year=2012&tab=map&fips=37001#local-detail" });
+  assert.match(coverage[1].reason, /could not be verified/);
+  assert.match(coverage[2].reason, /not published/);
+  assert.match(coverage[3].reason, /No comparable county/);
+  const wrongLevel = [layer(2012, "2012-11-06", "precinct")];
+  const noMatch = await countyDetailCoverage(profile, wrongLevel, async () => true);
+  assert.ok(noMatch.every(row => row.href === null));
+  assert.match(noMatch[0].reason, /No matching reviewed county layer/);
+  const alaska = await countyDetailCoverage({ ...profile, state: "AK", fips: "02020" }, [], async () => true);
+  assert.match(alaska[0].reason, /reporting parent/);
 });

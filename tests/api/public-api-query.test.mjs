@@ -159,6 +159,45 @@ test("coverage explicitly labels built-in samples, and database failures never s
   }
 });
 
+test("2012 Compare requires stored county tags and one county turnout row, even for zero ballots", async () => {
+  const { useSql } = await import(fixtureDriver);
+  const county = { state: "WI", jurisdictionTag: "county:55025", jurisdictionCode: "55025", jurisdictionName: "Dane",
+    sourceId: "fixture", sourceStatus: "loaded", level: "county", sourceLevel: "county", sourceAuthority: "Test" };
+  const turnout = { ...county, ballotsCast: 0, denominatorNote: "Registered voters", registeredVoters: 50, turnoutPct: 0 };
+  let turnouts = [{ ...turnout, level: "town" }, turnout];
+  let tag = county.jurisdictionTag;
+  useSql(async strings => {
+    const sql = strings.join("");
+    if (sql.includes("public_data_revisions")) return [{ revision: "73" }];
+    if (sql.includes("from turnout_rows")) return turnouts;
+    if (sql.includes("from historical_result_rows")) return [
+      { ...county, jurisdictionTag: tag, demVotes: 60, repVotes: 40, otherVotes: 0, totalVotes: 100 },
+    ];
+    return [
+      { ...county, candidateName: "Harris", party: "DEM", votes: 40 },
+      { ...county, candidateName: "Trump", party: "REP", votes: 60 },
+    ];
+  });
+  try {
+    const read = async () => (await request("flips", "?from=2012&to=2024&view=compact&state=WI")).json();
+    const { data, meta } = await read();
+    assert.equal(data.length, 1);
+    assert.match(meta.coverage.caveats.join(" "), /2012 coverage is limited/);
+    assert.equal(data[0].from.demCandidate, "Barack Obama");
+    assert.equal(data[0].from.repCandidate, "Mitt Romney");
+    assert.equal(data[0].from.turnout.ballotsCast, 0);
+    for (turnouts of [[{ ...turnout, level: "town" }], [turnout, turnout]]) {
+      assert.equal((await read()).data[0].from.turnout, null);
+    }
+    tag = null;
+    const missing = await read();
+    assert.deepEqual(missing.data, []);
+    assert.equal(missing.meta.coverage.missingFromRows, 1);
+  } finally {
+    useSql(undefined);
+  }
+});
+
 test("compact comparison source indices and revision agree with the API contract", async () => {
   const { buildOpenApiDocument } = await import("../../src/lib/openapi.ts");
   const { schemas } = buildOpenApiDocument().components;

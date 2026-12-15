@@ -8,23 +8,23 @@ import {
 import { listAllEquipmentRows, listAllHistoricalRows, listAllTurnoutRows } from "./complete-rows";
 import { findCanonicalCountyByFips } from "./county-search";
 import type { CanonicalJurisdiction } from "./jurisdiction-tags";
-import { buildCountyProfile, countyProfileYears, type CountyProfile } from "./county-profile-core";
+import { buildCountyProfile, countyProfileYears, type CountyHistoryRange, type CountyProfile } from "./county-profile-core";
 
-export async function loadCountyProfile(fips: string): Promise<(CountyProfile & { dataRevision: string }) | null> {
+export async function loadCountyProfile(fips: string, range: CountyHistoryRange = "standard"): Promise<(CountyProfile & { dataRevision: string }) | null> {
   const county = findCanonicalCountyByFips(fips);
   if (!county) {
     return null;
   }
 
-  return readPublicSnapshot(async dataRevision => ({ ...await readCountyProfile(county), dataRevision }));
+  return readPublicSnapshot(async dataRevision => ({ ...await readCountyProfile(county, range), dataRevision }));
 }
 
-async function readCountyProfile(county: CanonicalJurisdiction) {
+async function readCountyProfile(county: CanonicalJurisdiction, range: CountyHistoryRange) {
+  const years = countyProfileYears(range);
   const state = county.state;
   const [
     currentResults,
-    historical2016,
-    historical2020,
+    historicalByYear,
     turnoutByYear,
     sourcesByYear,
     equipmentRows,
@@ -32,10 +32,9 @@ async function readCountyProfile(county: CanonicalJurisdiction) {
     indicators,
   ] = await Promise.all([
     listResults({ level: "county", office: "president", state, year: 2024 }),
-    listAllHistoricalRows({ includeMetrics: true, state, year: 2016 }),
-    listAllHistoricalRows({ includeMetrics: true, state, year: 2020 }),
-    Promise.all(countyProfileYears.map(year => listAllTurnoutRows({ state, year }))),
-    Promise.all(countyProfileYears.map(year => listSources({ state, year }))),
+    Promise.all(years.filter(year => year !== 2024).map(year => listAllHistoricalRows({ includeMetrics: true, state, year }))),
+    Promise.all(years.map(year => listAllTurnoutRows({ state, year }))),
+    Promise.all(years.map(year => listSources({ state, year }))),
     listAllEquipmentRows({ state, year: 2024 }),
     listVoteMethodRows({ complete: true, state, year: 2024 }),
     listIndicators({ state, year: 2024 }),
@@ -45,12 +44,12 @@ async function readCountyProfile(county: CanonicalJurisdiction) {
     county,
     currentResults,
     equipmentRows,
-    historicalRows: [...historical2016, ...historical2020],
+    historicalRows: historicalByYear.flat(),
     indicators,
     sources: sourcesByYear.flat(),
     turnoutRows: turnoutByYear.flat(),
     voteMethodRows,
-  });
+  }, range);
 }
 
 export type { CountyProfile } from "./county-profile-core";

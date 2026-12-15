@@ -65,6 +65,8 @@ export function readComparison(payload: unknown, params: URLSearchParams): Compa
       !isVoteCount(coverage.canonicalRegistryRows) || !isVoteCount(coverage.matchedCanonicalRows) ||
       coverage.matchedCanonicalRows > coverage.canonicalRegistryRows || summary.matchedCount > coverage.matchedCanonicalRows ||
       ![coverage.missingBothRows, coverage.missingFromRows, coverage.missingToRows, coverage.notComparableRows].every(isVoteCount) ||
+      coverage.matchedCanonicalRows + Number(coverage.missingFromRows) + Number(coverage.missingToRows) +
+        Number(coverage.missingBothRows) + Number(coverage.notComparableRows) !== coverage.canonicalRegistryRows ||
       !Array.isArray(coverage.caveats) || !coverage.caveats.every(caveat => typeof caveat === "string") ||
       coverage.scope !== (params.get("state") ?? "US")) throw invalid;
 
