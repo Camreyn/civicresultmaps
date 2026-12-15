@@ -181,6 +181,7 @@ export default async function Home({ searchParams }: HomeProps) {
 
         <section className="main-panel">
           <WorkspaceTabs
+            dataRevision={revision}
             key={[selectedStateCode, selectedYear, activeTab, initialMapMode, validatedInitialFips].join(":")}
             candidateTotals={candidateTotals}
             countyVoteRaces={activeTab === "map" ? buildCountyVoteRaces(

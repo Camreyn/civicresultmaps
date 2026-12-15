@@ -159,6 +159,44 @@ test("coverage explicitly labels built-in samples, and database failures never s
   }
 });
 
+test("compact comparison source indices and revision agree with the API contract", async () => {
+  const { buildOpenApiDocument } = await import("../../src/lib/openapi.ts");
+  const { schemas } = buildOpenApiDocument().components;
+  assert.equal(schemas.ElectionSnapshot.properties.sourceIndex.minimum, 0);
+  assert.equal(schemas.ComparisonEnvelope.properties.meta.allOf[1].properties.sources.type, "array");
+  assert.equal(schemas.CountyProfile.properties.dataRevision.type, "string");
+
+  const { useSql } = await import(fixtureDriver);
+  const county = { state: "WI", jurisdictionTag: "county:55025", jurisdictionCode: "55025", jurisdictionName: "Dane",
+    sourceId: "canvass", sourceStatus: "loaded", level: "county", sourceLevel: "county", sourceAuthority: "Test" };
+  useSql(async strings => {
+    const sql = strings.join("");
+    if (sql.includes("public_data_revisions")) return [{ revision: "73" }];
+    if (sql.includes("from turnout_rows")) return [];
+    if (sql.includes("from historical_result_rows")) return [
+      { ...county, sourceUrl: "https://example.org/2020", demVotes: 60, repVotes: 40, otherVotes: 0, totalVotes: 100 },
+    ];
+    return [
+      { ...county, sourceUrl: "https://example.org/2024", candidateName: "Harris", party: "DEM", votes: 40 },
+      { ...county, sourceUrl: "https://example.org/2024", candidateName: "Trump", party: "REP", votes: 60 },
+    ];
+  });
+  try {
+    const response = await request("flips", "?state=WI&view=compact");
+    assert.equal(response.status, 200);
+    const { data, meta } = await response.json();
+    assert.equal(meta.dataRevision, "public:73");
+    assert.equal(data.length, 1);
+    for (const snapshot of [data[0].from, data[0].to]) {
+      assert.deepEqual(meta.sources[snapshot.sourceIndex], {
+        authority: "Test", sourceUrl: "https://example.org/" + snapshot.year,
+      });
+    }
+  } finally {
+    useSql(undefined);
+  }
+});
+
 test("results, coverage and comparisons reject a revision change during a read", async () => {
   const { useSql } = await import(fixtureDriver);
   let revision = 1;

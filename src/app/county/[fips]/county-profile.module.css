@@ -236,6 +236,19 @@
   text-transform: uppercase;
 }
 
+.resultsTable tr:target {
+  background: var(--panel-strong);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  scroll-margin-block: 90px;
+}
+
+.resultSource {
+  min-width: 180px;
+  max-width: 300px;
+  white-space: normal;
+}
+
 .resultsTable tbody th {
   font-family: var(--font-code);
   font-size: 15px;

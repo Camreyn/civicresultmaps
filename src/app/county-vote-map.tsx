@@ -6,7 +6,10 @@ import type { CountyVoteRace } from "@/lib/county-vote-races";
 import type { NationalCountyFeature, NationalCountyFeatureCollection } from "@/lib/national-county-map";
 import { buildVotePrisms, voteMapBox, type VotePrism } from "@/lib/county-vote-prisms";
 import { mapProfileHref } from "@/lib/county-navigation";
-import { notifyWorkspaceContextChange } from "@/lib/workspace-navigation";
+import { ResultSharing } from "./result-sharing";
+import { resultSources } from "@/lib/result-sharing";
+import type { SupportedPresidentialYear } from "@/lib/api-version";
+import { notifyWorkspaceContextChange, workspaceNavigationHref } from "@/lib/workspace-navigation";
 import type { SourceSummary } from "@/lib/types";
 import { countyVoteColors, palette } from "@/lib/county-vote-style";
 import styles from "./county-vote-map.module.css";
@@ -43,8 +46,8 @@ function peakLabels(prisms: VotePrism[], inspected?: VotePrism) {
   return labels;
 }
 
-export function CountyVoteMap({ state, year, races, sources }: {
-  state: string; year: number; races: CountyVoteRace[]; sources: SourceSummary[];
+export function CountyVoteMap({ state, year, races, sources, dataRevision }: {
+  dataRevision: string; state: string; year: SupportedPresidentialYear; races: CountyVoteRace[]; sources: SourceSummary[];
 }) {
   const params = useSearchParams();
   const race = races.find(r => r.id === params.get("race")) ?? races[0];
@@ -69,8 +72,8 @@ export function CountyVoteMap({ state, year, races, sources }: {
   const labels = peakLabels(prisms, inspected);
   const joined = prisms.filter(p => p.vote).length;
   const sourceId = inspected?.vote?.sourceId;
-  const source = sourceId ? (sources.find(s => s.id === sourceId)
-    ?? sources.find(s => s.state === state && s.id === `${state.toLowerCase()}-${s.electionYear}-${sourceId}`)) : undefined;
+  const bySource = useMemo(() => resultSources(sources, state, year), [sources, state, year]);
+  const source = sourceId ? bySource.get(sourceId) : undefined;
   return (
     <div className={styles.body}>
       <div className={styles.controls}>
@@ -128,6 +131,17 @@ export function CountyVoteMap({ state, year, races, sources }: {
         {pinned && <a href={mapProfileHref(pinned.id, year, "votes-3d", race.id)}>Open county profile</a>}
         {pinned && <button type="button" onClick={() => changeQuery("fips", "")}>Clear selection</button>}
       </div>
+      {pinned?.vote && (
+        <ResultSharing
+          revision={dataRevision}
+          href={workspaceNavigationHref({ state, year, tab: "map", mode: "votes-3d", race: race.id, fips: pinned.id })}
+          results={[{
+            jurisdiction: pinned.name, identifier: "FIPS " + pinned.id, state, year,
+            contest: race.label, total: pinned.vote.total, source: source ?? { id: pinned.vote.sourceId },
+            note: race.basis === "County comparison" ? "County comparison: sum of reported candidate and other votes." : undefined,
+          }]}
+        />
+      )}
       {source && source.confidence && <p className={styles.note}>Source note: {source.confidence}</p>}
       <div className={styles.legend} aria-label="3D map legend">
         {(["dem","rep","neutral","missing"] as const).map((key, i) => <span key={key}><i style={{background: palette[key][0]}} />{["Democratic lead","Republican lead","Other, tie or unknown","No joined total"][i]}</span>)}

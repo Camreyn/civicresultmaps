@@ -10,13 +10,13 @@ import { findCanonicalCountyByFips } from "./county-search";
 import type { CanonicalJurisdiction } from "./jurisdiction-tags";
 import { buildCountyProfile, countyProfileYears, type CountyProfile } from "./county-profile-core";
 
-export async function loadCountyProfile(fips: string): Promise<CountyProfile | null> {
+export async function loadCountyProfile(fips: string): Promise<(CountyProfile & { dataRevision: string }) | null> {
   const county = findCanonicalCountyByFips(fips);
   if (!county) {
     return null;
   }
 
-  return readPublicSnapshot(() => readCountyProfile(county));
+  return readPublicSnapshot(async dataRevision => ({ ...await readCountyProfile(county), dataRevision }));
 }
 
 async function readCountyProfile(county: CanonicalJurisdiction) {

@@ -1,5 +1,6 @@
 import { isVoteCount } from "../../lib/election-calculations.ts";
 import type {
+  ComparisonSource,
   NationalComparisonCoverage,
   NationalComparisonSummary,
   NationalCountyComparisonRow,
@@ -8,7 +9,7 @@ import type {
 
 export type ElectionSnapshot = Pick<NationalCountyElectionSnapshot,
   "year" | "winner" | "demCandidate" | "repCandidate" | "demVotes" | "repVotes" |
-  "otherVotes" | "totalVotes" | "demMarginPct" | "turnout">;
+  "otherVotes" | "totalVotes" | "demMarginPct" | "turnout"> & { sourceId?: string; sourceIndex?: number };
 
 export type ComparisonRow = Pick<NationalCountyComparisonRow,
   "caveat" | "confidence" | "county" | "direction" | "fips" | "state" |
@@ -18,14 +19,22 @@ export type ComparisonRow = Pick<NationalCountyComparisonRow,
 };
 
 type Coverage = Omit<NationalComparisonCoverage, "from" | "to">;
-export type ComparisonData = { rows: ComparisonRow[]; summary: NationalComparisonSummary; coverage: Coverage };
+export type ComparisonData = {
+  rows: ComparisonRow[];
+  summary: NationalComparisonSummary;
+  coverage: Coverage;
+  sources: ComparisonSource[];
+  dataRevision?: string;
+};
 
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function snapshot(value: unknown, year: number) {
+function snapshot(value: unknown, year: number, sourceCount: number) {
   return record(value) && value.year === year &&
+    (value.sourceId === undefined || typeof value.sourceId === "string") &&
+    (value.sourceIndex === undefined || (isVoteCount(value.sourceIndex) && value.sourceIndex < sourceCount)) &&
     typeof value.demCandidate === "string" && typeof value.repCandidate === "string" &&
     (value.winner === "red" || value.winner === "blue" || value.winner === "tie") &&
     isVoteCount(value.demVotes) && isVoteCount(value.repVotes) && isVoteCount(value.otherVotes) &&
@@ -42,7 +51,11 @@ function snapshot(value: unknown, year: number) {
 export function readComparison(payload: unknown, params: URLSearchParams): ComparisonData {
   const invalid = new Error("Comparison data is incomplete or inconsistent. Please try again.");
   if (!record(payload) || !Array.isArray(payload.data) || !record(payload.meta)) throw invalid;
-  const { summary, coverage, pagination, filters } = payload.meta;
+  const { summary, coverage, pagination, filters, sources = [], dataRevision } = payload.meta;
+  if ((dataRevision !== undefined && typeof dataRevision !== "string") ||
+      !Array.isArray(sources) || !sources.every(source => record(source) &&
+        (source.authority === null || typeof source.authority === "string") &&
+        (source.sourceUrl === null || typeof source.sourceUrl === "string"))) throw invalid;
   const rows = payload.data;
   if (!record(summary) || !record(coverage) || !record(pagination) || !record(filters) ||
       pagination.offset !== 0 || pagination.hasMore !== false || pagination.total !== rows.length ||
@@ -75,11 +88,11 @@ export function readComparison(payload: unknown, params: URLSearchParams): Compa
         !["exact", "derived", "partial", "proxy"].includes(String(row.confidence)) ||
         (row.caveat != null && typeof row.caveat !== "string") ||
         ![row.marginSwingPct, row.totalVoteChange, row.totalVoteChangePct].every(n => n === null || Number.isFinite(n)) ||
-        !snapshot(row.from, Number(filters.from)) || !snapshot(row.to, Number(filters.to))) throw invalid;
+        !snapshot(row.from, Number(filters.from), sources.length) || !snapshot(row.to, Number(filters.to), sources.length)) throw invalid;
     if (row.direction === "blue_to_red") blueToRed++;
     if (row.direction === "red_to_blue") redToBlue++;
     seen.add(row.fips);
   }
   if (direction === "all" && (blueToRed !== summary.blueToRed || redToBlue !== summary.redToBlue)) throw invalid;
-  return { rows, summary, coverage } as ComparisonData;
+  return { rows, summary, coverage, dataRevision, sources } as ComparisonData;
 }

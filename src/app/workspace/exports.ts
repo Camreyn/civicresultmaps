@@ -20,6 +20,7 @@ import type { DataNoteSection } from "./data-notes.ts";
 import { qualityBadgeLabel } from "./status.ts";
 
 type ExportPacketManifest = {
+  dataRevision: string;
   coverageStatus: CoverageSummary["validation"]["status"];
   rowCounts: Record<string, number>;
   caveats: DataNoteSection[];
@@ -49,6 +50,7 @@ type ExportPacketManifest = {
 };
 
 export type ExportInput = {
+  dataRevision: string;
   electionYear?: SupportedPresidentialYear;
   selectedStateCode: string;
   stateName: string;
@@ -88,13 +90,14 @@ function jsonContent(value: unknown) {
 
 // Each file is evaluated on demand. Individual downloads and ZIP members use the same builders.
 export function workspaceExportFiles({
-  electionYear = 2024, selectedStateCode, stateName, results, indicators, indicatorsEvaluated, reviewRows, turnoutRows, historicalRows, sources,
+  dataRevision, electionYear = 2024, selectedStateCode, stateName, results, indicators, indicatorsEvaluated, reviewRows, turnoutRows, historicalRows, sources,
   coverage, voteMethodRows, equipmentRows, dataNoteSections, equipmentDiagnostics, selectedCompleteness,
   selectedImportRuns, latestRun, flaggedAreaCount, flaggedCountyCount, indicatorTypes,
   dataIssueUrl, recordsResponseUrl, reviewIssueUrl, sourceRecordsResponseUrl,
   evidenceReadiness, evidenceReadinessScorePct,
 }: ExportInput) {
   const candidates = candidateNamesForYear(electionYear);
+  const generatedAt = new Date().toISOString();
   const csv = {
     "results.csv": () => csvContent(
       ["jurisdiction", "winner", candidates.dem.toLowerCase(), candidates.rep.toLowerCase(), "other", "total", "margin_votes", "margin_pct", "source"],
@@ -209,7 +212,7 @@ export function workspaceExportFiles({
       ]),
     ),
     "sources.csv": () => csvContent(
-      ["category", "title", "authority", "source_url", "local_artifact", "parser", "timestamp_basis", "confidence", "status"],
+      ["category", "title", "authority", "source_url", "local_artifact", "parser", "timestamp_basis", "confidence", "status", "source_id", "state", "year"],
       sources.map((source) => [
         source.category,
         source.title,
@@ -220,6 +223,9 @@ export function workspaceExportFiles({
         source.timestampBasis,
         source.confidence,
         source.status,
+        source.id,
+        source.state,
+        source.electionYear,
       ]),
     ),
     "coverage.csv": () => csvContent(
@@ -313,13 +319,16 @@ export function workspaceExportFiles({
   const sourceManifest = () => ({
     dataNotes: dataNoteSections,
     equipmentDiagnostics,
-    generatedAt: new Date().toISOString(),
+    generatedAt,
+    dataRevision,
     sources,
     state: selectedStateCode,
     stateName,
     year: electionYear,
   });
   const importSummary = () => ({
+    dataRevision,
+    generatedAt,
     completeness: selectedCompleteness ?? null,
     coverage,
     dataNotes: dataNoteSections,
@@ -339,7 +348,8 @@ export function workspaceExportFiles({
       rowCounts: { results: results.length, review: reviewRows.length, turnout: turnoutRows.length,
         historical: historicalRows.length, equipment: equipmentRows.length, methods: voteMethodRows.length },
       caveats: dataNoteSections,
-      generatedAt: new Date().toISOString(),
+      generatedAt,
+      dataRevision,
       indicatorSummary: {
         evaluated: indicatorsEvaluated,
         flaggedAreas: indicatorsEvaluated ? flaggedAreaCount : null,
@@ -364,10 +374,22 @@ export function workspaceExportFiles({
       year: electionYear,
     };
 
+    const verification = [
+      `Data revision: ${dataRevision}`,
+      `Packet generated: ${generatedAt}`,
+      ...(dataRevision === "seed-data" ? ["Sample data only. This is not a public database release."] : []),
+      "Compare the revision, state, year and contest with the citation. Live links can show later data.",
+      "Find the jurisdiction in results.csv. Match its source ID to sources.csv or source-manifest.json.",
+      "Check the candidate counts and total against the original document at the same reporting level.",
+      "Blank counts are unavailable, not zero. Historical rows can cover other elections; check their year and source separately.",
+    ];
     const reviewPacketMarkdown = [
       `# ${stateName} (${selectedStateCode}) ${electionYear} Review Packet`,
       "",
       "Advisory flags and screening charts are review prompts only. This package does not assert fraud, tampering, misconduct, intent, or causation.",
+      "",
+      "## Verify a result",
+      ...verification,
       "",
       "## Readiness Summary",
       `- Status: ${reviewPacketManifest.readinessSummary.label}`,
@@ -401,6 +423,8 @@ export function workspaceExportFiles({
       "",
       "Use these normalized files with the source manifest, caveats, readiness summary, indicator summary, missing-data checklist, and issue links.",
       "Advisory flags and screening charts are triage prompts, not proof by themselves.",
+      "",
+      ...verification,
       "",
       "Included files:",
       "- results.csv",

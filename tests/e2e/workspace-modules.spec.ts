@@ -19,6 +19,43 @@ async function openMap(page: Page, query = "", useAlternateName = false) {
   await expect(page.locator('[data-tour="county-map"]')).toBeVisible({ timeout: 15000 });
 }
 
+async function mockClipboard(page: Page, unavailable = false) {
+  await page.addInitScript(denied => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
+      async writeText(text: string) {
+        if (denied) throw new Error("Denied");
+        document.documentElement.dataset.copied = text;
+      },
+    } });
+  }, unavailable);
+}
+
+test("a map citation and result link follow the pin, not stale or unrelated URL fields", async ({ page }) => {
+  await mockClipboard(page);
+  await openMap(page, "&mode=margin&fips=55025&extra=unrelated");
+  const drawer = page.getByLabel("Selected jurisdiction details");
+  await drawer.getByRole("button", { name: "Copy citation" }).click();
+  await expect(drawer.getByText("Citation copied.")).toBeVisible();
+  const citation = await page.locator("html").getAttribute("data-copied");
+  for (const value of ["Dane, WI (FIPS 55025)", "2024 President", "Total votes: 401,667",
+    "Harris: 268,412", "Wisconsin Elections Commission", "https://elections.wi.gov/", "seed-data (sample data)"]) {
+    expect(citation).toContain(value);
+  }
+  expect(citation).not.toContain("unrelated");
+  await drawer.getByText("How to verify", { exact: true }).click();
+  await expect(drawer.getByRole("link", { name: /Open original document/ })).toHaveAttribute("href", /^https:\/\/elections\.wi\.gov\//);
+  await page.locator('[data-crm-map-jurisdiction="WI-WAUKESHA"]').press("Enter");
+  await expect(drawer.getByText("Citation copied.")).toHaveCount(0);
+  await drawer.getByRole("button", { name: "Copy result link" }).click();
+  await expect(drawer.getByText("Link copied.")).toBeVisible();
+  const url = new URL((await page.locator("html").getAttribute("data-copied"))!);
+  expect(Object.fromEntries(url.searchParams)).toEqual({ tab: "map", mode: "margin", year: "2024", state: "WI", fips: "55133" });
+  await page.goto(url.href);
+  await expect(page.getByLabel("Workspace geography", { exact: true })).toHaveValue("55133");
+  await expect(page.getByLabel("Workspace map layer", { exact: true })).toHaveValue("margin");
+  await expect(drawer.getByRole("heading", { name: "Waukesha" })).toBeVisible();
+});
+
 test("tab and state transitions preserve the document and restore map context on Back", async ({ page }) => {
   const documents: string[] = [];
   page.on("request", request => {
@@ -159,10 +196,15 @@ test("API, rendered table, individual CSV and review packet agree county by coun
   const [header, ...lines] = bytes.toString().trimEnd().split("\r\n");
   expect(header).toBe('"jurisdiction","winner","harris","trump","other","total","margin_votes","margin_pct","source"');
   expect(lines.sort()).toEqual(expected.sort());
-  expect(JSON.parse(await zip.file("review-packet-manifest.json")!.async("string")).rowCounts.results).toBe(data.length);
+  const manifest = JSON.parse(await zip.file("review-packet-manifest.json")!.async("string"));
+  expect(manifest.rowCounts.results).toBe(data.length);
+  expect(manifest.dataRevision).toBe("seed-data");
+  expect(await zip.file("README.txt")!.async("string")).toContain("Sample data only");
+  expect(JSON.parse(await zip.file("source-manifest.json")!.async("string")).generatedAt).toBe(manifest.generatedAt);
 });
 
 test("a pinned county opens its own profile and returns to the selected map layer", async ({ page }) => {
+  await mockClipboard(page);
   await openMap(page, "&mode=margin", true);
   const drawer = page.getByLabel("Selected jurisdiction details");
   await expect(drawer.getByRole("link", { name: "Open county profile" })).toHaveCount(0);
@@ -178,6 +220,13 @@ test("a pinned county opens its own profile and returns to the selected map laye
   const history = page.getByRole("region", { name: "2016–2024 county history" });
   await expect(history).toContainText(data.history[2].totalVotes.toLocaleString("en-US"));
   await expect(history).toContainText("Two comparable county results");
+  await history.getByRole("button", { name: "Copy citation" }).click();
+  await expect(history.getByText("Citation copied.")).toBeVisible();
+  const citation = await page.locator("html").getAttribute("data-copied");
+  expect(citation).toContain("Dane County, WI (FIPS 55025)");
+  expect(citation).toContain("/county/55025#result-2024");
+  expect(citation).toContain(data.history[2].source.sourceUrl);
+  expect(citation).not.toContain("origin=map");
   await expect(page.getByRole("region", { name: "Turnout history" })).toContainText("0 of 3 years available");
   await expect(page.getByRole("navigation", { name: "Reviewed local maps" })).toHaveCount(0);
   await page.getByRole("link", { name: "Back to 2024 map" }).first().click();
@@ -187,7 +236,16 @@ test("a pinned county opens its own profile and returns to the selected map laye
 });
 
 test("3D county inspection restores the selected county and race", async ({ page }) => {
+  await mockClipboard(page, true);
   await page.goto("/?state=WI&year=2024&tab=map&mode=votes-3d&race=president&fips=55025");
+  await page.getByRole("button", { name: "Copy result link" }).click();
+  const field = page.getByLabel("Text to copy");
+  await expect(field).toBeVisible();
+  const url = new URL(await field.inputValue());
+  expect(Object.fromEntries(url.searchParams)).toEqual({
+    state: "WI", year: "2024", tab: "map", mode: "votes-3d", race: "president", fips: "55025",
+  });
+  await page.goto(url.href);
   await page.getByRole("link", { name: "Open county profile", exact: true }).click();
   await page.getByRole("link", { name: "Back to 2024 3D map" }).first().click();
   await expect(page.getByLabel("Inspect 3D county")).toHaveValue("55025");

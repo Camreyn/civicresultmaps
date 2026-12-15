@@ -1,6 +1,9 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { useSearchParams } from "next/navigation";
+import { ResultSharing } from "./result-sharing";
+import { citeMapRow, mapResultHref, resultSources, sharedUnit } from "@/lib/result-sharing";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ExternalLink, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
 import { type PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Eli5 } from "./eli5";
@@ -35,6 +38,7 @@ import { outcomeText, indexResultIndicators } from "./results/table-model";
 import { ResultsTable } from "./results/results-table";
 
 type ResultsExplorerProps = {
+  dataRevision: string;
   countyVoteRaces: CountyVoteRace[];
   countyLabel: string;
   electionYear: SupportedPresidentialYear;
@@ -63,6 +67,8 @@ function updateExplorerUrl(key: "fips" | "mode", value: string | null) {
   } else {
     url.searchParams.delete(key);
   }
+  if (key === "fips" || value === "votes-3d") url.searchParams.delete("unit");
+  if (key === "mode" && value !== "method") url.searchParams.delete("method");
   if (key === "mode" && value !== "votes-3d") url.searchParams.delete("race");
   window.history.replaceState(null, "", url);
   notifyWorkspaceContextChange(
@@ -342,7 +348,7 @@ export function ResultsExplorer({ countyVoteRaces, ...props }: ResultsExplorerPr
             setMapMode("winner"); updateExplorerUrl("mode", "winner");
           }}>Return to flat map</button>
         </div>
-        <CountyVoteMap key={props.selectedState + props.electionYear} state={props.selectedState} year={props.electionYear} races={countyVoteRaces} sources={props.sources} />
+        <CountyVoteMap dataRevision={props.dataRevision} key={props.selectedState + props.electionYear} state={props.selectedState} year={props.electionYear} races={countyVoteRaces} sources={props.sources} />
       </div>
     </section>;
   }
@@ -351,6 +357,7 @@ export function ResultsExplorer({ countyVoteRaces, ...props }: ResultsExplorerPr
 
 function FlatResultsExplorer({
   countyLabel,
+  dataRevision,
   equipmentRows,
   securityIncidents,
   electionYear,
@@ -372,7 +379,9 @@ function FlatResultsExplorer({
   const [geoStatus, setGeoStatus] = useState<"error" | "loading" | "ready">("loading");
   const [mapPan, setMapPan] = useState<MapPan>({ x: 0, y: 0 });
   const [mapZoom, setMapZoom] = useState(1);
-  const [selectedVoteMethod, setSelectedVoteMethod] = useState("in_person_early");
+  const search = useSearchParams();
+  const requestedUnit = search.has("fips") ? null : search.get("unit");
+  const [requestedMethod, setSelectedVoteMethod] = useState(search.get("method") ?? "in_person_early");
   const [preview, setSelectedMapName] = useState<MapSelection | null>(null);
   const [pin, setPin] = useState<MapSelection | null>(null);
   const selectedMapName = preview?.name ?? null;
@@ -467,14 +476,15 @@ function FlatResultsExplorer({
 
   const resolveMapRow = useMemo(() => mapResultIndex(mapResults), [mapResults]);
   useEffect(() => {
-    if (!initialFips) return;
-    const row = results.find(result => resultCountyFips(result) === initialFips);
+    const row = requestedUnit
+      ? sharedUnit(mapResults, requestedUnit)
+      : initialFips && results.find(result => resultCountyFips(result) === initialFips);
     if (row) {
-      const selected = { name: row.jurisdictionName, tag: `county:${initialFips}` };
+      const selected = { name: row.jurisdictionName, tag: requestedUnit ? null : `county:${initialFips}` };
       setSelectedMapName(selected);
       setPin(selected);
     }
-  }, [initialFips, results]);
+  }, [initialFips, mapResults, requestedUnit, results]);
 
   const mapIndicatorsByName = useMemo(() => {
     const map = new Map<string, AnalysisIndicator[]>();
@@ -502,13 +512,10 @@ function FlatResultsExplorer({
     () => indexResultIndicators(indicators), [indicators],
   );
 
-  const sourceById = useMemo(() => {
-    const map = new Map<string, SourceSummary>();
-    for (const source of sources) {
-      map.set(source.id, source);
-    }
-    return map;
-  }, [sources]);
+  const sourceById = useMemo(
+    () => resultSources(sources, selectedState, electionYear),
+    [sources, selectedState, electionYear],
+  );
 
   const usingVerifierGeometry = mapMode === "equipment" && equipmentFeatures.length > 0;
   const activeFeatures = usingVerifierGeometry ? equipmentFeatures : features;
@@ -559,14 +566,8 @@ function FlatResultsExplorer({
   );
   const voteMethodOptions = voteMethodLayers;
 
-  useEffect(() => {
-    if (!voteMethodOptions.length) {
-      return;
-    }
-    setSelectedVoteMethod((current) =>
-      voteMethodOptions.some((option) => option.method === current) ? current : voteMethodOptions[0].method,
-    );
-  }, [voteMethodOptions]);
+  const selectedVoteMethod = voteMethodOptions.find(option => option.method === requestedMethod)?.method
+    ?? voteMethodOptions[0]?.method ?? "";
 
   const voteMethodByCounty = useMemo(
     () => new Map(voteMethodLayers.find(layer => layer.method === selectedVoteMethod)?.counties),
@@ -1423,6 +1424,19 @@ function FlatResultsExplorer({
             <a className="drawer-profile-link" href={mapProfileHref(pinnedCountyGeoid, electionYear, mapMode)}>
               Open county profile <ArrowRight aria-hidden size={15} />
             </a>
+          )}
+          {pinnedMapResult && (
+            <div id="selected-result-sharing">
+              <ResultSharing
+                href={mapResultHref(pinnedMapResult, electionYear, mapMode, selectedVoteMethod)}
+                revision={dataRevision}
+                results={[citeMapRow(pinnedMapResult, selectedSource ?? (selectedSupplementalSource && {
+                  authority: selectedSupplementalSource.authority,
+                  title: selectedSupplementalSource.sourceWorkbook,
+                  sourceUrl: selectedSupplementalSource.bundleUrl,
+                }), selectedSupplementalSource ? "Supplemental map overlay, not a county result." : undefined)]}
+              />
+            </div>
           )}
           {selectedMapResult && mapMode !== "security" && (
             <>

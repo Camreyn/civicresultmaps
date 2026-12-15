@@ -3,6 +3,7 @@ import test from "node:test";
 import { filterResults, indexResultIndicators, outcomeText } from "../../src/app/results/table-model.ts";
 import { possibleFlagBenefit, reviewRowIsVoteShareOnly } from "../../src/app/results/review-direction.ts";
 import { workspaceExportFiles } from "../../src/app/workspace/exports.ts";
+import { citeMapRow, formatCitation, mapResultHref, resultSources, sharedUnit } from "../../src/lib/result-sharing.ts";
 import { countyFill } from "../../src/lib/workspace-map-paint.ts";
 import { PRIVACY_SUPPRESSED_TOTAL_LABEL } from "../../src/lib/result-row-summary.ts";
 import { summarizeVoteMethods } from "../../src/lib/vote-method-summary.ts";
@@ -107,7 +108,7 @@ test("tour steps never navigate to a tab hidden by the active layout", () => {
 
 function exportInput() {
   return {
-    selectedStateCode: "WI", stateName: "Wisconsin", results: [county], indicators: [], indicatorsEvaluated: false, sources: [],
+    dataRevision: "public:73", selectedStateCode: "WI", stateName: "Wisconsin", results: [county], indicators: [], indicatorsEvaluated: false, sources: [],
     reviewRows: [], historicalRows: [], equipmentRows: [], turnoutRows: [], voteMethodRows: [],
     coverage: null, selectedImportRuns: [], equipmentDiagnostics: [], dataNoteSections: [],
     flaggedAreaCount: 0, flaggedCountyCount: 0, indicatorTypes: [],
@@ -223,4 +224,77 @@ test("review packets distinguish no indicators from a review that was never eval
     assert.deepEqual(summary, { evaluated, indicatorCount: count, flaggedAreas: count, flaggedCountyCount: count, indicatorTypes: [] });
     assert.ok((await zip.file("SUMMARY.md").async("string")).includes("Advisory indicators: " + (count ?? "Not evaluated")));
   }
+});
+
+const result = { ...county, level: "county", year: 2024, state: "WI", office: "president" };
+const source = {
+  id: "wi-2024-fixture", authority: "Example authority", state: "WI", electionYear: 2024,
+  sourceUrl: "https://example.org/2024.pdf", title: "Canvass",
+};
+
+test("citations match only the selected jurisdiction's state, election and source", () => {
+  const sources = [source, { ...source, state: "MI" }, { ...source, electionYear: 2020 }];
+  const index = resultSources(sources, "WI", 2024);
+  assert.equal(index.get("fixture"), undefined);
+  assert.equal(index.get(source.id), source);
+  assert.equal(resultSources([source], "WI", 2020).get(source.id), undefined);
+  const exact = { ...source, id: "fixture" };
+  assert.equal(resultSources([exact, source], "WI", 2024).get("fixture"), exact);
+  const duplicate = { ...source, sourceUrl: "https://example.org/different.pdf" };
+  assert.equal(resultSources([source, duplicate, source], "WI", 2024).get(source.id), undefined);
+  const text = formatCitation([citeMapRow({ ...result, sourceId: source.id }, index.get(source.id))], "public:73");
+  for (const field of [county.jurisdictionName, "WI (FIPS 55001)", "2024 President", "Total votes: 100",
+    "Harris: 60", "Trump: 40", source.authority, source.id, source.sourceUrl, "Data revision: public:73"]) {
+    assert.ok(text.includes(field), field);
+  }
+});
+
+test("citations distinguish suppressed detail, unavailable counts, real zeros and sample data", () => {
+  const suppressed = { ...result, resultStatus: "candidate_detail_suppressed" };
+  const text = formatCitation([citeMapRow(suppressed, { sourceUrl: "https://private@example.org" })], "seed-data");
+  assert.match(text, /Total votes: 100/);
+  assert.match(text, /Candidate detail suppressed/);
+  assert.match(text, /Authority unavailable/);
+  assert.match(text, /URL unavailable/);
+  assert.match(text, /seed-data \(sample data\)/);
+  assert.doesNotMatch(text, /private|Harris|Trump/);
+  const missing = citeMapRow({ ...result, votes: { A: null, B: 0 }, totalVotes: null });
+  assert.match(formatCitation([missing]), /Total votes: Unavailable; A: Unavailable; B: 0/);
+});
+
+test("sharing restores map mode and unique reporting units without selecting a parent county", () => {
+  const params = row => new URL(mapResultHref(row, 2024, "method", "mail"), "https://example.org").searchParams;
+  assert.deepEqual(Object.fromEntries(params(result)), {
+    state: "WI", year: "2024", tab: "map", mode: "method", method: "mail", fips: "55001",
+  });
+  const town = { ...result, level: "town", jurisdictionCode: "A & B" };
+  const key = params(town).get("unit");
+  assert.equal(params(town).has("fips"), false);
+  assert.equal(key, "town:A & B");
+  assert.equal(sharedUnit([result, town], key), town);
+  assert.equal(sharedUnit([town, town], key), undefined);
+  assert.equal(sharedUnit([town], "county:A & B"), undefined);
+  assert.doesNotMatch(mapResultHref(result, 2024, "margin", "mail"), /method|unit/);
+});
+
+test("review packet and standalone manifests carry one snapshot revision and generation time", async () => {
+  const files = workspaceExportFiles({ ...exportInput(), sources: [source] });
+  const zip = await files.reviewPackage();
+  const { generatedAt } = files.sourceManifest();
+  assert.ok(Number.isFinite(Date.parse(generatedAt)));
+  for (const file of ["review-packet-manifest.json", "import-summary.json", "source-manifest.json"]) {
+    const doc = JSON.parse(await zip.file(file).async("string"));
+    assert.equal(doc.dataRevision, "public:73");
+    assert.equal(doc.generatedAt, generatedAt);
+  }
+  assert.equal(files.importSummary().dataRevision, files.sourceManifest().dataRevision);
+  for (const file of ["README.txt", "SUMMARY.md"]) {
+    const text = await zip.file(file).async("string");
+    assert.match(text, /Data revision: public:73/);
+    assert.ok(text.includes(generatedAt));
+    assert.match(text, /results\.csv/);
+  }
+  const csv = await zip.file("sources.csv").async("string");
+  assert.match(csv, /"source_id","state","year"/);
+  assert.match(csv, /"wi-2024-fixture","WI","2024"/);
 });

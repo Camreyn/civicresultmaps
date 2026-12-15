@@ -156,6 +156,7 @@ export function ResultsTable({
               </div>
               <div className="selected-result-actions">
                 <span>{indicatorsEvaluated ? formatIndicatorScopeSummary(pinnedMapIndicatorSummary) : "Not evaluated"}</span>
+                <a href="#selected-result-sharing">Cite or share</a>
                 {pinnedSource?.sourceUrl && (
                   <a href={pinnedSource.sourceUrl} rel="noreferrer" target="_blank">
                     <ExternalLink aria-hidden size={14} />

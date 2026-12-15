@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   buildNationalCountyComparison,
+  compactComparisonPage,
   compactComparisonRow,
   dataConfidenceForPath,
   makeNationalCountySnapshot,
@@ -275,6 +276,10 @@ test("Compare rejects malformed, mismatched or incomplete responses instead of i
     payload => { payload.meta.filters.from = 2016; },
     payload => { payload.meta.pagination.hasMore = true; },
     payload => { payload.meta.pagination.total = 2; },
+    payload => { payload.meta.sources = [{ authority: {}, sourceUrl: null }]; },
+    payload => { payload.meta.dataRevision = {}; },
+    payload => { payload.data[0].from.sourceIndex = 0; },
+    payload => { payload.data[0].from.sourceId = {}; },
     payload => { payload.data[0].from.year = 2016; },
     payload => { payload.data[0].to.totalVotes = null; },
     payload => { payload.data[0].to.totalVotes++; },
@@ -284,5 +289,22 @@ test("Compare rejects malformed, mismatched or incomplete responses instead of i
     const { payload } = comparisonFixture();
     modify(payload);
     assert.throws(() => readComparison(payload, params), /incomplete or inconsistent/);
+  }
+});
+
+test("compact comparisons deduplicate documents without conflating reused IDs across years", () => {
+  const { rows, params, payload } = comparisonFixture();
+  for (const snapshot of [rows[0].from, rows[0].to]) {
+    snapshot.sourceId = "canvass";
+    snapshot.sourceUrl = "https://example.org/" + snapshot.year;
+    snapshot.sourceAuthority = "Example";
+  }
+  const { data, sources } = compactComparisonPage([...rows, ...rows]);
+  assert.equal(sources.length, 2);
+  assert.equal(data[0].from.sourceIndex, data[1].from.sourceIndex);
+  const comparison = readComparison({ data: [data[0]], meta: { ...payload.meta, sources, dataRevision: "public:5" } }, params);
+  assert.equal(comparison.dataRevision, "public:5");
+  for (const snapshot of [comparison.rows[0].from, comparison.rows[0].to]) {
+    assert.equal(comparison.sources[snapshot.sourceIndex].sourceUrl, "https://example.org/" + snapshot.year);
   }
 });

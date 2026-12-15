@@ -8,7 +8,7 @@ import {
   nationalComparisonYears,
   nationalCountyComparisonsToCsv,
   type NationalComparisonYear,
-  compactComparisonRow,
+  compactComparisonPage,
 } from "@/lib/national-county-comparison";
 
 const optionalText = (maximum: number) => z.preprocess(
@@ -81,10 +81,10 @@ export async function GET(request: NextRequest) {
     return invalidQuery(parsed.error);
   }
 
-  return publicSnapshotResponse(() => comparisonResponse(parsed.data));
+  return publicSnapshotResponse(revision => comparisonResponse(parsed.data, revision));
 }
 
-async function comparisonResponse(query: z.infer<typeof flipsQuery>) {
+async function comparisonResponse(query: z.infer<typeof flipsQuery>, dataRevision: string) {
   const result = await queryNationalCountyComparisons({
     direction: query.direction,
     fips: query.fips,
@@ -110,12 +110,15 @@ async function comparisonResponse(query: z.infer<typeof flipsQuery>) {
     });
   }
 
-  const responseRows = query.view === "compact" ? result.rows.map(compactComparisonRow) : result.rows;
+  const compact = query.view === "compact" ? compactComparisonPage(result.rows) : null;
+  const responseRows = compact?.data ?? result.rows;
 
   return NextResponse.json(
     apiEnvelope(responseRows, {
       apiVersion: publicApiSchemaVersion,
       coverage: result.coverage,
+      dataRevision,
+      sources: compact?.sources,
       filters: {
         direction: query.direction,
         fips: query.fips ?? null,

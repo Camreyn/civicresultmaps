@@ -124,7 +124,8 @@ function sourceReference(
   fallback?: Partial<CountySourceReference>,
 ): CountySourceReference | null {
   const normalizedId = String(sourceId || "").trim();
-  const source = sources.find((row) => row.id === normalizedId && row.electionYear === year);
+  const matches = sources.filter(row => row.id === normalizedId && row.electionYear === year);
+  const source = matches.length === 1 ? matches[0] : undefined;
   if (source) {
     return {
       year,
@@ -142,7 +143,7 @@ function sourceReference(
   }
   return {
     year,
-    authority: fallback?.authority ?? "Source authority is recorded in the state package",
+    authority: fallback?.authority ?? "Authority unavailable",
     category: fallback?.category ?? "Election data source",
     confidence: fallback?.confidence ?? "See the state source package for provenance and caveats.",
     id: normalizedId || fallback?.id || "source-reference",
