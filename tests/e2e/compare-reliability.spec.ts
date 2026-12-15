@@ -152,6 +152,12 @@ test("map, search and table pins survive filters, sharing, history and a mobile 
   await expect(table).toContainText("No net swing");
   await expect(table).toContainText("60.00%");
   await expect(table.getByRole("link", { name: "Test 2020" }).first()).toHaveAttribute("href", "https://example.org/2020.pdf");
+  const proof = table.getByText("How to verify", { exact: true }).first();
+  await proof.press("Enter");
+  const swing = table.locator("details[open]").getByRole("definition").filter({ hasText: "Later D − R margin" });
+  await expect(swing).toBeVisible();
+  await expect(swing).toContainText("−10.0000 − (+20.0000) = −30.0000 pp");
+  await proof.press("Enter");
   await page.getByLabel("Search county name or FIPS").fill("Milwaukee");
   await expect(page.getByRole("link", { name: "Export CSV" })).toHaveAttribute("href", /q=Milwaukee/);
   await expect(table).toContainText("Dane County");
@@ -356,6 +362,33 @@ test("county profile restores the Compare selection and filter context even with
     fips: "55025", state: "WI", from: "2016", to: "2020", direction: "no_flip",
     sort: "county", order: "asc", pageSize: "25", q: "Dane",
   });
+});
+
+test("How to verify shows the actual swing, recorded turnout and separate sources on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  const turnout = { ballotsCast: 112, registeredVoters: 140, turnoutPct: 80, denominatorNote: "Active voters",
+    warningRequired: false, level: "county", sourceUrl: "https://example.org/turnout.pdf" };
+  const row = { ...county, from: { ...county.from, sourceLocation: "Page 8 · Row 17", turnout },
+    to: { ...county.to, turnout: { ...turnout, ballotsCast: 105, turnoutPct: 75 } } };
+  await page.route("**/api/flips?*", route => route.fulfill({ json: result(new URL(route.request().url()), [row]) }));
+  await page.goto("/compare?from=2020&to=2024&state=WI&fips=55025");
+  const detail = page.locator('aside[aria-live="polite"]');
+  await detail.getByText("How to verify", { exact: true }).press("Enter");
+  await expect(detail.getByText("Swing · 30.00 pp toward R", { exact: true })).toBeVisible();
+  for (const text of ["−10.0000 − (+20.0000) = −30.0000 pp", "75% − 80% ≈ −5.00 pp",
+    "60 ÷ 100 × 100 ≈ 60.0000%", "112 ÷ 140 × 100 ≈ 80.00%", "Active voters", "Page 8 · Row 17"]) {
+    await expect(detail.getByText(text).first()).toBeVisible();
+  }
+  for (const year of [2020, 2024]) {
+    await expect(detail.getByRole("link", { name: year + " · Open original document" }))
+      .toHaveAttribute("href", "https://example.org/" + year + ".pdf");
+    await expect(detail.getByRole("link", { name: year + " · Open turnout document" }))
+      .toHaveAttribute("href", turnout.sourceUrl);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  const audit = await new AxeBuilder({ page }).include('aside[aria-live="polite"] details[open]')
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(audit.violations).toEqual([]);
 });
 
 test("Compare citation preserves both original documents and the selected filtered view", async ({ page }) => {

@@ -12,6 +12,8 @@ import { mapResultIndex } from "../../src/lib/map-selection.ts";
 import { countyTrends } from "../../src/lib/county-trends.ts";
 import { PRIVACY_SUPPRESSED_TOTAL_LABEL } from "../../src/lib/result-row-summary.ts";
 import { resultCoverage } from "../../src/lib/county-readiness.ts";
+import { citeCountyYear, formatCitation } from "../../src/lib/result-sharing.ts";
+import { turnoutStep } from "../../src/lib/result-verification.ts";
 import { countyDetailCoverage, publicationForRequest } from "../../src/lib/county-detail-links.ts";
 import { mapProfileHref, profileReturnLink, resultCountyFips } from "../../src/lib/county-navigation.ts";
 
@@ -301,6 +303,23 @@ function participation(electionYear, fields = {}) {
   return { ...identity, electionYear, level: "county", ballotsCast: 60, registeredVoters: 100,
     denominatorNote: "Registered voters", warningRequired: false, sourceId: "canvass", ...fields };
 }
+
+test("county verification keeps historical references and turnout documents attached to their own year", () => {
+  const profile = buildCountyProfile({
+    ...countyInput,
+    historicalRows: [{ ...identity, electionYear: 2020, sourceLevel: "county", sourceId: "canvass",
+      demVotes: 30, repVotes: 15, otherVotes: 5, totalVotes: 50, metrics: { sourcePage: 8, row: 11 } }],
+    turnoutRows: [participation(2020, { sourceId: "participation" }), participation(2024)],
+    sources: ["canvass", "participation"].map(id => ({ id, state: "WI", electionYear: 2020,
+      title: id, sourceUrl: "https://example.gov/" + id, authority: "Test", status: "loaded" })),
+  });
+  const year = citeCountyYear(profile, profile.history[1]);
+  assert.equal(year.sourceLocation, "Page 8 · Row 11");
+  assert.equal(year.source.sourceUrl, "https://example.gov/canvass");
+  assert.equal(year.turnoutUrl, "https://example.gov/participation");
+  assert.equal(turnoutStep(year.turnout).formula, "60 ÷ 100 × 100 ≈ 60.00%");
+  assert.doesNotMatch(formatCitation([citeCountyYear(profile, profile.history[2])]), /Page 8|example.gov/);
+});
 
 test("county coverage keeps a withheld total separate from missing fields and votes for Other", () => {
   for (const record of [

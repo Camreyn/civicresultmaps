@@ -1,4 +1,5 @@
 import { isVoteCount } from "../../lib/election-calculations.ts";
+import type { CitationResult } from "../../lib/result-sharing";
 import type {
   ComparisonSource,
   NationalComparisonCoverage,
@@ -9,7 +10,7 @@ import type {
 } from "../../lib/national-county-comparison.ts";
 
 export type ElectionSnapshot = Pick<NationalCountyElectionSnapshot,
-  "year" | "winner" | "demCandidate" | "repCandidate" | "demVotes" | "repVotes" |
+  "year" | "winner" | "sourceLocation" | "demCandidate" | "repCandidate" | "demVotes" | "repVotes" |
   "otherVotes" | "totalVotes" | "demSharePct" | "repSharePct" | "demMarginPct" | "turnout"> & { sourceId?: string; sourceIndex?: number };
 
 export type ComparisonRow = Pick<NationalCountyComparisonRow,
@@ -29,6 +30,26 @@ export type ComparisonData = {
   dataRevision?: string;
 };
 
+export function comparisonCitations(row: ComparisonRow, sources: ComparisonSource[]): CitationResult[] {
+  return [row.from, row.to].map(snapshot => {
+    const turnoutIndex = snapshot.turnout?.sourceIndex;
+    return {
+      jurisdiction: row.county, state: row.state, identifier: "FIPS " + row.fips,
+      contest: "President", year: snapshot.year, total: snapshot.totalVotes,
+      parties: { dem: snapshot.demCandidate, rep: snapshot.repCandidate },
+      votes: { [snapshot.demCandidate]: snapshot.demVotes, [snapshot.repCandidate]: snapshot.repVotes, Other: snapshot.otherVotes },
+      source: {
+        id: snapshot.sourceId,
+        ...(snapshot.sourceIndex === undefined ? {} : sources[snapshot.sourceIndex]),
+      },
+      sourceLocation: snapshot.sourceLocation,
+      turnout: snapshot.turnout,
+      turnoutUrl: turnoutIndex === undefined ? null : sources[turnoutIndex]?.sourceUrl,
+      note: row.caveat ?? undefined,
+    };
+  });
+}
+
 function record(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -36,6 +57,7 @@ function record(value: unknown): value is Record<string, unknown> {
 function snapshot(value: unknown, year: number, sourceCount: number) {
   return record(value) && value.year === year &&
     (value.sourceId === undefined || typeof value.sourceId === "string") &&
+    (value.sourceLocation === undefined || (typeof value.sourceLocation === "string" && value.sourceLocation.length <= 140)) &&
     (value.sourceIndex === undefined || (isVoteCount(value.sourceIndex) && value.sourceIndex < sourceCount)) &&
     typeof value.demCandidate === "string" && typeof value.repCandidate === "string" &&
     (value.winner === "red" || value.winner === "blue" || value.winner === "tie") &&
@@ -46,6 +68,7 @@ function snapshot(value: unknown, year: number, sourceCount: number) {
       (typeof pct === "number" && pct >= 0 && pct <= 100)) &&
     (value.turnout == null || (record(value.turnout) && isVoteCount(value.turnout.ballotsCast) &&
       typeof value.turnout.denominatorNote === "string" &&
+      (value.turnout.sourceIndex === undefined || (isVoteCount(value.turnout.sourceIndex) && value.turnout.sourceIndex < sourceCount)) &&
       (value.turnout.level === undefined || typeof value.turnout.level === "string") &&
       (value.turnout.warningRequired === undefined || typeof value.turnout.warningRequired === "boolean") &&
       (value.turnout.registeredVoters === null || isVoteCount(value.turnout.registeredVoters)) &&

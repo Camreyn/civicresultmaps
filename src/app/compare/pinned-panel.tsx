@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
 import { Download, Pin, Plus, X } from "lucide-react";
 import { maxCountyPins } from "@/lib/county-pins";
-import type { ComparisonData, ComparisonRow } from "./comparison-response";
+import { comparisonCitations, type ComparisonData, type ComparisonRow } from "./comparison-response";
+import { ResultVerification } from "../result-sharing";
 import { pinnedComparisons, pinsCsv, type PinnedCounty } from "./pinned-comparison";
 import styles from "./pinned-panel.module.css";
 
@@ -47,8 +48,9 @@ function Swing({ value, scale }: { value?: number | null; scale: number }) {
   );
 }
 
-function ComparisonTable({ counties, from, to, viewQuery }: {
+function ComparisonTable({ counties, from, to, viewQuery, sources }: {
   counties: PinnedCounty[]; from: number; to: number; viewQuery: string;
+  sources: ComparisonData["sources"];
 }) {
   const scale = Math.max(1, ...counties.map(pin => Math.abs(pin.row?.marginSwingPct ?? 0)));
   function metric(label: string, render: (pin: PinnedCounty) => React.ReactNode) {
@@ -76,6 +78,8 @@ function ComparisonTable({ counties, from, to, viewQuery }: {
           {metric("Vote change", pin => count(pin.row?.totalVoteChange))}
           {metric("Turnout change", pin => pin.rateChange != null ? signed(pin.rateChange)
             : pin.row ? "Rates not comparable" : "—")}
+          {metric("Calculations", pin => pin.row
+            ? <ResultVerification results={comparisonCitations(pin.row, sources)} /> : "—")}
         </tbody>
         {(["from", "to"] as const).map(key => {
           const year = key === "from" ? from : to;
@@ -93,7 +97,7 @@ function ComparisonTable({ counties, from, to, viewQuery }: {
               {metric(year + " other votes", pin => count(pin[key]?.otherVotes))}
               {metric(year + " D − R margin", pin => signed(pin[key]?.demMarginPct))}
               {metric(year + " ballots cast", pin => count(pin[key]?.turnout?.ballotsCast))}
-              {metric(year + " registered", pin => count(pin[key]?.turnout?.registeredVoters))}
+              {metric(year + " turnout denominator", pin => count(pin[key]?.turnout?.registeredVoters))}
               {metric(year + " turnout rate", pin => {
                 const turnout = pin[key]?.turnout;
                 return turnout ? <>{pct(turnout.turnoutPct)}
@@ -169,7 +173,7 @@ export function PinnedPanel({ pins, toggle, data, rows, features, from, to, pend
       {pins.length === 1 && data && <p>{counties[0].gap && counties[0].gap + ". "}Pin one more county to compare.</p>}
       {ready && <>
         <p className={styles.hint}>Scroll sideways to see more counties →</p>
-        <ComparisonTable counties={counties} from={from} to={to} viewQuery={viewQuery} />
+        <ComparisonTable counties={counties} from={from} to={to} viewQuery={viewQuery} sources={data?.sources ?? []} />
         <p>Bars share a scale, with Republican movement left and Democratic movement right. pp = percentage points.
           A dash means unavailable, not zero. Turnout changes require matching denominator notes and reporting levels.
           {" "}{data?.dataRevision === "seed-data" ? "Sample data." : data?.dataRevision && "Revision: " + data.dataRevision}</p>

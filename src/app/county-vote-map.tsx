@@ -138,6 +138,7 @@ export function CountyVoteMap({ state, year, races, sources, dataRevision }: {
           results={[{
             jurisdiction: pinned.name, identifier: "FIPS " + pinned.id, state, year,
             contest: race.label, total: pinned.vote.total, source: source ?? { id: pinned.vote.sourceId },
+            votes: pinned.vote.votes, parties: pinned.vote.parties, sourceLocation: pinned.vote.sourceLocation,
             note: race.basis === "County comparison" ? "County comparison: sum of reported candidate and other votes." : undefined,
           }]}
         />

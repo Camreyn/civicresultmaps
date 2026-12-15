@@ -1,4 +1,5 @@
 import { rowsToCsv } from "../../lib/csv.ts";
+import { turnoutChange } from "../../lib/result-verification.ts";
 import { publicSourceUrl } from "../../lib/seo.ts";
 import type { PinGap } from "../../lib/national-county-comparison.ts";
 import type { ComparisonData, ComparisonRow, ElectionSnapshot } from "./comparison-response.ts";
@@ -11,15 +12,6 @@ export function gapLabel(reason: PinGap["reason"], from: number, to: number) {
     case "missing_to": return "No county match in " + to;
     case "not_comparable": return "Both years present, but not comparable";
   }
-}
-
-function turnoutChange(row: ComparisonRow) {
-  const a = row.from.turnout, b = row.to.turnout;
-  const note = a?.denominatorNote.trim().toLowerCase();
-  if (!a?.level || a.level !== b?.level || !note || note !== b.denominatorNote.trim().toLowerCase() ||
-      a.warningRequired !== false || b.warningRequired !== false ||
-      !a.registeredVoters || !b.registeredVoters || a.turnoutPct == null || b.turnoutPct == null) return null;
-  return Number((b.turnoutPct - a.turnoutPct).toFixed(2));
 }
 
 function election(snapshot: ElectionSnapshot, sources: ComparisonData["sources"]) {
@@ -41,7 +33,7 @@ export function pinnedComparisons(
       fips, county: row?.county ?? gap?.county, state: row?.state ?? gap?.state,
       gap: row ? null : gap ? gapLabel(gap.reason, from, to) : "Comparison unavailable",
       row, from: row && election(row.from, data.sources), to: row && election(row.to, data.sources),
-      rateChange: row ? turnoutChange(row) : null,
+      rateChange: row ? turnoutChange(row.from.turnout, row.to.turnout) : null,
     };
   });
 }

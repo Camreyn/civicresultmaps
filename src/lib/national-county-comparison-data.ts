@@ -6,6 +6,8 @@ import {
 } from "./jurisdiction-tags";
 import { seedResults, seedSources } from "./seed-data";
 import { isVoteCount } from "./election-calculations";
+import { recordedSourceLocation } from "./source-location";
+import { publicSourceUrl } from "./seo";
 import { countyCandidateDetailSuppressed, countyTurnoutEligible, historicalCountyEligible } from "./state-year-results";
 import { PublicPageError } from "./public-data-pagination";
 import {
@@ -63,6 +65,7 @@ type RawHistoricalResult = SourceFields & {
 };
 
 type RawTurnout = {
+  sourceUrl: string | null;
   warningRequired: boolean;
   ballotsCast: number;
   denominatorNote: string;
@@ -296,6 +299,7 @@ function turnoutByTag(rows: RawTurnout[]) {
     if (matches.length !== 1 || !isVoteCount(row.ballotsCast)) continue;
     result.set(tag, {
       ballotsCast: row.ballotsCast,
+      sourceUrl: publicSourceUrl(row.sourceUrl),
       level: row.level,
       warningRequired: row.warningRequired,
       denominatorNote: row.denominatorNote,
@@ -463,6 +467,7 @@ function historicalDataset(
       otherVotes: row.otherVotes,
       repVotes: row.repVotes,
       sourceAuthority: row.sourceAuthority,
+      sourceLocation: recordedSourceLocation(row.metrics),
       sourceConfidence: row.sourceConfidence,
       sourceId: row.sourceId,
       sourceUrl: row.sourceUrl,
@@ -593,12 +598,16 @@ async function loadDatabaseTurnoutRows(year: NationalComparisonYear, state?: str
       turnout_rows.jurisdiction_code as "jurisdictionCode",
       turnout_rows.jurisdiction_tag as "jurisdictionTag",
       turnout_rows.level,
+      source_documents.source_url as "sourceUrl",
       turnout_rows.warning_required as "warningRequired",
       turnout_rows.ballots_cast as "ballotsCast",
       turnout_rows.registered_voters as "registeredVoters",
       turnout_rows.turnout_pct as "turnoutPct",
       turnout_rows.denominator_note as "denominatorNote"
     from turnout_rows
+    left join source_documents on turnout_rows.source_document_id = source_documents.id
+      and source_documents.state_code = turnout_rows.state_code
+      and source_documents.election_year = turnout_rows.election_year
     where turnout_rows.election_year = ${year}
       and (${state ?? null}::text is null or turnout_rows.state_code = ${state ?? null})
       and turnout_rows.jurisdiction_tag like 'county:%'

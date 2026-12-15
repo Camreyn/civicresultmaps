@@ -20,7 +20,7 @@ export function listAllReviewRows(input: Scope & { includeMetrics?: boolean }) {
 export function listAllTurnoutRows(input: Scope) {
   return complete(page => listTurnoutRows({ ...input, ...page }));
 }
-export function listAllHistoricalRows(input: { state: string; year?: number; includeMetrics?: boolean }) {
+export function listAllHistoricalRows(input: { state: string; year?: number; includeMetrics?: boolean; includeVerification?: boolean }) {
   return complete(page => listHistoricalResultRows({ ...input, ...page }));
 }
 export function listAllEquipmentRows(input: Scope) {
