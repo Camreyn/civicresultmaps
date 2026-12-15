@@ -2,7 +2,6 @@
 
 import {
   AlertTriangle,
-  Check,
   ChevronLeft,
   ChevronRight,
   Download,
@@ -10,9 +9,9 @@ import {
   LoaderCircle,
   RefreshCw,
   Search,
-  Share2,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ResultSharing } from "../result-sharing";
 import { usStateOptions } from "@/lib/us-states";
 import { readComparison, type ComparisonData, type ComparisonRow, type ElectionSnapshot } from "./comparison-response";
 import styles from "./compare.module.css";
@@ -328,7 +327,6 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
   const [geometryRetry, setGeometryRetry] = useState(0);
   const [selectedFips, setSelectedFips] = useState<string | null>(initialFips);
   const [focusedFips, setFocusedFips] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
   const pathRefs = useRef(new Map<string, SVGPathElement>());
 
   useEffect(() => {
@@ -428,7 +426,6 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
     setPage(1);
     setSelectedFips(null);
     setFocusedFips(null);
-    setCopied(false);
     setRefreshKey(key => key + 1);
   }
 
@@ -471,16 +468,6 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
       setOrder(column === "county" || column === "state" || column === "direction" ? "asc" : "desc");
     }
     setPage(1);
-  }
-
-  async function copyShareLink() {
-    try {
-      await navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setCopied(false);
-    }
   }
 
   function moveMapFocus(fips: string, change: number) {
@@ -557,10 +544,7 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
           </span>
         </label>
         <div className={styles.controlActions}>
-          <button onClick={copyShareLink} type="button">
-            {copied ? <Check aria-hidden size={15} /> : <Share2 aria-hidden size={15} />}
-            {copied ? "Copied" : "Share view"}
-          </button>
+          <ResultSharing href={`/compare?${viewQuery}`} />
           {data ? (
             <a href={csvUrl} download><Download aria-hidden size={15} />Export CSV</a>
           ) : (
@@ -725,6 +709,20 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
                       {selectedRow.confidence} confidence
                     </span>
                     {selectedRow.caveat ? <p>{selectedRow.caveat}</p> : null}
+                    <ResultSharing
+                      href={`/compare?${viewQuery}`}
+                      revision={data.dataRevision}
+                      results={[selectedRow.from, selectedRow.to].map(snapshot => ({
+                        jurisdiction: selectedRow.county, state: selectedRow.state, identifier: "FIPS " + selectedRow.fips,
+                        contest: "President", year: snapshot.year, total: snapshot.totalVotes,
+                        votes: { [snapshot.demCandidate]: snapshot.demVotes, [snapshot.repCandidate]: snapshot.repVotes, Other: snapshot.otherVotes },
+                        source: {
+                          id: snapshot.sourceId,
+                          ...(snapshot.sourceIndex === undefined ? {} : data.sources[snapshot.sourceIndex]),
+                        },
+                        note: selectedRow.caveat ?? undefined,
+                      }))}
+                    />
                   </>
                 ) : (
                   <>

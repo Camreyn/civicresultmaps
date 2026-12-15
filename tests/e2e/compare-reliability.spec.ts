@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { prepareWorkspacePage } from "./workspace-page";
 import {
-  compactComparisonRow,
+  compactComparisonPage,
   makeNationalCountySnapshot,
   nationalCountyComparisonsToCsv,
   type NationalCountyComparisonRow,
@@ -16,12 +16,12 @@ const county: NationalCountyComparisonRow = {
   confidence: "exact", direction: "blue_to_red", aliases: [], caveat: null,
   from: makeNationalCountySnapshot({
     year: 2020, demVotes: 60, repVotes: 40, totalVotes: 100, otherVotes: 0,
-    confidence: "exact", sourceId: "fixture-2020",
+    confidence: "exact", sourceId: "fixture-2020", sourceAuthority: "Test 2020", sourceUrl: "https://example.org/2020.pdf",
     turnout: { ballotsCast: 112, registeredVoters: 140, turnoutPct: 80, denominatorNote: "Registered voters" },
   }),
   to: makeNationalCountySnapshot({
     year: 2024, demVotes: 45, repVotes: 55, totalVotes: 100, otherVotes: 0,
-    confidence: "exact", sourceId: "fixture-2024",
+    confidence: "exact", sourceId: "fixture-2024", sourceAuthority: "Test 2024", sourceUrl: "https://example.org/2024.pdf",
   }),
   marginSwingPct: -30, totalVoteChange: 0, totalVoteChangePct: 0,
   turnoutBallotsChange: null, turnoutBallotsChangePct: null,
@@ -30,9 +30,11 @@ const county: NationalCountyComparisonRow = {
 function result(url: URL, rows = [county]) {
   const { searchParams } = url;
   const state = searchParams.get("state");
+  const { data, sources } = compactComparisonPage(rows);
   return {
-    data: rows.map(compactComparisonRow),
+    data,
     meta: {
+      sources, dataRevision: "public:9",
       filters: { ...Object.fromEntries(searchParams), state },
       pagination: { hasMore: false, offset: 0, returned: rows.length, total: rows.length },
       summary: {
@@ -53,6 +55,8 @@ test("Compare accepts the application API and exports the same filtered row coun
   ]);
   expect(response.ok()).toBe(true);
   const { data, meta } = await response.json();
+  expect(meta.dataRevision).toBe("seed-data");
+  expect(meta.sources).toEqual([]);
   expect(meta.filters).toMatchObject({ state: "WI", direction: "no_flip", view: "compact" });
   const summary = page.getByRole("region", { name: "Comparison summary" });
   await expect(summary.locator("strong").first()).toHaveText(meta.summary.matchedCount.toLocaleString("en-US"));
@@ -168,7 +172,7 @@ test("geometry failure and retry leave the current comparison and download avail
     ...county, direction: "no_flip", marginSwingPct: -10,
     from: makeNationalCountySnapshot({
       year: 2020, demVotes: 50, repVotes: 50, totalVotes: 100, otherVotes: 0,
-      confidence: "exact", sourceId: "fixture-2020",
+      confidence: "exact", sourceId: "fixture-2020", sourceAuthority: "Test 2020", sourceUrl: "https://example.org/2020.pdf",
     }),
   };
   let dataRequests = 0;
@@ -199,4 +203,27 @@ test("county profile restores the Compare selection and filter context even with
     fips: "55025", state: "WI", from: "2016", to: "2020", direction: "no_flip",
     sort: "county", order: "asc", pageSize: "25", q: "Dane",
   });
+});
+
+test("Compare citation preserves both original documents and the selected filtered view", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+  await page.route("**/api/flips?*", route => route.fulfill({ json: result(new URL(route.request().url())) }));
+  await page.goto("/compare?from=2020&to=2024&state=WI&fips=55025&sort=county&q=Dane&extra=ignored");
+  await page.getByRole("button", { name: "Copy citation" }).click();
+  const field = page.getByLabel("Text to copy");
+  await expect(field).toBeVisible();
+  const citation = await field.inputValue();
+  for (const year of [2020, 2024]) {
+    expect(citation).toContain(year + " President");
+    expect(citation).toContain("Test " + year);
+    expect(citation).toContain("https://example.org/" + year + ".pdf");
+  }
+  expect(citation).toContain("Data revision: public:9");
+  const url = new URL(citation.split("View: ")[1]);
+  expect(Object.fromEntries(url.searchParams)).toMatchObject({
+    state: "WI", fips: "55025", from: "2020", to: "2024", sort: "county", q: "Dane",
+  });
+  expect(url.searchParams.has("extra")).toBe(false);
+  await page.goto(url.href);
+  await expect(page.locator('aside[aria-live="polite"]')).toContainText("Dane County");
 });

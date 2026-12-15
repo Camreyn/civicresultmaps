@@ -1,0 +1,71 @@
+.share {
+  color: var(--muted);
+  display: grid;
+  font-size: 12px;
+  gap: 7px;
+  grid-template-columns: minmax(0, 1fr);
+  line-height: 1.5;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.actions button {
+  align-items: center;
+  background: var(--panel-strong);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--foreground);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-weight: 700;
+  gap: 6px;
+  min-height: 36px;
+  padding: 6px 10px;
+}
+
+.actions button:hover,
+.actions button:focus-visible {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.share summary {
+  color: var(--accent);
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.share details a {
+  color: var(--accent);
+  display: block;
+  text-decoration: underline;
+}
+
+.share details p {
+  margin: 8px 0;
+}
+
+.share pre,
+.share textarea {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--foreground);
+  font: inherit;
+  margin: 0;
+  padding: 10px;
+  white-space: pre-wrap;
+  width: 100%;
+}
+
+.share [role="status"]:empty {
+  display: none;
+}

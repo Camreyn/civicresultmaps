@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   Vote,
 } from "lucide-react";
+import { ResultSharing } from "@/app/result-sharing";
 import { GlobalCountySearch } from "@/app/global-county-search";
 import { findCanonicalCountyByFips } from "@/lib/county-search";
 import { countyByTag } from "@/lib/seo-geography";
@@ -198,7 +199,7 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
               </thead>
               <tbody>
                 {profile.history.map((row) => (
-                  <tr key={row.year}>
+                  <tr key={row.year} id={`result-${row.year}`}>
                     <th scope="row">
                       {row.available ? <a className={styles.sourceLink} href={workspaceNavigationHref({ ...map, year: row.year })}>
                         {row.year} <MapPinned aria-label="Open map" size={14} />
@@ -222,8 +223,20 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
                       ) : <span className={styles.muted}>{row.totalVotes === 0 ? "No votes reported" : "Winner unavailable"}</span>}
                     </td>
                     <td><ConfidenceBadge confidence={row.confidence} /></td>
-                    <td>
+                    <td className={styles.resultSource}>
                       {row.source ? <SourceLink source={row.source} /> : <span className={styles.muted}>Unavailable</span>}
+                      {row.available && (
+                        <ResultSharing
+                          href={`/county/${profile.fips}#result-${row.year}`}
+                          revision={profile.dataRevision}
+                          results={[{
+                            jurisdiction: profile.displayName, state: profile.state, identifier: "FIPS " + profile.fips,
+                            contest: "President", year: row.year, total: row.totalVotes,
+                            votes: { [row.candidateLabels.dem]: row.demVotes, [row.candidateLabels.rep]: row.repVotes, Other: row.otherVotes },
+                            source: row.source ?? {}, note: row.caveats.join(" "),
+                          }]}
+                        />
+                      )}
                     </td>
                   </tr>
                 ))}

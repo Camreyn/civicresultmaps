@@ -516,6 +516,34 @@ export function compactComparisonRow(row: NationalCountyComparisonRow) {
   };
 }
 
+export type ComparisonSource = { authority: string | null; sourceUrl: string | null };
+
+// Keep the compact national view small. A reused source ID alone does not
+// identify a document across years and states.
+export function compactComparisonPage(rows: NationalCountyComparisonRow[]) {
+  const sources: ComparisonSource[] = [];
+  const indices = new Map<string, number>();
+  function index({ sourceAuthority: authority, sourceUrl }: NationalCountyElectionSnapshot) {
+    const key = JSON.stringify([authority, sourceUrl]);
+    const found = indices.get(key);
+    if (found !== undefined) return found;
+    const next = sources.length;
+    sources.push({ authority, sourceUrl });
+    indices.set(key, next);
+    return next;
+  }
+
+  const data = rows.map(row => {
+    const compact = compactComparisonRow(row);
+    return {
+      ...compact,
+      from: { ...compact.from, sourceIndex: index(row.from) },
+      to: { ...compact.to, sourceIndex: index(row.to) },
+    };
+  });
+  return { data, sources };
+}
+
 function csvCell(value: unknown) {
   if (value == null) return "";
   const text = String(value);

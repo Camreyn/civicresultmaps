@@ -145,6 +145,7 @@ const HistoryCharts = dynamic(() => import("./workspace/history").then(mod => mo
 const noHistory: HistoricalResultRowSummary[] = [];
 
 type WorkspaceTabsProps = {
+  dataRevision: string;
   countyVoteRaces: import("@/lib/county-vote-races").CountyVoteRace[];
   adminSourceStatus: AdminSourceStatusSummary | undefined;
   browserRCalculationsEnabled: boolean;
@@ -273,6 +274,7 @@ export function WorkspaceTabs({
   electronicIntegrityRequests,
   sourceRecordsRequests,
   electionYear,
+  dataRevision,
   historicalBroadSignalWarning,
   coverage,
   countyLabel,
@@ -974,7 +976,7 @@ export function WorkspaceTabs({
     ],
   );
   const loadFiles = async () => (await import("./workspace/exports")).workspaceExportFiles({
-    electionYear,
+    dataRevision, electionYear,
     selectedStateCode, stateName, results, indicators, indicatorsEvaluated, reviewRows, turnoutRows, historicalRows, sources,
     coverage, voteMethodRows, equipmentRows, dataNoteSections, equipmentDiagnostics, selectedCompleteness,
     selectedImportRuns, latestRun, flaggedAreaCount, flaggedCountyCount, indicatorTypes,
@@ -1158,6 +1160,7 @@ export function WorkspaceTabs({
           <div className="content-grid">
             {captureProduction("results-map", (<div {...layoutSectionProps(layoutManifest, "map", "results-map")}>
             <ResultsExplorer
+              dataRevision={dataRevision}
               countyVoteRaces={countyVoteRaces}
               countyLabel={countyLabel}
               electionYear={electionYear}
@@ -2836,6 +2839,10 @@ export function WorkspaceTabs({
                 <Download aria-hidden size={16} />
                 Review Packet ZIP (All Files ZIP)
               </button>
+              <p className="export-availability-note">
+                Data revision: <code>{dataRevision}</code>{dataRevision === "seed-data" ? " · Sample data" : ""}.
+                Compare this ID with a citation before checking a result.
+              </p>
             </div>))}
             {captureProduction("review-packet", (<div className="export-summary-grid" {...layoutSectionProps(layoutManifest, "exports", "review-packet")}>
               <article>

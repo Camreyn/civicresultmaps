@@ -414,6 +414,7 @@ export function buildOpenApiDocument() {
             confidence: { $ref: "#/components/schemas/ConfidenceLevel" },
             caveat: { type: ["string", "null"] },
             sourceId: { type: "string" },
+            sourceIndex: { type: "integer", minimum: 0, description: "Compact view only: zero-based index into meta.sources for this election." },
             sourceAuthority: { type: ["string", "null"] },
             sourceConfidence: { type: ["string", "null"] },
             sourceUrl: { type: ["string", "null"], format: "uri" },
@@ -458,6 +459,16 @@ export function buildOpenApiDocument() {
                   type: "object",
                   required: ["coverage", "filters", "pagination", "summary"],
                   properties: {
+                    sources: {
+                      type: "array", description: "Compact view only. Distinct source references for this response page.",
+                      items: {
+                        type: "object", required: ["authority", "sourceUrl"],
+                        properties: {
+                          authority: { type: ["string", "null"] },
+                          sourceUrl: { type: ["string", "null"] },
+                        },
+                      },
+                    },
                     coverage: { type: "object", additionalProperties: true },
                     filters: { type: "object", additionalProperties: true },
                     pagination: {
@@ -625,6 +636,7 @@ export function buildOpenApiDocument() {
             "sources", "confidence", "caveats",
           ],
           properties: {
+            dataRevision: { type: "string", description: "Revision covering the county profile and its history; seed-data denotes a sample." },
             state: { type: "string", pattern: "^[A-Z]{2}$" },
             stateName: { type: "string" },
             fips: { type: "string", pattern: "^[0-9]{5}$" },
