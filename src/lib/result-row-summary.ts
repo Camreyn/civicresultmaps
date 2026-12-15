@@ -108,6 +108,11 @@ export function resultOutcomeDescription(result: ResultRow | null) {
   return result!.winner + " by " + result!.marginPct.toFixed(2) + "%";
 }
 
+export function hasReportedMargin(result: ResultRow) {
+  return result.resultStatus !== "candidate_detail_suppressed" && result.totalVotes > 0 &&
+    Boolean(result.winner) && result.winner !== "Winner unavailable";
+}
+
 export function resultWinnerLabel(result: ResultRow) {
   const kind = resultOutcomeKind(result);
   if (kind === "no_votes") {

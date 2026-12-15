@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { resultCountyFips } from "@/lib/county-navigation";
 import { MapPin } from "lucide-react";
 import { GlobalCountySearch } from "./global-county-search";
 import { NationalOverview } from "./national-overview";
@@ -118,15 +119,10 @@ export default async function Home({ searchParams }: HomeProps) {
     securityIncidents, adminSourceStatuses, electronicIntegrityArtifacts, electronicIntegrityRequests, sourceRecordsRequests,
   } = loaded;
   const { results, summary: { totalVotes, candidateTotals } } = resultBundle;
-  const availableResultFips = new Set(results.flatMap((row) => {
-    const taggedFips = row.jurisdictionTag?.match(/^county:(\d{5})$/)?.[1];
-    const codeFips = row.level === "county" && /^\d{5}$/.test(row.jurisdictionCode)
-      ? row.jurisdictionCode
-      : undefined;
-    const fips = taggedFips ?? codeFips;
-    return fips ? [fips] : [];
-  }));
-  const validatedInitialFips = initialFips && availableResultFips.has(initialFips)
+  const validatedInitialFips = initialFips && (
+    results.some(row => resultCountyFips(row) === initialFips)
+    || (initialMapMode === "votes-3d" && countyByTag(`county:${initialFips}`)?.state === selectedState)
+  )
     ? initialFips
     : undefined;
   const resultLevelLabel =

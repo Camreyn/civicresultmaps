@@ -187,3 +187,16 @@ test("geometry failure and retry leave the current comparison and download avail
   await expect(page.locator("tbody")).toContainText("Tie in 2020");
   expect(dataRequests).toBe(1);
 });
+
+test("county profile restores the Compare selection and filter context even without a match", async ({ page }) => {
+  await page.goto("/compare?from=2016&to=2020&state=WI&direction=no_flip&sort=county&order=asc&pageSize=25&q=Dane&fips=55025");
+  await page.getByRole("link", { name: "Open county profile" }).click();
+  await expect(page).toHaveURL(/\/county\/55025\?/);
+  await page.getByRole("link", { name: "Back to comparison" }).first().click();
+  await expect(page.getByLabel("Search county name or FIPS")).toHaveValue("Dane");
+  await expect(page.locator('aside[aria-live="polite"]')).toContainText("FIPS 55025");
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({
+    fips: "55025", state: "WI", from: "2016", to: "2020", direction: "no_flip",
+    sort: "county", order: "asc", pageSize: "25", q: "Dane",
+  });
+});

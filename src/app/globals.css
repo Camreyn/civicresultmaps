@@ -2239,6 +2239,14 @@ input {
   opacity: 0.45;
 }
 
+
+.map-readout a {
+  color: var(--accent);
+  font-size: 12px;
+  justify-self: start;
+  text-decoration: underline;
+}
+
 .map-readout {
   display: grid;
   gap: 3px;
@@ -2638,6 +2646,7 @@ input {
   line-height: 1.45;
 }
 
+.drawer-profile-link,
 .drawer-source a {
   align-items: center;
   color: var(--accent);

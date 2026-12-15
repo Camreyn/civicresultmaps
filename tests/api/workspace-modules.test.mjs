@@ -3,6 +3,8 @@ import test from "node:test";
 import { filterResults, indexResultIndicators, outcomeText } from "../../src/app/results/table-model.ts";
 import { possibleFlagBenefit, reviewRowIsVoteShareOnly } from "../../src/app/results/review-direction.ts";
 import { workspaceExportFiles } from "../../src/app/workspace/exports.ts";
+import { countyFill } from "../../src/lib/workspace-map-paint.ts";
+import { PRIVACY_SUPPRESSED_TOTAL_LABEL } from "../../src/lib/result-row-summary.ts";
 import { summarizeVoteMethods } from "../../src/lib/vote-method-summary.ts";
 import { buildDataNoteSections } from "../../src/app/workspace/data-notes.ts";
 import { buildTicketSplitSummary } from "../../src/app/workspace/review.ts";
@@ -105,7 +107,7 @@ test("tour steps never navigate to a tab hidden by the active layout", () => {
 
 function exportInput() {
   return {
-    selectedStateCode: "WI", stateName: "Wisconsin", results: [county], indicators: [], sources: [],
+    selectedStateCode: "WI", stateName: "Wisconsin", results: [county], indicators: [], indicatorsEvaluated: false, sources: [],
     reviewRows: [], historicalRows: [], equipmentRows: [], turnoutRows: [], voteMethodRows: [],
     coverage: null, selectedImportRuns: [], equipmentDiagnostics: [], dataNoteSections: [],
     flaggedAreaCount: 0, flaggedCountyCount: 0, indicatorTypes: [],
@@ -185,4 +187,40 @@ test("ZIP uses all nine standalone CSV builders and preserves missing splits and
   assert.equal(manifest.coverageStatus, "unavailable");
   assert.deepEqual(manifest.missingDataChecklist, [note]);
   assert.match(await zip.file("SUMMARY.md").async("string"), /review prompts only/);
+});
+
+test("reported zeros, a suppressed total, a tie and named write-ins keep their meaning in map and exports", async () => {
+  const suppressed = { ...county, jurisdictionName: "Suppressed", resultStatus: "candidate_detail_suppressed",
+    winner: "", marginVotes: 0, marginPct: 0, votes: { [PRIVACY_SUPPRESSED_TOTAL_LABEL]: 100 } };
+  const zero = { ...county, jurisdictionName: "Zero", totalVotes: 0, votes: { Harris: 0, Trump: 0 }, winner: "", marginVotes: 0, marginPct: 0 };
+  const tie = { ...county, jurisdictionName: "Tie", votes: { Harris: 45, Trump: 45, Other: 8, "Write-in": 2 },
+    winner: "Tie", marginVotes: 0, marginPct: 0 };
+  assert.equal(outcomeText(suppressed), "Candidate detail suppressed");
+  assert.equal(outcomeText(zero), "No votes reported");
+  assert.equal(outcomeText(tie), "Tie");
+  for (const row of [suppressed, zero, { ...county, winner: "Winner unavailable" }]) {
+    assert.equal(countyFill(row, "margin", 100), countyFill(undefined, "margin", 100));
+  }
+  assert.notEqual(countyFill(suppressed, "volume", 100), countyFill(undefined, "volume", 100));
+  const files = workspaceExportFiles({ ...exportInput(), results: [suppressed, zero, tie] });
+  const csv = files.csv["results.csv"]();
+  assert.deepEqual(csv.trimEnd().split("\r\n").slice(1), [
+    '"Suppressed","Candidate detail suppressed","","","","100","","","fixture"',
+    '"Zero","No votes reported","0","0","","0","","","fixture"',
+    '"Tie","Tie","45","45","10","100","0","0","fixture"',
+  ]);
+  const zip = await files.reviewPackage();
+  assert.equal(await zip.file("results.csv").async("string"), csv);
+});
+
+test("review packets distinguish no indicators from a review that was never evaluated", async () => {
+  for (const evaluated of [false, true]) {
+    const zip = await workspaceExportFiles({ ...exportInput(), indicatorsEvaluated: evaluated }).reviewPackage();
+    const manifest = JSON.parse(await zip.file("review-packet-manifest.json").async("string"));
+    const summary = JSON.parse(await zip.file("indicator-summary.json").async("string"));
+    assert.deepEqual(summary, manifest.indicatorSummary);
+    const count = evaluated ? 0 : null;
+    assert.deepEqual(summary, { evaluated, indicatorCount: count, flaggedAreas: count, flaggedCountyCount: count, indicatorTypes: [] });
+    assert.ok((await zip.file("SUMMARY.md").async("string")).includes("Advisory indicators: " + (count ?? "Not evaluated")));
+  }
 });

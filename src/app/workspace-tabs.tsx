@@ -518,6 +518,11 @@ export function WorkspaceTabs({
     [indicators],
   );
 
+  const advisoryCount = (count: number) => indicatorsEvaluated ? count.toLocaleString() : "Not evaluated";
+  const highestSeverity = indicators.reduce<number | null>(
+    (highest, indicator) => highest === null ? indicator.severity : Math.max(highest, indicator.severity), null,
+  );
+
   const groupedIndicatorCounts = useMemo(() => {
     const counts = new Map<string, number>();
     for (const indicator of indicators) {
@@ -926,7 +931,7 @@ export function WorkspaceTabs({
       passed: Boolean(coverage?.capabilities.map && selectedCompleteness?.mapGeometrySourceCount),
     },
     {
-      detail: `${reviewRows.length.toLocaleString()} review rows, ${indicators.length.toLocaleString()} advisory indicators`,
+      detail: `${reviewRows.length.toLocaleString()} review rows, advisory indicators: ${advisoryCount(indicators.length)}`,
       label: "Review data",
       passed: reviewRows.length > 0,
     },
@@ -970,7 +975,7 @@ export function WorkspaceTabs({
   );
   const loadFiles = async () => (await import("./workspace/exports")).workspaceExportFiles({
     electionYear,
-    selectedStateCode, stateName, results, indicators, reviewRows, turnoutRows, historicalRows, sources,
+    selectedStateCode, stateName, results, indicators, indicatorsEvaluated, reviewRows, turnoutRows, historicalRows, sources,
     coverage, voteMethodRows, equipmentRows, dataNoteSections, equipmentDiagnostics, selectedCompleteness,
     selectedImportRuns, latestRun, flaggedAreaCount, flaggedCountyCount, indicatorTypes,
     dataIssueUrl, recordsResponseUrl, reviewIssueUrl, sourceRecordsResponseUrl,
@@ -1286,7 +1291,9 @@ export function WorkspaceTabs({
             <div className="panel-header review-center-header">
               <div>
                 <h2>Review Center</h2>
-                <span>{countyIndicators.length} county indicators and {indicators.length} total advisory indicators for {stateName}</span>
+                <span>{indicatorsEvaluated
+                  ? `${countyIndicators.length} county indicators and ${indicators.length} total advisory indicators for ${stateName}`
+                  : `Advisory indicators not evaluated for ${stateName}.`}</span>
               </div>
               <div className="header-actions">
                 <Eli5>
@@ -1344,19 +1351,19 @@ export function WorkspaceTabs({
             <div className="review-summary-grid">
               <article>
                 <span>Flagged counties</span>
-                <strong>{flaggedCountyCount}</strong>
+                <strong>{advisoryCount(flaggedCountyCount)}</strong>
               </article>
               <article>
                 <span>Flagged areas</span>
-                <strong>{flaggedAreaCount}</strong>
+                <strong>{advisoryCount(flaggedAreaCount)}</strong>
               </article>
               <article>
                 <span>Indicators</span>
-                <strong>{indicators.length}</strong>
+                <strong>{advisoryCount(indicators.length)}</strong>
               </article>
               <article>
                 <span>Highest severity</span>
-                <strong>{indicators[0]?.severity.toFixed(2) ?? "0.00"}</strong>
+                <strong>{indicatorsEvaluated ? highestSeverity?.toFixed(2) ?? "Unavailable" : "Not evaluated"}</strong>
               </article>
             </div>
                 <div className="review-overview-grid">
@@ -1379,7 +1386,7 @@ export function WorkspaceTabs({
                   <article className="review-overview-card">
                     <div>
                       <span className="section-label">Top advisory flags</span>
-                      <strong>{topIndicators.length ? "Review these first" : "No current advisory flags"}</strong>
+                      <strong>{topIndicators.length ? "Review these first" : indicatorsEvaluated ? "No current advisory flags" : "Not evaluated"}</strong>
                     </div>
                     {topIndicators.length ? (
                       <div className="review-overview-list">
@@ -1392,7 +1399,7 @@ export function WorkspaceTabs({
                         ))}
                       </div>
                     ) : (
-                      <p>No advisory indicators crossed the current thresholds. Check Evidence Tools for coverage gaps.</p>
+                      <p>{indicatorsEvaluated ? "No advisory indicators crossed the current thresholds." : "Advisory indicators were not evaluated."} Check Evidence Tools for coverage gaps.</p>
                     )}
                   </article>
                   <article className="review-overview-card">
@@ -1516,7 +1523,7 @@ export function WorkspaceTabs({
                 <section className="flag-explain-panel" data-tour="flag-explainability-panel" aria-label="Flag explainability panel">
                   <div>
                     <span className="section-label">Flag Explainability Panel</span>
-                    <strong>{flagExplanations.length ? "Why the top flags exist" : "No advisory flags to explain"}</strong>
+                    <strong>{flagExplanations.length ? "Why the top flags exist" : indicatorsEvaluated ? "No advisory flags to explain" : "Not evaluated"}</strong>
                   </div>
                   {flagExplanations.length ? (
                     <div className="flag-explain-list">
@@ -1566,7 +1573,7 @@ export function WorkspaceTabs({
                       ))}
                     </div>
                   ) : (
-                    <p>No advisory indicators crossed the current thresholds. If review rows are missing, use the readiness gaps above to prioritize collection.</p>
+                    <p>{indicatorsEvaluated ? "No advisory indicators crossed the current thresholds." : "Advisory indicators were not evaluated."} If review rows are missing, use the readiness gaps above to prioritize collection.</p>
                   )}
                 </section>
               </div>
@@ -2837,7 +2844,7 @@ export function WorkspaceTabs({
               </article>
               <article>
                 <span>Indicators</span>
-                <strong>{indicators.length}</strong>
+                <strong>{advisoryCount(indicators.length)}</strong>
               </article>
               <article>
                 <span>Sources</span>

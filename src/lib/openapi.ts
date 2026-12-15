@@ -632,7 +632,22 @@ export function buildOpenApiDocument() {
             displayName: { type: "string" },
             aliases: { type: "array", items: { type: "string" } },
             history: { type: "array", minItems: 3, maxItems: 3, items: { $ref: "#/components/schemas/CountyElectionHistory" } },
-            turnout: { type: "object", additionalProperties: true },
+            turnout: { type: "object", description: "2024 county turnout context.", additionalProperties: true },
+            turnoutHistory: {
+              type: "array", description: "County turnout by election, including unavailable years and denominator caveats.",
+              items: {
+                type: "object", required: ["year", "available", "ballotsCast", "registeredVoters", "turnoutPct", "denominatorNotes", "warningRequired"],
+                properties: {
+                  year: { type: "integer", enum: [2016, 2020, 2024] },
+                  available: { type: "boolean" },
+                  ballotsCast: { type: ["integer", "null"] },
+                  registeredVoters: { type: ["integer", "null"] },
+                  turnoutPct: { type: ["number", "null"] },
+                  denominatorNotes: { type: "array", items: { type: "string" } },
+                  warningRequired: { type: "boolean" },
+                },
+              },
+            },
             equipment: { type: "array", items: { type: "object", additionalProperties: true } },
             voteMethods: { type: "array", items: { type: "object", additionalProperties: true } },
             advisoryIndicators: { type: "array", items: { type: "object", additionalProperties: true } },

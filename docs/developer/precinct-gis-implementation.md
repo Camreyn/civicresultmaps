@@ -1,5 +1,14 @@
 # Precinct GIS Implementation Program
 
+### 2026-12-14 - County profile navigation
+
+- County profiles may link to the existing pinned workspace detail only for a
+  matching county and election with a single eligible, published county-parent
+  layer. Exclude rehearsals, ambiguous events and House District parents.
+- The profile does not fetch polygons or infer local results. The workspace
+  still verifies parent delivery and joins after selection. A state layer does
+  not guarantee a result for every reporting unit. No release gate changes.
+
 ### 2026-12-13 - North Carolina local 2026 review reader
 
 - Keep the 2026 precinct rehearsal local and opt-in. The reader and route do
