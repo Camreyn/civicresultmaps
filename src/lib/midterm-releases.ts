@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { reconcileSnapshot, resultSnapshot } from "./midterm-results.ts";
 import { usStateOptions } from "./us-states.ts";
 
 export const midtermEvent = { id: "2026-11-03-general", date: "2026-11-03", year: 2026, type: "general" } as const;
@@ -48,6 +49,10 @@ const releaseSchema = z.object({
   correctionNote: text.nullable(),
   coverageNote: text,
   sourceRevisions: z.array(sourceRevision).min(1),
+  results: resultSnapshot.extend({
+    approvalEvidenceUrl: publicUrl,
+    approvedAt: timestamp,
+  }).optional(),
   publicationEligible: z.literal(true),
 }).strict();
 
@@ -63,6 +68,7 @@ export function readMidtermReleases(input: unknown) {
   const { releases } = catalogSchema.parse(input);
   const ids = new Set<string>();
   const heads = new Map<string, Release>();
+  let resultScope: string | undefined;
   for (const release of releases) {
     if (ids.has(release.id)) throw new Error("Duplicate 2026 release identifier");
     ids.add(release.id);
@@ -70,6 +76,20 @@ export function readMidtermReleases(input: unknown) {
       throw new Error("Certification requires explicit evidence for this release only");
     }
     const scope = JSON.stringify([release.state, release.contestId, release.reportingGrain]);
+    const { results } = release;
+    if (results) {
+      if (resultScope && scope !== resultScope) throw new Error("Only one result scope is enabled for the pilot");
+      resultScope = scope;
+      const source = release.sourceRevisions.find(item => item.sourceId === results.sourceId);
+      if (results.releaseId !== release.id || source?.sourceSha256 !== results.sourceSha256) {
+        throw new Error("Results must reference this exact release and source revision");
+      }
+      if (results.approvedAt < source.retrievedAt || results.approvedAt < release.statusCheckedAt ||
+          results.approvedAt > release.publishedAt) {
+        throw new Error("Result approval must follow source and status review and precede publication");
+      }
+      reconcileSnapshot(results);
+    }
     const previous = heads.get(scope);
     if (release.supersedes !== (previous?.id ?? null)) throw new Error("Expected the previous release in this scope");
     if (release.correctionNote && !previous) throw new Error("A correction needs a preceding release");
