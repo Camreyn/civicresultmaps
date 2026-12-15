@@ -40,6 +40,7 @@ export type ResultRow = {
   winnerParty?: "dem" | "rep";
   sourceId: string;
   resultStatus?: "candidate_detail_suppressed";
+  sourceLocation?: string;
   reportedRegistration?: number;
   reportedTurnout?: number;
 };

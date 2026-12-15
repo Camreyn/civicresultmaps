@@ -11,7 +11,8 @@ import {
   nationalCountyComparisonsToCsv,
 } from "../../src/lib/national-county-comparison.ts";
 
-import { readComparison } from "../../src/app/compare/comparison-response.ts";
+import { comparisonCitations, readComparison } from "../../src/app/compare/comparison-response.ts";
+import { comparisonSteps, turnoutStep, voteSteps } from "../../src/lib/result-verification.ts";
 import { pinnedComparisons, pinsCsv } from "../../src/app/compare/pinned-comparison.ts";
 import { countyPins } from "../../src/lib/county-pins.ts";
 import { countyReadiness, coverageSelection, coverageUrl } from "../../src/lib/county-readiness.ts";
@@ -427,6 +428,8 @@ test("Compare rejects malformed, mismatched or incomplete responses instead of i
     payload => { payload.meta.sources = [{ authority: {}, sourceUrl: null }]; },
     payload => { payload.meta.dataRevision = {}; },
     payload => { payload.data[0].from.sourceIndex = 0; },
+    payload => { payload.data[0].to.turnout.sourceIndex = 0; },
+    payload => { payload.data[0].to.sourceLocation = { row: 2 }; },
     payload => { payload.data[0].from.sourceId = {}; },
     payload => { payload.data[0].from.year = 2016; },
     payload => { payload.data[0].to.totalVotes = null; },
@@ -438,6 +441,54 @@ test("Compare rejects malformed, mismatched or incomplete responses instead of i
     modify(payload);
     assert.throws(() => readComparison(payload, params), /incomplete or inconsistent/);
   }
+});
+
+test("verification reproduces Compare's four-place rounding before swing, not percent change", () => {
+  const ref = references[0];
+  const result = buildNationalCountyComparison({
+    references: [ref],
+    from: dataset(2020, [{ ...ref, snapshot: snapshot(2020, 1, 20) }]),
+    to: dataset(2024, [{ ...ref, snapshot: snapshot(2024, 1, 138) }]),
+  });
+  const [row] = result.rows;
+  const [a, b] = comparisonCitations(row, []);
+  const start = voteSteps(a, true), end = voteSteps(b, true);
+  assert.equal(start.margin, row.from.demMarginPct);
+  assert.equal(end.margin, row.to.demMarginPct);
+  assert.equal(row.marginSwingPct, -8.085);
+  const [swing, votes, turnout] = comparisonSteps(a, b, start.margin, end.margin);
+  assert.equal(swing.formula, "−98.5612 − (−90.4762) = −8.0850 pp");
+  assert.equal(swing.label, "Swing · 8.09 pp toward R");
+  assert.equal(votes.formula, "(139 − 21) ÷ 21 × 100 ≈ +561.9%");
+  assert.match(turnout.formula, /not comparable/);
+  assert.deepEqual(comparisonSteps(a, { ...b, identifier: "FIPS 99999" }, start.margin, end.margin), []);
+});
+
+test("turnout uses its own document, denominator and recorded rates without scattering URLs across compact rows", () => {
+  const { rows, payload, params } = comparisonFixture();
+  const pair = rows[0];
+  const turnout = { ...pair.to.turnout, level: "county", warningRequired: false, sourceUrl: "https://example.org/turnout" };
+  pair.from.turnout = { ...turnout, ballotsCast: 0, turnoutPct: 0 };
+  pair.to.turnout = turnout;
+  pair.from.sourceLocation = "Sheet A · Row 17";
+  pair.from.sourceUrl = "https://example.org/result";
+  const { data, sources } = compactComparisonPage(rows);
+  assert.equal(data[0].from.turnout.sourceIndex, data[0].to.turnout.sourceIndex);
+  assert.equal(data[0].from.turnout.sourceUrl, undefined);
+  const verified = readComparison({ data, meta: { ...payload.meta, sources } }, params);
+  const [a, b] = comparisonCitations(verified.rows[0], verified.sources);
+  assert.equal(a.sourceLocation, "Sheet A · Row 17");
+  assert.equal(b.sourceLocation, undefined);
+  assert.equal(a.turnoutUrl, turnout.sourceUrl);
+  assert.equal(a.source.sourceUrl, pair.from.sourceUrl);
+  assert.equal(b.source.sourceUrl, null);
+  assert.equal(turnoutStep(b.turnout).formula, "120 ÷ 150 × 100 ≈ 80.00%");
+  assert.equal(comparisonSteps(a, b, -100, 20).at(-1).formula, "80% − 0% ≈ +80.00 pp");
+  for (const change of [{ warningRequired: true }, { denominatorNote: "Active voters" }, { level: "town" }, { registeredVoters: 0 }]) {
+    const other = { ...b, turnout: { ...turnout, ...change } };
+    assert.match(comparisonSteps(a, other, -100, 20).at(-1).formula, /not comparable/);
+  }
+  assert.match(turnoutStep({ ...turnout, registeredVoters: 0 }).formula, /Cannot calculate/);
 });
 
 test("compact comparisons deduplicate documents without conflating reused IDs across years", () => {

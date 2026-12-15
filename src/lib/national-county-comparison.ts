@@ -1,5 +1,5 @@
 import { supportedPresidentialYears } from "./api-version.ts";
-import { calculateVotes } from "./election-calculations.ts";
+import { calculateVotes, roundComparison as round } from "./election-calculations.ts";
 import { presidentialCandidates, withheldCountyVotes } from "./state-year-results.ts";
 
 export const nationalComparisonYears = supportedPresidentialYears;
@@ -19,6 +19,8 @@ export type CanonicalCountyReference = {
 };
 
 export type CountyTurnoutSnapshot = {
+  sourceUrl?: string | null;
+  sourceIndex?: number;
   level?: string;
   warningRequired?: boolean;
   ballotsCast: number;
@@ -28,6 +30,7 @@ export type CountyTurnoutSnapshot = {
 };
 
 export type NationalCountyElectionSnapshot = {
+  sourceLocation?: string;
   candidateDetailSuppressed?: true;
   caveat: string | null;
   confidence: CountyDataConfidence;
@@ -139,11 +142,6 @@ const confidenceRank: Record<CountyDataConfidence, number> = {
   proxy: 3,
 };
 
-function round(value: number, digits = 4) {
-  const scale = 10 ** digits;
-  return Math.round((value + Number.EPSILON) * scale) / scale;
-}
-
 function percentage(numerator: number, denominator: number) {
   return denominator > 0 ? round((numerator / denominator) * 100) : null;
 }
@@ -180,6 +178,7 @@ export function dataConfidenceForPath(input: {
 }
 
 export function makeNationalCountySnapshot(raw: {
+  sourceLocation?: string;
   candidateDetailSuppressed?: true;
   caveat?: string | null;
   confidence: CountyDataConfidence;
@@ -217,6 +216,7 @@ export function makeNationalCountySnapshot(raw: {
     sourceAuthority: input.sourceAuthority?.trim() || null,
     sourceConfidence: input.sourceConfidence?.trim() || null,
     sourceId: input.sourceId,
+    ...(input.sourceLocation && { sourceLocation: input.sourceLocation }),
     sourceUrl: input.sourceUrl?.trim() || null,
     totalVotes: outcome?.total ?? null,
     turnout: input.turnout ?? null,
@@ -541,6 +541,7 @@ function compactSnapshot(snapshot: NationalCountyComparisonRow["from"]) {
     repSharePct: snapshot.repSharePct,
     repVotes: snapshot.repVotes,
     sourceId: snapshot.sourceId,
+    ...(snapshot.sourceLocation && { sourceLocation: snapshot.sourceLocation }),
     totalVotes: snapshot.totalVotes,
     turnout: snapshot.turnout,
     winner: snapshot.winner,
@@ -572,7 +573,7 @@ export type ComparisonSource = { authority: string | null; sourceUrl: string | n
 export function compactComparisonPage(rows: NationalCountyComparisonRow[]) {
   const sources: ComparisonSource[] = [];
   const indices = new Map<string, number>();
-  function index({ sourceAuthority: authority, sourceUrl }: NationalCountyElectionSnapshot) {
+  function index({ sourceAuthority: authority, sourceUrl }: Pick<NationalCountyElectionSnapshot, "sourceAuthority" | "sourceUrl">) {
     const key = JSON.stringify([authority, sourceUrl]);
     const found = indices.get(key);
     if (found !== undefined) return found;
@@ -582,12 +583,20 @@ export function compactComparisonPage(rows: NationalCountyComparisonRow[]) {
     return next;
   }
 
+  function withSources(snapshot: ReturnType<typeof compactSnapshot>, full: NationalCountyElectionSnapshot) {
+    const sourceIndex = index(full);
+    if (!snapshot.turnout?.sourceUrl) return { ...snapshot, sourceIndex };
+    const { sourceUrl, ...turnout } = snapshot.turnout;
+    return { ...snapshot, sourceIndex, turnout: {
+      ...turnout, sourceIndex: index({ sourceAuthority: null, sourceUrl }),
+    } };
+  }
   const data = rows.map(row => {
     const compact = compactComparisonRow(row);
     return {
       ...compact,
-      from: { ...compact.from, sourceIndex: index(row.from) },
-      to: { ...compact.to, sourceIndex: index(row.to) },
+      from: withSources(compact.from, row.from),
+      to: withSources(compact.to, row.to),
     };
   });
   return { data, sources };

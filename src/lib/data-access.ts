@@ -1,5 +1,6 @@
 import { getReadSql, hasReadableDatabase, rethrowReadErrorIfStrict } from "@/db/read-sql";
 import { readPublicDataRevision } from "@/db/public-data-revision";
+import { verificationMetrics } from "./source-location";
 import {
   guardedLocalGeographyMatchMethods,
   matchesPrecinctGeometryPublicationMetadata,
@@ -1207,6 +1208,7 @@ export async function listTurnoutRows(input: {
 
 export async function listHistoricalResultRows(input: {
   includeMetrics?: boolean;
+  includeVerification?: boolean;
   limit?: number;
   offset?: number;
   strict?: boolean;
@@ -1257,7 +1259,14 @@ export async function listHistoricalResultRows(input: {
             historical_result_rows.rep_votes as "repVotes",
             historical_result_rows.other_votes as "otherVotes",
             historical_result_rows.total_votes as "totalVotes",
-            case when ${Boolean(input.includeMetrics)} then historical_result_rows.metrics else '{}'::jsonb end as metrics,
+            case when ${Boolean(input.includeMetrics)} then historical_result_rows.metrics
+              when ${Boolean(input.includeVerification)} then jsonb_strip_nulls(jsonb_build_object(
+                'resultStatus', metrics->'resultStatus',
+                'sourcePage', coalesce(metrics->'sourcePage', metrics->'page'),
+                'sourceSheet', coalesce(metrics->'sourceSheet', metrics->'sheet', metrics->'sheetName'),
+                'sourceRow', coalesce(metrics->'sourceRow', metrics->'row'),
+                'cell', metrics->'cell'
+              )) else '{}'::jsonb end as metrics,
             source_documents.slug as "sourceDocumentSlug"
           from historical_result_rows
           left join source_documents on historical_result_rows.source_document_id = source_documents.id
@@ -1305,7 +1314,7 @@ export async function listHistoricalResultRows(input: {
     jurisdictionName: row.jurisdictionName,
     jurisdictionTag: row.jurisdictionTag ?? jurisdictionTagForRow({ state: row.state, jurisdictionCode: row.jurisdictionCode, jurisdictionName: row.jurisdictionName, level: row.sourceLevel }),
     localUnit: row.localUnit,
-    metrics: row.metrics as Record<string, unknown>,
+    metrics: input.includeVerification ? verificationMetrics(row.metrics) : row.metrics as Record<string, unknown>,
     otherVotes: row.otherVotes,
     repVotes: row.repVotes,
     rowMethod: row.rowMethod,

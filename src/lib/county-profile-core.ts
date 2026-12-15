@@ -9,6 +9,7 @@ import {
 } from "./jurisdiction-tags.ts";
 import { supportedPresidentialYears, type SupportedPresidentialYear } from "./api-version.ts";
 import { stateNameForCode } from "./us-states.ts";
+import { recordedSourceLocation } from "./source-location.ts";
 import { calculateVotes, isVoteCount, type VoteCounts } from "./election-calculations.ts";
 import {
   countyTurnoutEligible, historicalCountyEligible, historicalSourceId, presidentialCandidates, presidentialCounts, presidentialRows,
@@ -44,6 +45,7 @@ export type CountySourceReference = {
 };
 
 export type CountyElectionHistory = {
+  sourceLocation?: string;
   available: boolean;
   candidateDetailSuppressed?: true;
   candidateLabels: { dem: string; rep: string };
@@ -328,6 +330,7 @@ function historyForYear(input: CountyProfileBuildInput, year: CountyProfileYear)
     source,
     sourceLevel: row.sourceLevel,
     year,
+    sourceLocation: recordedSourceLocation(row.metrics),
   };
 }
 

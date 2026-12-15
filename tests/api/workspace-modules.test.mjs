@@ -7,6 +7,9 @@ import { citeMapRow, formatCitation, mapResultHref, resultSources, sharedUnit } 
 import { boundaryKeyIndex } from "../../src/lib/map-selection.ts";
 import { countyFill } from "../../src/lib/workspace-map-paint.ts";
 import { PRIVACY_SUPPRESSED_TOTAL_LABEL } from "../../src/lib/result-row-summary.ts";
+import { voteSteps } from "../../src/lib/result-verification.ts";
+import { recordedSourceLocation, verificationMetrics } from "../../src/lib/source-location.ts";
+import { historicalCountyRowsToResults } from "../../src/lib/state-year-results.ts";
 import { summarizeVoteMethods } from "../../src/lib/vote-method-summary.ts";
 import { buildDataNoteSections } from "../../src/app/workspace/data-notes.ts";
 import { buildEvidenceReadinessDimensions, buildTicketSplitSummary } from "../../src/app/workspace/review.ts";
@@ -261,6 +264,38 @@ test("citations distinguish suppressed detail, unavailable counts, real zeros an
   assert.doesNotMatch(text, /private|Harris|Trump/);
   const missing = citeMapRow({ ...result, votes: { A: null, B: 0 }, totalVotes: null });
   assert.match(formatCitation([missing]), /Total votes: Unavailable; A: Unavailable; B: 0/);
+});
+
+test("verification shows actual counts but never divides by zero, ranks Other, or exposes withheld detail", () => {
+  const proof = fields => voteSteps(citeMapRow({ ...result, ...fields }), false).steps;
+  assert.equal(proof({})[0].formula, "60 ÷ 100 × 100 ≈ 60.00%");
+  assert.equal(proof({}).at(-1).formula, "(60 − 40) ÷ 100 × 100 ≈ 20.00 pp");
+  assert.match(proof({ totalVotes: 0 })[0].formula, /No votes/);
+  assert.match(proof({ votes: { Harris: 41, Other: 39 } })[0].formula, /incomplete/);
+  assert.match(proof({ votes: { Harris: 41, Trump: 39, Other: 10 } })[0].formula, /incomplete/);
+  assert.equal(proof({ votes: { Harris: 55, Trump: 35, Other: null } })[2].note, "Remainder check: 100 − 55 − 35 = 10.");
+  assert.match(proof({ votes: { Harris: 30, Trump: 30, Other: 40 } }).at(-1).label, /unavailable/);
+  assert.match(proof({ votes: { Harris: 100, Trump: 0 } })[1].formula, /0 ÷ 100 × 100 ≈ 0.00%/);
+  for (const fields of [{ votes: { [PRIVACY_SUPPRESSED_TOTAL_LABEL]: 100 } }, { resultStatus: "candidate_detail_suppressed" }]) {
+    assert.match(proof(fields)[0].formula, /withheld/);
+    assert.doesNotMatch(JSON.stringify(proof(fields)), /Harris|Trump|60 ÷/);
+  }
+});
+
+test("verification locations are explicit, row-scoped and never expose raw source records", () => {
+  const metrics = { page: 8, sheetName: "County totals", sourceRow: "17", cell: "D17", raw: "unrelated" };
+  assert.deepEqual(verificationMetrics(metrics), { page: "8", sheet: "County totals", row: "17", cell: "D17" });
+  assert.equal(recordedSourceLocation(metrics), "Page 8 · Sheet County totals · Row 17 · Cell D17");
+  assert.deepEqual(verificationMetrics({ sourcePage: "https://example.org", row: { raw: true },
+    sheet: "/local/path.xlsx", cell: "=A1", sourceRowCount: 123, sourceMetadata: { page: 1 } }), {});
+  assert.equal(recordedSourceLocation({ sourceRowCount: 99 }), undefined);
+  const [row] = historicalCountyRowsToResults([{ ...result, electionYear: 2020, sourceLevel: "county",
+    totalVotes: 100, demVotes: 60, repVotes: 40, otherVotes: 0, jurisdictionTag: "county:55001",
+    metrics: { ...metrics, resultStatus: "candidate_detail_suppressed" } }], 2020);
+  const citation = formatCitation([citeMapRow(row)]);
+  assert.match(citation, /Page 8 · Sheet County totals · Row 17 · Cell D17/);
+  assert.match(citation, /Total votes: 100/);
+  assert.doesNotMatch(citation, /unrelated|Biden:|Trump:/);
 });
 
 test("sharing restores map mode and unique reporting units without selecting a parent county", () => {

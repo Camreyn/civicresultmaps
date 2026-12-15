@@ -29,6 +29,8 @@ import {
   summarizeIndicatorScopes,
 } from "@/lib/indicator-presentation";
 import type { DataConfidence } from "@/lib/data-confidence";
+import { citeCountyYear, countyTurnoutInputs } from "@/lib/result-sharing";
+import { turnoutStep } from "@/lib/result-verification";
 import styles from "./county-profile.module.css";
 
 type CountyPageProps = {
@@ -236,16 +238,11 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
                     <td><ConfidenceBadge confidence={row.confidence} /></td>
                     <td className={styles.resultSource}>
                       {row.source ? <SourceLink source={row.source} /> : <span className={styles.muted}>Unavailable</span>}
-                      {row.available && (
+                      {(row.available || row.candidateDetailSuppressed) && (
                         <ResultSharing
                           href={`/county/${profile.fips}#result-${row.year}`}
                           revision={profile.dataRevision}
-                          results={[{
-                            jurisdiction: profile.displayName, state: profile.state, identifier: "FIPS " + profile.fips,
-                            contest: "President", year: row.year, total: row.totalVotes,
-                            votes: { [row.candidateLabels.dem]: row.demVotes, [row.candidateLabels.rep]: row.repVotes, Other: row.otherVotes },
-                            source: row.source ?? {}, note: row.caveats.join(" "),
-                          }]}
+                          results={[citeCountyYear(profile, row)]}
                         />
                       )}
                     </td>
@@ -272,6 +269,7 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
           <div className={styles.turnoutGrid}>
             {profile.turnoutHistory.map(row => {
               const delta = turnoutChanges.find(change => change.to === row.year);
+              const inputs = countyTurnoutInputs(row);
               return (
                 <article id={`turnout-${row.year}`} key={row.year}>
                   <header><strong>{row.year}</strong><ConfidenceBadge confidence={row.confidence} /></header>
@@ -290,6 +288,13 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
                     </p>
                   )}
                   {row.denominatorNotes.map(note => <p className={styles.contextNote} key={note}>{note}</p>)}
+                  {inputs && (
+                    <details className={styles.contextNote}>
+                      <summary>How to verify turnout</summary>
+                      Ballots cast ÷ turnout denominator × 100, rounded to two decimals.
+                      <p>{turnoutStep(inputs).formula}</p>
+                    </details>
+                  )}
                   {row.source && <SourceLink source={row.source} />}
                 </article>
               );

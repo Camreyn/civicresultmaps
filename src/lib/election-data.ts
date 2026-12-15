@@ -16,7 +16,7 @@ export async function loadPresidentialDisplay(
   const { state, year } = scope;
   if (isSupportedPresidentialYear(year) && year !== 2024) {
     const [historicalRows, offices] = await Promise.all([
-      listAllHistoricalRows(scope),
+      listAllHistoricalRows({ ...scope, includeVerification: true }),
       includeRaces ? read({ ...scope, level: "county" }) : [],
     ]);
     const results = historicalCountyRowsToResults(historicalRows, year);

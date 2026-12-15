@@ -410,6 +410,8 @@ export function buildOpenApiDocument() {
         TurnoutSnapshot: {
           type: ["object", "null"],
           properties: {
+            sourceUrl: { type: ["string", "null"], format: "uri" },
+            sourceIndex: { type: "integer", minimum: 0, description: "Compact view: turnout document index in meta.sources, independent of the result." },
             ballotsCast: { type: ["integer", "null"] },
             registeredVoters: { type: ["integer", "null"] },
             turnoutPct: { type: ["number", "null"] },
@@ -442,6 +444,7 @@ export function buildOpenApiDocument() {
             caveat: { type: ["string", "null"] },
             sourceId: { type: "string" },
             sourceIndex: { type: "integer", minimum: 0, description: "Compact view only: zero-based index into meta.sources for this election." },
+            sourceLocation: { type: "string", description: "Explicit document location recorded on this result only." },
             sourceAuthority: { type: ["string", "null"] },
             sourceConfidence: { type: ["string", "null"] },
             sourceUrl: { type: ["string", "null"], format: "uri" },
@@ -657,6 +660,7 @@ export function buildOpenApiDocument() {
           properties: {
             year: { type: "integer", enum: supportedPresidentialYears },
             available: { type: "boolean" },
+            sourceLocation: { type: "string", description: "Explicit document location recorded on this result only." },
             demVotes: { type: ["integer", "null"] },
             repVotes: { type: ["integer", "null"] },
             otherVotes: { type: ["integer", "null"] },

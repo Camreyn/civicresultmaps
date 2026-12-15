@@ -3,6 +3,7 @@ import type { SupportedPresidentialYear } from "./api-version";
 
 import { calculateVotes, voteLabel } from "./election-calculations.ts";
 import { PRIVACY_SUPPRESSED_TOTAL_LABEL } from "./result-row-summary.ts";
+import { recordedSourceLocation } from "./source-location.ts";
 export { calculateVotes as presidentialOutcome } from "./election-calculations.ts";
 
 export const presidentialCandidates = {
@@ -106,13 +107,14 @@ export function historicalCountyRowsToResults(
   const candidates = candidateNamesForYear(year);
   return uniqueHistoricalCounties(rows.filter(row => row.electionYear === year))
     .flatMap((row): ResultRow[] => {
-      const outcome = calculateVotes(row);
+      const suppressed = countyCandidateDetailSuppressed(row.metrics?.resultStatus, []);
+      const outcome = calculateVotes(suppressed ? withheldCountyVotes(row.totalVotes) : row);
       if (!outcome) return [];
       const { total: totalVotes, other, leader, margin } = outcome;
       const winner = voteLabel(leader, candidates);
       const votes: Record<string, number> = {};
-      if (row.demVotes != null) votes[candidates.dem] = row.demVotes;
-      if (row.repVotes != null) votes[candidates.rep] = row.repVotes;
+      if (!suppressed && row.demVotes != null) votes[candidates.dem] = row.demVotes;
+      if (!suppressed && row.repVotes != null) votes[candidates.rep] = row.repVotes;
       if (other != null) votes.Other = other;
       return [{
         state: row.state,
@@ -128,6 +130,8 @@ export function historicalCountyRowsToResults(
         marginPct: Number(outcome.marginPct?.toFixed(2) ?? 0),
         winner,
         sourceId: historicalSourceId(row),
+        sourceLocation: recordedSourceLocation(row.metrics),
+        ...(suppressed && { resultStatus: "candidate_detail_suppressed" as const }),
       }];
     })
     .sort((left, right) => left.jurisdictionName.localeCompare(right.jurisdictionName));

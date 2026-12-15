@@ -45,6 +45,7 @@ test("a map citation and result link follow the pin, not stale or unrelated URL 
   }
   expect(citation).not.toContain("unrelated");
   await drawer.getByText("How to verify", { exact: true }).click();
+  await expect(drawer.getByText(/268,412 ÷ 401,667 × 100/)).toBeVisible();
   await expect(drawer.getByRole("link", { name: /Open original document/ })).toHaveAttribute("href", /^https:\/\/elections\.wi\.gov\//);
   await page.locator('[data-crm-map-jurisdiction="WI-WAUKESHA"]').press("Enter");
   await expect(drawer.getByText("Citation copied.")).toHaveCount(0);
@@ -230,6 +231,8 @@ test("a pinned county opens its own profile and returns to the selected map laye
   const history = page.getByRole("region", { name: "2012–2024 county history" });
   await expect(history).toContainText(data.history[2].totalVotes.toLocaleString("en-US"));
   await expect(history).toContainText("Two comparable county results");
+  await history.getByText("How to verify", { exact: true }).click();
+  await expect(history.getByText(/268,412 ÷ 401,667 × 100/)).toBeVisible();
   await history.getByRole("button", { name: "Copy citation" }).click();
   await expect(history.getByText("Citation copied.")).toBeVisible();
   const citation = await page.locator("html").getAttribute("data-copied");

@@ -1,10 +1,14 @@
 import type { HistoricalResultRowSummary, ResultRow, ReviewRowSummary } from "./types";
-import { candidateNamesForYear, historicalCountyEligible, historicalSourceId, resolvePresidentialBuckets } from "./state-year-results.ts";
-import { calculateVotes, isVoteCount, voteLabel } from "./election-calculations.ts";
+import { candidateNamesForYear, countyCandidateDetailSuppressed, historicalCountyEligible, historicalSourceId, resolvePresidentialBuckets } from "./state-year-results.ts";
+import { calculateVotes, isVoteCount, voteLabel, type VoteCounts } from "./election-calculations.ts";
+import { recordedSourceLocation } from "./source-location.ts";
 import type { SupportedPresidentialYear } from "./api-version";
 
 export type VoteColor = "dem" | "rep" | "neutral";
-export type CountyVote = { total: number; color: VoteColor; leadShare?: number; outcome: string; sourceId: string };
+export type CountyVote = {
+  total: number; color: VoteColor; leadShare?: number; outcome: string; sourceId: string;
+  votes?: Record<string, number | null>; parties?: { dem: string; rep: string }; sourceLocation?: string;
+};
 export type CountyVoteRace = {
   id: string;
   label: string;
@@ -17,12 +21,15 @@ function countyId(tag?: string | null) {
 }
 
 function partyVote(
-  result: ReturnType<typeof calculateVotes>, names: { dem: string; rep: string }, sourceId: string,
+  counts: VoteCounts, names: { dem: string; rep: string }, sourceId: string, sourceLocation?: string,
 ): CountyVote | null {
+  const result = calculateVotes(counts);
   if (!result) return null;
   const { total, leader, leadShare } = result;
   return {
     total, sourceId, leadShare,
+    votes: { [names.dem]: counts.demVotes, [names.rep]: counts.repVotes, Other: result.other },
+    parties: names, sourceLocation,
     color: leader === "dem" || leader === "rep" ? leader : "neutral",
     outcome: voteLabel(leader, names),
   };
@@ -50,7 +57,8 @@ export function buildCountyVoteRaces(
   for (const raw of results) {
     const row = resolvePresidentialBuckets(raw);
     const fips = countyId(row.jurisdictionTag);
-    if (row.state !== state || row.year !== year || row.level !== "county" || row.resultStatus === "candidate_detail_suppressed" || !fips) continue;
+    if (row.state !== state || row.year !== year || row.level !== "county" || !fips ||
+        countyCandidateDetailSuppressed(row.resultStatus, Object.keys(row.votes))) continue;
     const office = row.office.trim().toLowerCase();
     if (!office) continue;
     const item = race(office, row.office.trim().replace(/[_-]+/g, " ").replace(/^./, c => c.toUpperCase()), "Result");
@@ -61,6 +69,8 @@ export function buildCountyVoteRaces(
       leadShare: row.totalVotes > 0 && isVoteCount(row.votes[row.winner]) ? row.votes[row.winner] / row.totalVotes : undefined,
       outcome: !row.totalVotes ? "No votes reported" : row.winner === "Other" ? "Winner unavailable" : row.winner || "Winner unavailable",
       sourceId: row.sourceId,
+      votes: row.votes,
+      parties: office === "president" && Object.keys(row.votes).every(key => [names.dem, names.rep, "Other"].includes(key)) ? names : undefined,
     } : null);
   }
   const nativePresidentCounties = new Set(Object.keys(president.counties));
@@ -68,7 +78,8 @@ export function buildCountyVoteRaces(
     const fips = countyId(row.jurisdictionTag);
     if (row.state !== state || row.electionYear !== year || !fips || nativePresidentCounties.has(fips)) continue;
     if (!historicalCountyEligible(row)) continue;
-    put(president, fips, partyVote(calculateVotes(row), names, historicalSourceId(row)));
+    put(president, fips, countyCandidateDetailSuppressed(row.metrics?.resultStatus, []) ? null
+      : partyVote(row, names, historicalSourceId(row), recordedSourceLocation(row.metrics)));
   }
   for (const row of reviews) {
     const fips = countyId(row.jurisdictionTag);
@@ -83,11 +94,11 @@ export function buildCountyVoteRaces(
     if (!label || !/^presidentVs(?:US)?(?:Senate|Governor|AttorneyGeneral)(?:County)?$/i.test(String(m.coverageMode))) continue;
     const d = m.comparisonDemVotes, r = m.comparisonRepVotes, o = m.comparisonOtherVotes;
     if (!isVoteCount(d) || !isVoteCount(r) || !isVoteCount(o)) continue;
-    const result = calculateVotes({ demVotes: d, repVotes: r, otherVotes: o, totalVotes: null });
-    if (!result?.total) continue;
+    const counts = { demVotes: d, repVotes: r, otherVotes: o, totalVotes: null };
+    if (!d && !r && !o) continue;
     const item = race("comparison:" + label, label, "County comparison");
     const source = typeof m.comparisonSourceId === "string" && m.comparisonSourceId || row.sourceId;
-    put(item, fips, partyVote(result, {
+    put(item, fips, partyVote(counts, {
       dem: String(m.comparisonDemCandidate || "Democratic lead"),
       rep: String(m.comparisonRepCandidate || "Republican lead"),
     }, source));

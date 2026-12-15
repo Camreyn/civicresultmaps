@@ -9,7 +9,7 @@ import type { SeoSearchParams } from "./seo-query-policy";
 export const loadPreviewRaces = cache(async (state: string, year: SupportedPresidentialYear, comparisons = true) => readPublicSnapshot(async () => {
   const [results, history, reviews] = await Promise.all([
     listResults({ state, year, level: "county" }),
-    year === 2024 ? [] : listAllHistoricalRows({ state, year }),
+    year === 2024 ? [] : listAllHistoricalRows({ state, year, includeVerification: true }),
     comparisons ? listAllReviewRows({ state, year, includeMetrics: true }) : [],
   ]);
   return buildCountyVoteRaces(state, year, results, history, reviews);

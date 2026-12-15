@@ -1,4 +1,8 @@
 import { publicSourceUrl } from "./seo.ts";
+import { candidateNamesForYear, countyCandidateDetailSuppressed } from "./state-year-results.ts";
+import { supportedPresidentialYears } from "./api-version.ts";
+import type { CountyTurnoutSnapshot } from "./national-county-comparison";
+import type { CountyElectionHistory, CountyProfile, CountyTurnoutContext } from "./county-profile-core";
 import { resultCountyFips } from "./county-navigation.ts";
 import { workspaceNavigationHref, type WorkspaceMapMode } from "./workspace-navigation.ts";
 import type { SupportedPresidentialYear } from "./api-version";
@@ -19,6 +23,11 @@ export type CitationResult = {
   year: number;
   total: number | null;
   votes?: Record<string, number | null>;
+  parties?: { dem: string; rep: string };
+  suppressed?: boolean;
+  turnout?: CountyTurnoutSnapshot | null;
+  turnoutUrl?: string | null;
+  sourceLocation?: string;
   source: CitationSource;
   note?: string;
 };
@@ -40,15 +49,39 @@ export function resultSources(sources: SourceSummary[], state: string, year: num
 }
 
 export function citeMapRow(row: ResultRow, source?: CitationSource, note?: string): CitationResult {
-  const suppressed = row.resultStatus === "candidate_detail_suppressed";
+  const suppressed = countyCandidateDetailSuppressed(row.resultStatus, Object.keys(row.votes));
+  const year = supportedPresidentialYears.find(year => year === row.year);
+  const names = year && row.office.toLowerCase() === "president" ? candidateNamesForYear(year) : undefined;
   const fips = resultCountyFips(row);
   return {
     jurisdiction: row.jurisdictionName, state: row.state, year: row.year,
     identifier: fips ? "FIPS " + fips : `${row.level.replaceAll("_", " ")} ${row.jurisdictionCode}`,
     contest: row.office.toLowerCase() === "president" ? "President" : row.office,
     total: row.totalVotes, votes: suppressed ? undefined : row.votes,
+    suppressed, parties: names && Object.keys(row.votes).every(key => [names.dem, names.rep, "Other"].includes(key)) ? names : undefined,
     source: { ...source, id: source?.id || row.sourceId },
+    sourceLocation: row.sourceLocation,
     note: suppressed ? "Candidate detail suppressed by the source." : note,
+  };
+}
+
+export function countyTurnoutInputs(turnout?: CountyTurnoutContext): CountyTurnoutSnapshot | null {
+  return turnout?.available && turnout.ballotsCast != null ? {
+    ballotsCast: turnout.ballotsCast, registeredVoters: turnout.registeredVoters, turnoutPct: turnout.turnoutPct,
+    denominatorNote: turnout.denominatorNotes.join(" "), warningRequired: turnout.warningRequired, level: turnout.level,
+  } : null;
+}
+
+export function citeCountyYear(profile: CountyProfile, row: CountyElectionHistory): CitationResult {
+  const turnout = profile.turnoutHistory.find(item => item.year === row.year);
+  return {
+    jurisdiction: profile.displayName, state: profile.state, identifier: "FIPS " + profile.fips,
+    contest: "President", year: row.year, total: row.totalVotes, parties: row.candidateLabels,
+    votes: { [row.candidateLabels.dem]: row.demVotes, [row.candidateLabels.rep]: row.repVotes, Other: row.otherVotes },
+    suppressed: row.candidateDetailSuppressed, source: row.source ?? {}, sourceLocation: row.sourceLocation,
+    note: row.caveats.join(" "),
+    turnout: countyTurnoutInputs(turnout),
+    turnoutUrl: turnout?.source?.sourceUrl,
   };
 }
 
@@ -76,7 +109,7 @@ const count = (n: number | null) => n == null ? "Unavailable" : n.toLocaleString
 export function formatCitation(results: CitationResult[], revision?: string) {
   const lines = results.map(row => {
     const { source } = row;
-    const candidates = Object.entries(row.votes ?? {}).map(([name, n]) => `${name}: ${count(n)}`);
+    const candidates = Object.entries(row.suppressed ? {} : row.votes ?? {}).map(([name, n]) => `${name}: ${count(n)}`);
     return [
       `${row.jurisdiction}, ${row.state} (${row.identifier}) — ${row.year} ${row.contest}`,
       [`Total votes: ${count(row.total)}`, ...candidates].join("; "),
@@ -84,6 +117,8 @@ export function formatCitation(results: CitationResult[], revision?: string) {
       `Source: ${source.authority?.trim() || "Authority unavailable"}${source.title ? " — " + source.title : ""}`,
       `Source ID: ${source.id || "Unavailable"}`,
       `Original document: ${publicSourceUrl(source.sourceUrl) ?? "URL unavailable"}`,
+      row.sourceLocation,
+      publicSourceUrl(row.turnoutUrl) && `Turnout document: ${publicSourceUrl(row.turnoutUrl)}`,
     ].filter(Boolean).join("\n");
   });
   const marker = revision === "seed-data" ? " (sample data)" : "";

@@ -7,6 +7,11 @@ export function isVoteCount(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
+// Compare stores percentage inputs at four places before taking differences.
+export function roundComparison(value: number) {
+  return Math.round((value + Number.EPSILON) * 10_000) / 10_000;
+}
+
 export function voteLabel(leader: VoteLeader, names: { dem: string; rep: string }) {
   if (leader === "dem" || leader === "rep") return names[leader];
   if (leader === "tie") return "Tie";

@@ -16,7 +16,7 @@ import { PinButton, PinnedPanel } from "./pinned-panel";
 import { ResultSharing } from "../result-sharing";
 import { supportedPresidentialYears as comparisonYears } from "@/lib/api-version";
 import { usStateOptions } from "@/lib/us-states";
-import { readComparison, type ComparisonData, type ComparisonRow, type ElectionSnapshot } from "./comparison-response";
+import { comparisonCitations, readComparison, type ComparisonData, type ComparisonRow, type ElectionSnapshot } from "./comparison-response";
 import styles from "./compare.module.css";
 
 const directions = [
@@ -272,7 +272,7 @@ function voteBlock(snapshot: ElectionSnapshot) {
       <span>Other: <strong>{formatNumber(snapshot.otherVotes)}</strong></span>
       <span>Total presidential votes: <strong>{formatNumber(snapshot.totalVotes)}</strong></span>
       <span>Ballots cast: <strong>{formatNumber(turnout?.ballotsCast)}</strong></span>
-      <span>Registered-voter turnout: <strong>{formatPct(turnout?.turnoutPct)}</strong></span>
+      <span>Turnout rate: <strong>{formatPct(turnout?.turnoutPct)}</strong></span>
       {turnout?.denominatorNote && <small>{turnout.denominatorNote}</small>}
       <small>{marginLabel(snapshot)}</small>
     </div>
@@ -773,16 +773,7 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
                     <ResultSharing
                       href={`/compare?${viewQuery}`}
                       revision={data.dataRevision}
-                      results={[selectedRow.from, selectedRow.to].map(snapshot => ({
-                        jurisdiction: selectedRow.county, state: selectedRow.state, identifier: "FIPS " + selectedRow.fips,
-                        contest: "President", year: snapshot.year, total: snapshot.totalVotes,
-                        votes: { [snapshot.demCandidate]: snapshot.demVotes, [snapshot.repCandidate]: snapshot.repVotes, Other: snapshot.otherVotes },
-                        source: {
-                          id: snapshot.sourceId,
-                          ...(snapshot.sourceIndex === undefined ? {} : data.sources[snapshot.sourceIndex]),
-                        },
-                        note: selectedRow.caveat ?? undefined,
-                      }))}
+                      results={comparisonCitations(selectedRow, data.sources)}
                     />
                   </>
                 ) : (

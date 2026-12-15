@@ -31,6 +31,8 @@ test("offices, county comparison sources and election years stay separate", () =
   assert.deepEqual(Object.keys(senate.counties).sort(), ["48001", "48201"]);
   assert.equal(senate.counties["48201"].total, 19);
   assert.equal(senate.counties["48201"].sourceId, "senate-source");
+  assert.deepEqual(senate.counties["48201"].votes, { "Democratic lead": 10, "Republican lead": 8, Other: 1 });
+  assert.deepEqual(races[0].counties["48201"].votes, row.votes);
   assert.equal(races.find(r => r.id === "governor").counties["48201"].color, "rep");
 });
 
@@ -43,6 +45,7 @@ test("historical totals preserve missing, zero, ties and ambiguous joins", () =>
     {...base, sourceLevel:"precinct", jurisdictionTag:"county:48005"},
     {...base, jurisdictionTag:"state:TX"}],[])[0].counties;
   assert.equal(votes["48201"].outcome, "Obama");
+  assert.deepEqual(votes["48201"].votes, { Obama: 50, Romney: 38, Other: 2 });
   assert.equal(votes["48113"], null);
   assert.equal(votes["48029"].total, 0);
   assert.equal(votes["48029"].outcome, "No votes reported");
