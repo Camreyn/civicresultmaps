@@ -2,6 +2,7 @@ import { pageMetadata } from "@/lib/seo";
 import { stateNameForCode } from "@/lib/us-states";
 import { latestMidtermReleases, midtermEvent, midtermReleasePath, statusDescriptions, type MidtermRelease } from "@/lib/midterm-releases";
 import { publicMidtermReleases } from "@/lib/public-midterm-releases";
+import { ReleaseResults } from "./release-results";
 import styles from "../../platform-pages.module.css";
 
 export const metadata = pageMetadata({
@@ -14,7 +15,7 @@ function Time({ value }: { value: string }) {
   return <time dateTime={value}>{value.replace("T", " ").replace(/(\.000)?Z$/, " UTC")}</time>;
 }
 
-function ReleaseCard({ release, current }: { release: MidtermRelease; current: boolean }) {
+function ReleaseCard({ release, current, prior }: { release: MidtermRelease; current: boolean; prior?: MidtermRelease }) {
   return (
     <article className={styles.card} style={{ overflowWrap: "anywhere", minWidth: 0 }} id={`release-${release.id}`}>
       <span className={styles.cardLabel}>{stateNameForCode(release.state)} · {release.reportingGrain.replaceAll("_", " ")}</span>
@@ -30,6 +31,7 @@ function ReleaseCard({ release, current }: { release: MidtermRelease; current: b
       <p>{release.coverageNote}</p>
       {release.correctionNote && <p><strong>Correction:</strong> {release.correctionNote}</p>}
       {release.supersedes && <p>Replaces <a href={`#release-${release.supersedes}`}>{release.supersedes}</a></p>}
+      <ReleaseResults release={release} prior={prior} />
       <p><a href={release.statusSourceUrl}>Status evidence</a> · checked <Time value={release.statusCheckedAt} /></p>
       {release.certificationEvidenceUrl && (
         <p><a href={release.certificationEvidenceUrl}>Certification record</a></p>
@@ -40,7 +42,7 @@ function ReleaseCard({ release, current }: { release: MidtermRelease; current: b
           {release.sourceRevisions.map(source => (
             <li key={source.sourceId}>
               <a href={source.sourceUrl}>{source.authority}</a> · {source.sourceId}
-              {source.sourceUpdatedAt && <div>Updated by source <Time value={source.sourceUpdatedAt} /></div>}
+              <div>Updated by source: {source.sourceUpdatedAt ? <Time value={source.sourceUpdatedAt} /> : "Not recorded"}</div>
               <div>Retrieved <Time value={source.retrievedAt} /></div>
               <div>Parser: {source.parser}</div>
               <code className={styles.fingerprint}>SHA-256: {source.sourceSha256}</code>
@@ -58,6 +60,7 @@ function ReleaseCard({ release, current }: { release: MidtermRelease; current: b
 export default function MidtermReleasesPage() {
   const latest = latestMidtermReleases(publicMidtermReleases);
   const currentIds = new Set(latest.map(release => release.id));
+  const byId = new Map(publicMidtermReleases.map(release => [release.id, release]));
   return (
     <main className={styles.shell}>
       <div className={styles.main}>
@@ -66,7 +69,8 @@ export default function MidtermReleasesPage() {
             <p className={styles.eyebrow}><time dateTime={midtermEvent.date}>November 3, 2026</time> · General election</p>
             <h1>2026 election releases</h1>
             <p className={styles.lede}>
-              Check each contest and reporting level separately. An official source can publish results before certification.
+              Check each contest and reporting level separately. When two consecutive reports cover the same
+              units and choices, compare their vote totals. A correction does not imply certification.
             </p>
             <div className={styles.actions}>
               <a className={styles.secondaryButton} href={midtermReleasePath + "?view=history"}>Release history (JSON)</a>
@@ -93,7 +97,8 @@ export default function MidtermReleasesPage() {
             <div className={styles.sectionHead}><h2 id="history">Release history</h2></div>
             <div className={styles.grid}>
               {publicMidtermReleases.map(release => (
-                <ReleaseCard key={release.id} release={release} current={currentIds.has(release.id)} />
+                <ReleaseCard key={release.id} release={release} current={currentIds.has(release.id)}
+                  prior={release.supersedes ? byId.get(release.supersedes) : undefined} />
               ))}
             </div>
           </section>

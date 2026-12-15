@@ -1,6 +1,8 @@
 import { supportedPresidentialYears, currentNationalReleaseId, equipmentCatalogApiSchemaVersion, publicApiSchemaVersion } from "./api-version";
 import { connectionApiPaths, connectionApiSchemas } from "./connection-openapi";
 
+const voteCount = { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER };
+
 const envelopeMeta = {
   type: "object",
   required: ["generatedAt", "source", "releaseId", "schemaVersion"],
@@ -165,7 +167,7 @@ export function buildOpenApiDocument() {
           ],
           responses: {
             "200": {
-              description: "Public release metadata, newest first. A correction does not imply certification.",
+              description: "Public releases, newest first. Vote counts are optional and specific to one release. A correction does not imply certification.",
               content: { "application/json": { schema: { $ref: "#/components/schemas/MidtermReleaseEnvelope" } } },
             },
             "400": errorResponse,
@@ -1038,6 +1040,41 @@ export function buildOpenApiDocument() {
             data: { type: "array", items: { $ref: "#/components/schemas/MidtermRelease" } },
           },
         },
+        MidtermResults: {
+          type: "object", additionalProperties: false,
+          description: "Approved counts for this release and source digest only. Absent for metadata-only reports. Compare only adjacent versions with the same units and choices.",
+          required: ["releaseId", "sourceId", "sourceSha256", "publicationApproved", "approvalEvidenceUrl", "approvedAt", "expectedUnits", "totalVotes", "choices", "units"],
+          properties: {
+            releaseId: { type: "string" }, sourceId: { type: "string" },
+            sourceSha256: { type: "string", pattern: "^[a-f0-9]{64}$" },
+            publicationApproved: { const: true }, expectedUnits: { type: "integer", minimum: 1 },
+            approvalEvidenceUrl: { type: "string", format: "uri" }, approvedAt: { type: "string", format: "date-time" },
+            totalVotes: voteCount,
+            choices: {
+              type: "array", minItems: 1,
+              items: {
+                type: "object", additionalProperties: false, required: ["id", "label", "votes"],
+                properties: { id: { type: "string" }, label: { type: "string" }, votes: voteCount },
+              },
+            },
+            units: {
+              type: "array", minItems: 1,
+              items: {
+                type: "object", additionalProperties: false, required: ["id", "label", "totalVotes", "counts"],
+                properties: {
+                  id: { type: "string" }, label: { type: "string" }, totalVotes: voteCount,
+                  counts: {
+                    type: "array", minItems: 1,
+                    items: {
+                      type: "object", additionalProperties: false, required: ["choiceId", "votes"],
+                      properties: { choiceId: { type: "string" }, votes: voteCount },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
         MidtermRelease: {
           type: "object",
           required: ["id", "state", "contestId", "contestTitle", "reportingGrain", "resultStatus", "certificationStatus", "statusSourceUrl", "certificationEvidenceUrl", "statusCheckedAt", "publishedAt", "supersedes", "correctionNote", "coverageNote", "sourceRevisions", "publicationEligible"],
@@ -1054,6 +1091,7 @@ export function buildOpenApiDocument() {
             correctionNote: { type: ["string", "null"] },
             coverageNote: { type: "string" },
             publicationEligible: { const: true },
+            results: { $ref: "#/components/schemas/MidtermResults" },
             sourceRevisions: {
               type: "array", minItems: 1,
               items: {

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { verifyReleaseHistory } from "../../scripts/verify-2026-releases.mjs";
+import { priorResults } from "../../src/lib/midterm-results.ts";
+import { fixtureCatalog, fixtureReports } from "../fixtures/midterm-results.ts";
 import {
   latestMidtermReleases, midtermEvent, readMidtermReleases,
 } from "../../src/lib/midterm-releases.ts";
@@ -89,4 +91,75 @@ test("a valid replacement cannot overwrite, remove or reorder an existing releas
   assert.throws(() => verifyReleaseHistory(old, catalog({ ...initial, sourceRevisions: [revision] }, second)), /append-only/);
   const independent = { ...initial, id: "other", reportingGrain: "county" };
   assert.throws(() => verifyReleaseHistory(catalog(initial, independent), catalog(independent, initial)), /append-only/);
+});
+
+test("pilot counts require separate approval, the exact release and a retained source revision", () => {
+  const [first, correction] = fixtureReports();
+  assert.equal(first.results.totalVotes, 100);
+  assert.equal(correction.results.totalVotes, 103);
+  assert.equal(correction.resultStatus, "corrected");
+  assert.equal(correction.certificationStatus, "unofficial");
+  assert.equal(correction.certificationEvidenceUrl, null);
+  assert.deepEqual(priorResults(correction, first).previous, first.results);
+  assert.equal(priorResults(first).previous, undefined);
+
+  for (const override of [
+    { publicationApproved: false }, { publicationApproved: undefined }, { releaseId: first.id },
+    { approvalEvidenceUrl: undefined }, { approvalEvidenceUrl: "file:///private" },
+    { approvedAt: first.statusCheckedAt }, { approvedAt: at(20) },
+    { sourceId: "another" }, { sourceSha256: first.results.sourceSha256 }, { localPath: "private" },
+  ]) {
+    const input = fixtureCatalog();
+    Object.assign(input.releases[1].results, override);
+    assert.throws(() => readMidtermReleases(input));
+  }
+  const original = fixtureCatalog();
+  const rewritten = fixtureCatalog();
+  rewritten.releases[0].results.units[0].label = "Edited unit";
+  assert.throws(() => verifyReleaseHistory(original, rewritten), /append-only/);
+  const extra = fixtureCatalog();
+  extra.releases.push({ ...extra.releases[0], state: "MD", id: "extra",
+    results: { ...extra.releases[0].results, releaseId: "extra" } });
+  assert.throws(() => readMidtermReleases(extra), /one result scope/);
+});
+
+test("reconcile every reporting unit, choice and independent contest total; missing is not zero", () => {
+  const mutations = [
+    r => r.units.pop(), r => r.units.length = 0, r => r.expectedUnits = 1, r => r.totalVotes++,
+    r => r.units[0].id = r.units[1].id, r => r.units[0].totalVotes++, r => r.choices[0].votes--,
+    r => r.choices[0].id = r.choices[1].id, r => r.units[0].counts[0].choiceId = "unknown",
+    r => r.units[0].counts[0].choiceId = "b", r => r.units[0].counts[0].votes = null,
+    r => r.units[0].counts[0].votes = -1, r => r.totalVotes = 1.2,
+    r => r.totalVotes = Number.MAX_SAFE_INTEGER + 1,
+  ];
+  for (const mutate of mutations) {
+    const input = fixtureCatalog();
+    mutate(input.releases[0].results);
+    assert.throws(() => readMidtermReleases(input), String(mutate));
+  }
+  const input = fixtureCatalog();
+  const r = input.releases[0].results;
+  r.units[0].counts[1].votes = 0;
+  r.units[0].totalVotes = 40;
+  r.choices[1].votes = 10;
+  r.totalVotes = 80;
+  assert.equal(readMidtermReleases(input)[0].results.totalVotes, 80);
+  r.units[0].counts.pop();
+  assert.throws(() => readMidtermReleases(input), /Missing choice/);
+});
+
+test("changes require the immediate predecessor and matching scope, units, coverage and choices", () => {
+  const [first, correction] = fixtureReports();
+  for (const override of [
+    { id: "older" }, { state: "VA" }, { contestId: "different" }, { reportingGrain: "state" }, { results: undefined },
+  ]) assert.equal(priorResults(correction, { ...first, ...override }).previous, undefined);
+  for (const mutate of [
+    r => r.expectedUnits++, r => r.units[0].id = "east", r => r.units[0].label = "Another unit",
+    r => r.choices[0].label = "Different option",
+  ]) {
+    const input = fixtureCatalog();
+    mutate(input.releases[1].results);
+    const [previous, latest] = readMidtermReleases(input);
+    assert.match(priorResults(latest, previous).reason, /not comparable/);
+  }
 });

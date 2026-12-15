@@ -1,39 +1,9 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
-import { registerHooks } from "node:module";
+import { hooks } from "../fixtures/server-jsx.mjs";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import ts from "typescript";
 
-// Use the project's JSX runtime for actual server-rendered markup. Node's
-// built-in type stripping handles .ts dependencies, but not .tsx components.
-const src = new URL("../../src/", import.meta.url);
-const hooks = registerHooks({
-  resolve(specifier, context, next) {
-    const path = specifier.startsWith("@/") ? new URL(specifier.slice(2), src)
-      : specifier.startsWith(".") && context.parentURL?.startsWith(src.href)
-        ? new URL(specifier, context.parentURL) : null;
-    if (path) {
-      for (const ext of [".ts", ".tsx"]) {
-        const url = new URL(path.href + ext);
-        if (existsSync(url)) return next(url.href, context);
-      }
-    }
-    return next(specifier, context);
-  },
-  load(url, context, next) {
-    if (url === new URL("app/platform-pages.module.css", src).href) {
-      return { format: "module", source: "export default {};", shortCircuit: true };
-    }
-    if (!url.startsWith(src.href) || !url.endsWith(".tsx")) return next(url, context);
-    const { outputText } = ts.transpileModule(readFileSync(new URL(url), "utf8"), {
-      fileName: url,
-      compilerOptions: { jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
-    });
-    return { format: "module", source: outputText, shortCircuit: true };
-  },
-});
 test.after(() => hooks.deregister());
 
 const { HistoryCharts, HistorySummary } = await import("../../src/app/workspace/history.tsx");
@@ -105,6 +75,36 @@ test("release cards distinguish a pending correction from an earlier certified v
     assert.match(current, /2026-11-09 08:30:00 UTC/);
     assert.doesNotMatch(current, /Certification record/);
     assert.match(previous, /Superseded.*certified.*https:\/\/example.org\/document/);
+    assert.match(current, /Release metadata only/);
+    assert.doesNotMatch(html, /data-release-results/);
+  } finally {
+    publicMidtermReleases.splice(0, publicMidtermReleases.length, ...original);
+  }
+});
+
+test("reported votes keep the matching prior totals, source, correction and coverage together", async () => {
+  const { default: Page } = await import("../../src/app/elections/2026/page.tsx");
+  const { publicMidtermReleases } = await import("../../src/lib/public-midterm-releases.ts");
+  const { fixtureReports } = await import("../fixtures/midterm-results.ts");
+  const [first, updated] = fixtureReports();
+  const original = publicMidtermReleases.slice();
+  const render = () => renderToStaticMarkup(createElement(Page));
+  try {
+    publicMidtermReleases.splice(0, original.length, updated, first);
+    const [latest, earlier] = render().split('id="release-fixture-canvass"');
+    assert.match(latest, /Corrected.*unofficial.*Revised Example North export/);
+    assert.match(latest, /2 of 2 reporting units included/);
+    assert.match(latest, /Total votes<\/th><td>100<\/td><td>103<\/td><td>\+3/);
+    assert.match(latest, /Choice A<\/th><td>70<\/td><td>68<\/td><td>-2/);
+    assert.match(latest, /2026-11-13 08:30:00 UTC.*Retrieved.*2026-11-14 08:30:00 UTC.*SHA-256: b{64}/);
+    assert.doesNotMatch(latest, /Certification record/);
+    assert.match(earlier, /Total votes<\/th><td>100<\/td><\/tr>/);
+    assert.match(earlier, /Certification record.*Not recorded.*SHA-256: a{64}/);
+    updated.results.expectedUnits = 3;
+    assert.match(render(), /Partial coverage.*Reporting coverage changed/);
+    assert.doesNotMatch(render(), /<th scope="col">Change/);
+    delete first.results;
+    assert.match(render(), /previous release has no published vote counts/);
   } finally {
     publicMidtermReleases.splice(0, publicMidtermReleases.length, ...original);
   }

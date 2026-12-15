@@ -318,6 +318,35 @@
   color: #b2ccca;
 }
 
+.shell [data-release-results] {
+  margin: 20px 0;
+  border-block: 1px solid #335153;
+  padding: 16px 0;
+  overflow-wrap: anywhere;
+}
+
+.shell [data-release-results] h4 { font-size: 1rem; margin: 0; }
+.shell [data-release-results] summary { cursor: pointer; color: #7ed9d0; margin-top: 14px; }
+.shell [data-release-results] table {
+  min-width: 0;
+  table-layout: fixed;
+  font-variant-numeric: tabular-nums;
+}
+
+.shell [data-release-results] caption { text-align: left; padding: 8px 0; font-weight: 700; }
+.shell [data-release-results] :is(th, td) {
+  text-align: right;
+  font-size: 0.83rem;
+  padding: 9px 3px;
+  text-transform: none;
+  background: transparent;
+  color: inherit;
+}
+
+.shell [data-release-results] th:first-child { text-align: left; width: 32%; }
+.shell [data-release-results] thead th { color: #9ebbb8; }
+.shell [data-release-results] > table tbody tr:first-child { color: #7ed9d0; font-weight: 750; }
+
 .footer {
   margin-top: 60px;
   padding-top: 24px;

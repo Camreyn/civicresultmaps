@@ -160,6 +160,7 @@ test("coverage explicitly labels built-in samples, and database failures never s
 });
 
 test("2026 release API accepts only one selector and preserves version-specific provenance", async () => {
+  const { fixtureReports } = await import("../fixtures/midterm-results.ts");
   const { GET } = await import("../../src/app/api/v1/elections/2026/releases/route.ts");
   const { buildOpenApiDocument } = await import("../../src/lib/openapi.ts");
   const { midtermReleasePath, readMidtermReleases, midtermEvent } = await import("../../src/lib/midterm-releases.ts");
@@ -191,6 +192,16 @@ test("2026 release API accepts only one selector and preserves version-specific 
     const pinned = await request("?releaseId=test-1").json();
     assert.equal(pinned.meta.releaseId, "test-1");
     assert.deepEqual(pinned.data, [revisions[0]]);
+    assert.equal(pinned.data[0].results, undefined);
+
+    const [first, correction] = fixtureReports();
+    publicMidtermReleases.splice(0, publicMidtermReleases.length, correction, first);
+    assert.deepEqual((await request().json()).data, [correction]);
+    const historical = await request("?releaseId=" + first.id).json();
+    assert.deepEqual(historical.data, [first]);
+    assert.equal(historical.data[0].results.totalVotes, 100);
+    assert.equal(historical.meta.releaseId, first.id);
+    assert.deepEqual((await request("?view=history").json()).data, [correction, first]);
   } finally {
     publicMidtermReleases.splice(0, publicMidtermReleases.length, ...original);
   }
