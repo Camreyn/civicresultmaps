@@ -99,6 +99,138 @@ function result(url: URL, rows = [county]) {
   };
 }
 
+test("saved comparisons restore settings, keep names local and notify on a new revision", async ({ page }) => {
+  let revision = "public:9";
+  await page.route("**/api/flips?*", async route => {
+    const response = await route.fetch();
+    const payload = await response.json();
+    payload.meta.dataRevision = revision;
+    return route.fulfill({ response, json: payload });
+  });
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+  await page.goto("/compare?state=WI&from=2012&to=2020&q=Dane&direction=no_flip&sort=county&order=asc&pageSize=25&fips=55025&pins=55025,01001");
+  const panel = page.locator("#pinned-counties");
+  const library = panel.getByText(/Saved comparisons \(/);
+  await library.click();
+  await panel.getByLabel("Comparison name").fill("LocalOnly");
+  await panel.getByRole("button", { name: "Save comparison" }).click();
+  await panel.getByRole("button", { name: "Rename LocalOnly" }).click();
+  await panel.getByLabel("New comparison name").fill("PrivateLabel");
+  await panel.getByRole("button", { name: "Save name" }).click();
+  const open = panel.getByRole("link", { name: "Open PrivateLabel" });
+  const url = new URL(page.url());
+  expect(Object.fromEntries(url.searchParams)).toEqual({
+    state: "WI", from: "2012", to: "2020", q: "Dane", direction: "no_flip", sort: "county", order: "asc",
+    page: "1", pageSize: "25", fips: "55025", pins: "55025,01001",
+  });
+  await expect(open).toHaveAttribute("href", url.pathname + url.search);
+  const stored = () => page.evaluate(() => localStorage.getItem("crm:county-comparisons:v1"));
+  expect(JSON.parse((await stored())!)).toEqual([{ name: "PrivateLabel", query: url.search.slice(1), revision }]);
+  await page.getByRole("button", { name: "Share view" }).first().click();
+  expect(new URL(await page.getByLabel("Text to copy").first().inputValue()).search).toBe(url.search);
+  await page.goto("/compare");
+  await library.click();
+  revision = "public:10";
+  await open.click();
+  await expect(page).toHaveURL(url.href);
+  await expect(panel.getByRole("table")).toContainText("2012 to 2020");
+  const notice = panel.getByText(/Data changed since/);
+  await expect(notice).toContainText("Saved revision: public:9. Showing live revision: public:10");
+  await page.reload();
+  await expect(notice).toBeVisible();
+  await library.click();
+  await panel.getByRole("button", { name: "Update saved revision" }).click();
+  await expect(notice).toHaveCount(0);
+  expect(JSON.parse((await stored())!)[0].revision).toBe(revision);
+  await panel.getByRole("button", { name: "Delete PrivateLabel" }).click();
+  await panel.getByRole("button", { name: "Confirm delete" }).click();
+  await expect(open).toHaveCount(0);
+  expect(await stored()).toBeNull();
+});
+
+test("saved comparisons offer a plain live link when storage writes fail", async ({ page }) => {
+  await page.addInitScript(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "crm:county-comparisons:v1") throw new DOMException("Full", "QuotaExceededError");
+      write.call(this, key, value);
+    };
+  });
+  await page.goto("/compare?state=WI");
+  await page.getByText(/Saved comparisons \(/).click();
+  await page.getByLabel("Comparison name").fill("NotInLink");
+  await page.getByRole("button", { name: "Save comparison" }).click();
+  const fallback = page.getByRole("link", { name: "Bookmark this live comparison" });
+  await expect(fallback).toHaveAttribute("href", "/compare" + new URL(page.url()).search);
+  await expect(page.getByText("Saved comparisons (0)")).toBeVisible();
+});
+
+test("saved comparisons never replace a damaged collection on the next save", async ({ page }) => {
+  await page.goto("/compare?state=WI");
+  await page.getByText(/Saved comparisons \(/).click();
+  await page.getByLabel("Comparison name").fill("New view");
+  await page.evaluate(() => localStorage.setItem("crm:county-comparisons:v1", "{"));
+  await page.getByRole("button", { name: "Save comparison" }).click();
+  await expect(page.getByRole("link", { name: "Bookmark this live comparison" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save comparison" })).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem("crm:county-comparisons:v1"))).toBe("{");
+});
+
+test("print brief uses the pinned table and CSV without clipping or printing private names", async ({ page }) => {
+  const source = "https://example.org/" + "certified-results-".repeat(8) + "2020.pdf";
+  await page.route("**/api/flips?*", route => {
+    const payload = result(new URL(route.request().url()), [{
+      ...county, caveat: "Fixture caveat", from: { ...county.from, sourceUrl: source, sourceLocation: "Sheet 4",
+        turnout: { ...county.from.turnout!, sourceUrl: "https://example.org/turnout" } },
+    }]);
+    Object.assign(payload.meta, {
+      pins: { rows: payload.data, gaps: ["55079", "55009", "55133"].map(fips => ({
+        fips, county: "Unmatched County", state: "WI", reason: "missing_from",
+      })) },
+    });
+    return route.fulfill({ json: payload });
+  });
+  await page.goto("/compare?pins=55025,55079,55009,55133");
+  const panel = page.locator("#pinned-counties");
+  const table = panel.getByRole("table");
+  await expect(table).toContainText("30.00 pp toward R");
+  const csv = decodeURIComponent((await panel.getByRole("link", { name: "Download pinned CSV" }).getAttribute("href"))!.split(",")[1]);
+  for (const value of ["55025", "55079", "55009", "55133", "Fixture caveat", "No county match in 2020", "public:9", "-30", source]) {
+    expect(csv).toContain('"' + value + '"');
+  }
+  await panel.getByText(/Saved comparisons \(/).click();
+  await panel.getByLabel("Comparison name").fill("PrivateName");
+  await panel.getByRole("button", { name: "Save comparison" }).click();
+  await expect(panel.getByRole("link", { name: "Open PrivateName" })).toBeVisible();
+  await page.evaluate(() => {
+    document.querySelector("#pinned-counties time")!.textContent = "stale";
+    window.print = () => window.dispatchEvent(new Event("beforeprint"));
+  });
+  await panel.getByRole("button", { name: "Print brief" }).click();
+  await page.setViewportSize({ width: 690, height: 950 });
+  await page.emulateMedia({ media: "print" });
+  await expect(panel.locator("time")).toHaveText(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d UTC$/);
+  await expect(panel.locator("header")).toContainText("Data revision: public:9");
+  await expect(panel.locator("header a")).toHaveAttribute("href", /\/compare\?.*pins=55025%2C55079%2C55009%2C55133$/);
+  const sources = panel.getByRole("region", { name: "Sources and caveats" });
+  await expect(sources).toContainText("Dane County, WI · 2020 — Test 2020 · Sheet 4");
+  await expect(sources.getByRole("link", { name: source })).toBeVisible();
+  await expect(sources.getByRole("link", { name: "https://example.org/turnout" })).toBeVisible();
+  const visible = await page.locator("body").innerText();
+  for (const text of ["Fixture caveat", "No county match in 2020", "30.00 pp toward R", "Registered voters"]) {
+    expect(visible).toContain(text);
+  }
+  expect(visible).not.toMatch(/PrivateName|Share view|How to verify|Download pinned CSV|National Swing/);
+  await expect(table.locator('[data-party="R"]')).toBeVisible();
+  await expect(table.getByRole("columnheader")).toHaveCount(5);
+  await expect(panel.getByRole("region", { name: "County comparison details" })).toHaveCSS("overflow", "visible");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(690);
+  expect(await panel.locator("th, td, p").evaluateAll(nodes =>
+    nodes.filter(node => node.scrollWidth > node.clientWidth + 1).map(node => node.textContent))).toEqual([]);
+  const pdf = await page.pdf({ format: "Letter" });
+  expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
+});
+
 test("compact API returns gaps for pins outside search without changing filtered totals", async ({ request }) => {
   const url = "/api/flips?view=compact&from=2020&to=2024&state=MN&q=no-match&pins=";
   const response = await request.get(url + "55025,99999");
