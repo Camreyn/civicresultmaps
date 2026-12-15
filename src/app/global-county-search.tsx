@@ -39,7 +39,7 @@ export function GlobalCountySearch({
 
   useEffect(() => {
     const normalizedQuery = query.trim();
-    if (!normalizedQuery && !state) {
+    if (!focused || (!normalizedQuery && !state)) {
       setActiveIndex(-1);
       setError("");
       setLoading(false);
@@ -66,7 +66,7 @@ export function GlobalCountySearch({
           throw new Error("County search is temporarily unavailable.");
         }
         const payload = (await response.json()) as SearchEnvelope;
-        if (currentRequest !== requestId.current) {
+        if (abortController.signal.aborted || currentRequest !== requestId.current) {
           return;
         }
         setResults(payload.data ?? []);
@@ -91,7 +91,7 @@ export function GlobalCountySearch({
       window.clearTimeout(timeout);
       abortController.abort();
     };
-  }, [query, state]);
+  }, [focused, query, state]);
 
   const open = focused && (loading || searched || Boolean(error));
   const activeResult = activeIndex >= 0 ? results[activeIndex] : undefined;
@@ -109,6 +109,7 @@ export function GlobalCountySearch({
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key === "ArrowDown") {
+      setFocused(true);
       event.preventDefault();
       if (results.length) {
         setActiveIndex((current) => (current + 1 + results.length) % results.length);
@@ -139,14 +140,14 @@ export function GlobalCountySearch({
         <div className={styles.inputShell}>
           <Search aria-hidden size={17} />
           <input
-            aria-activedescendant={activeResult ? `${listId}-option-${activeResult.fips}` : undefined}
+            aria-activedescendant={open && !loading && activeResult ? `${listId}-option-${activeResult.fips}` : undefined}
             aria-autocomplete="list"
-            aria-controls={listId}
+            aria-controls={open && !loading && results.length ? listId : undefined}
             aria-expanded={open}
             autoComplete="off"
             id={`${listId}-input`}
             onBlur={() => window.setTimeout(() => setFocused(false), 100)}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => { setFocused(true); setQuery(event.target.value); }}
             onFocus={() => setFocused(true)}
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
@@ -202,6 +203,7 @@ export function GlobalCountySearch({
                     id={`${listId}-option-${result.fips}`}
                     onClick={() => openCounty(result)}
                     role="option"
+                    tabIndex={-1}
                     type="button"
                   >
                     <span>

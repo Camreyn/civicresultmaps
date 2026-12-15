@@ -124,7 +124,17 @@ test("workspace navigation and state selector adapt on small screens", async ({ 
 
   const stateRail = page.getByRole("complementary", { name: "State coverage" });
   await expect(stateRail).toHaveClass(/is-mobile-open/);
-  await stateRail.getByRole("button", { name: "Close state selector" }).click();
+  const close = stateRail.getByRole("button", { name: "Close state selector" });
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(stateRail.locator(".state-button").last()).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(stateTrigger).toBeFocused();
+  await stateTrigger.press("Enter");
+  await close.click();
+  await expect(stateTrigger).toBeFocused();
   await expect(stateTrigger).toHaveAttribute("aria-expanded", "false");
   await expect(stateRail).toBeHidden();
 

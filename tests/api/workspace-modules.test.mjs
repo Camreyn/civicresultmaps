@@ -4,6 +4,7 @@ import { filterResults, indexResultIndicators, outcomeText } from "../../src/app
 import { possibleFlagBenefit, reviewRowIsVoteShareOnly } from "../../src/app/results/review-direction.ts";
 import { workspaceExportFiles } from "../../src/app/workspace/exports.ts";
 import { citeMapRow, formatCitation, mapResultHref, resultSources, sharedUnit } from "../../src/lib/result-sharing.ts";
+import { boundaryKeyIndex } from "../../src/lib/map-selection.ts";
 import { countyFill } from "../../src/lib/workspace-map-paint.ts";
 import { PRIVACY_SUPPRESSED_TOTAL_LABEL } from "../../src/lib/result-row-summary.ts";
 import { summarizeVoteMethods } from "../../src/lib/vote-method-summary.ts";
@@ -297,4 +298,14 @@ test("review packet and standalone manifests carry one snapshot revision and gen
   const csv = await zip.file("sources.csv").async("string");
   assert.match(csv, /"source_id","state","year"/);
   assert.match(csv, /"wi-2024-fixture","WI","2024"/);
+});
+
+test("map keyboard navigation wraps, skips empty maps and leaves other keys alone", () => {
+  for (const key of ["ArrowLeft", "ArrowUp"]) assert.equal(boundaryKeyIndex(key, 0, 3), 2);
+  for (const key of ["ArrowRight", "ArrowDown"]) assert.equal(boundaryKeyIndex(key, 2, 3), 0);
+  assert.equal(boundaryKeyIndex("Home", 1, 3), 0);
+  assert.equal(boundaryKeyIndex("End", 1, 3), 2);
+  assert.equal(boundaryKeyIndex("End", 0, 0), null);
+  assert.equal(boundaryKeyIndex("ArrowRight", 0, 1), 0);
+  for (const key of ["Enter", " ", "Tab", "Escape"]) assert.equal(boundaryKeyIndex(key, 0, 3), null);
 });

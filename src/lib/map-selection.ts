@@ -33,3 +33,16 @@ export function mapResultIndex(rows: ResultRow[]) {
     return fips ? byCounty.get(`county:${fips}`) : row;
   };
 }
+
+export function boundaryKeyIndex(key: string, index: number, count: number) {
+  if (count < 1) return null;
+  switch (key) {
+    case "Home": return 0;
+    case "End": return count - 1;
+    case "ArrowUp":
+    case "ArrowLeft": return (index + count - 1) % count;
+    case "ArrowDown":
+    case "ArrowRight": return (index + 1) % count;
+    default: return null;
+  }
+}

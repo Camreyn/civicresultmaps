@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { ResultSharing } from "./result-sharing";
 import { citeMapRow, mapResultHref, resultSources, sharedUnit } from "@/lib/result-sharing";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ExternalLink, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
+import { ChevronDown, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ExternalLink, RotateCcw, X, ZoomIn, ZoomOut } from "lucide-react";
 import { type PointerEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Eli5 } from "./eli5";
 import { countyFill, equipmentFeatureGroupLabel, equipmentFill, equipmentGroupLabel, featureJurisdictionTag, featureName, isDemocraticWinner, isRepublicanWinner, methodShare, normalizeName, resultNameForFeature, type GeoFeature } from "@/lib/workspace-map-paint";
@@ -15,7 +15,7 @@ import type { VoteMethodAggregate, VoteMethodLayer } from "@/lib/vote-method-sum
 import type { SupportedPresidentialYear } from "@/lib/api-version";
 import { formatIndicatorScopeSummary, presentIndicatorScope, summarizeIndicatorScopes } from "@/lib/indicator-presentation";
 import { hasBaseResultGeometry } from "@/lib/map-geometry";
-import { activeMapSelection, mapResultIndex, type MapSelection } from "@/lib/map-selection";
+import { boundaryKeyIndex, activeMapSelection, mapResultIndex, type MapSelection } from "@/lib/map-selection";
 import {
   affectedLocationText,
   securityCountExplanation,
@@ -386,6 +386,9 @@ function FlatResultsExplorer({
   const [pin, setPin] = useState<MapSelection | null>(null);
   const selectedMapName = preview?.name ?? null;
   const pinnedMapName = pin?.name ?? null;
+  const [focusIndex, setFocusIndex] = useState(0);
+  const [collapsed, setCollapsed] = useState(false);
+  const detailsToggle = useRef<HTMLButtonElement>(null);
   const [isPanning, setIsPanning] = useState(false);
   const mapWrapRef = useRef<HTMLDivElement | null>(null);
   const mapSvgRef = useRef<SVGSVGElement | null>(null);
@@ -559,6 +562,13 @@ function FlatResultsExplorer({
     );
     return coordinateBounds(points);
   }, [activeFeatures, selectedState]);
+
+  // Boundary paths do not change on focus, hover, selection, pan or zoom.
+  const shapes = useMemo(() => activeFeatures.map(feature => ({
+    feature,
+    path: makePath(selectedState, polygonRings(feature), bounds),
+    point: centroid(selectedState, feature, bounds),
+  })), [activeFeatures, bounds, selectedState]);
 
   const maxTotalVotes = useMemo(
     () => mapResults.reduce((max, row) => Math.max(max, row.totalVotes), 0),
@@ -901,7 +911,7 @@ function FlatResultsExplorer({
   }, [activeFeatures.length, activeGeoStatus, mapZoom, zoomMap]);
 
   const handleMapPointerDown = (event: PointerEvent<SVGSVGElement>) => {
-    if (event.button !== 0) {
+    if (event.button !== 0 || mapZoom <= 1) {
       return;
     }
 
@@ -913,8 +923,6 @@ function FlatResultsExplorer({
       startX: event.clientX,
       startY: event.clientY,
     };
-    setIsPanning(true);
-    event.currentTarget.setPointerCapture(event.pointerId);
   };
 
   const handleMapPointerMove = (event: PointerEvent<SVGSVGElement>) => {
@@ -928,6 +936,10 @@ function FlatResultsExplorer({
     const deltaY = ((event.clientY - drag.lastY) / rect.height) * mapViewBox.height;
     const movedPixels = Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY);
     if (mapZoom > 1 && movedPixels > 4) {
+      if (!drag.moved) {
+        setIsPanning(true);
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }
       drag.moved = true;
       panMap({ x: deltaX, y: deltaY });
     }
@@ -964,6 +976,7 @@ function FlatResultsExplorer({
     const selected = { name: row?.jurisdictionName ?? name, tag };
     setSelectedMapName(selected);
     setPin(selected);
+    setCollapsed(false);
     const fips = resultCountyFips(row) ?? null;
     updateExplorerUrl("fips", fips);
   };
@@ -971,12 +984,13 @@ function FlatResultsExplorer({
   const clearPinnedJurisdiction = () => {
     setSelectedMapName(null);
     setPin(null);
+    setCollapsed(false);
     updateExplorerUrl("fips", null);
   };
 
   return (
     <section className="results-explorer" aria-label={`${selectedState} result explorer`} data-crm-state={selectedState} data-crm-year={electionYear}>
-      <div className="panel map-panel" data-tour="map-panel" aria-label={`${selectedState} county map`}>
+      <div className="panel map-panel" role="region" data-tour="map-panel" aria-label={`${selectedState} county map`}>
         <div className="panel-header">
           <div>
             <h2>{countyLabel} Map</h2>
@@ -1000,8 +1014,8 @@ function FlatResultsExplorer({
             <span className="status-pill">{selectedState}</span>
           </div>
         </div>
-        <div className="map-control-row" data-tour="map-controls" aria-label="Map display controls">
-          <div className="mode-control" aria-label="Map display mode">
+        <div className="map-control-row" role="group" data-tour="map-controls" aria-label="Map display controls">
+          <div className="mode-control" role="group" aria-label="Map display mode">
             {mapModeOptions.map(({ mode, label }) => (
               <button
                 aria-pressed={mapMode === mode}
@@ -1021,8 +1035,10 @@ function FlatResultsExplorer({
             ))}
           </div>
           <div className="map-readout">
-            <strong>{activeMapName ?? "Click or focus a boundary"}</strong>
-            <span>{selectedMapReadout}</span>
+            <strong>{activeMapName ?? "Select a boundary to see results"}</strong>
+            {activeMapName && <span>{selectedMapReadout}</span>}
+            <span id="map-keyboard-help">Use arrow keys to move and Enter to select.</span>
+            <a href="#workspace-results">Go to results table</a>
           </div>
         </div>
         {mapMode === "method" && (
@@ -1109,9 +1125,9 @@ function FlatResultsExplorer({
             </span>
           </div>
         )}
-        <div className="map-wrap" ref={mapWrapRef}>
-          <div className="map-zoom-controls" aria-label="Map view controls">
-            <div className="map-pan-controls" aria-label="Map pan controls">
+        <div className="map-wrap" ref={mapWrapRef} id="workspace-map" data-zoomed={mapZoom > 1} tabIndex={-1}>
+          <div className="map-zoom-controls" role="group" aria-label="Map view controls">
+            <div className="map-pan-controls" role="group" aria-label="Map pan controls">
               <button
                 aria-label="Pan map up"
                 disabled={mapZoom <= 1}
@@ -1158,7 +1174,7 @@ function FlatResultsExplorer({
                 <ArrowDown aria-hidden size={14} />
               </button>
             </div>
-            <div className="map-zoom-buttons" aria-label="Map zoom controls">
+            <div className="map-zoom-buttons" role="group" aria-label="Map zoom controls">
               <button
                 aria-label="Zoom in"
                 disabled={mapZoom >= mapMaxZoom}
@@ -1189,7 +1205,8 @@ function FlatResultsExplorer({
               onPointerMove={handleMapPointerMove}
               onPointerUp={finishMapPointer}
               ref={mapSvgRef}
-              role="img"
+              role="group"
+              aria-describedby="map-keyboard-help"
               viewBox={`0 0 ${mapViewBox.width} ${mapViewBox.height}`}
             >
               <title>
@@ -1201,7 +1218,7 @@ function FlatResultsExplorer({
                     : "county presidential result"} map
               </title>
               <g transform={mapTransform}>
-              {activeFeatures.map((feature, featureIndex) => {
+              {shapes.map(({ feature, point, path }, featureIndex) => {
                 const name = featureName(feature);
                 const boundaryName = resultNameForFeature(selectedState, name);
                 const tag = featureJurisdictionTag(feature);
@@ -1225,8 +1242,6 @@ function FlatResultsExplorer({
                     ? outcomeText(row, "percent")
                     : "No joined result";
                 const featureAriaLabel = [name, featureResultText, countyIndicatorText].filter(Boolean).join(", ");
-                const rings = polygonRings(feature);
-                const point = centroid(selectedState, feature, bounds);
                 const isSelected = selectedMapName && normalizeName(selectedMapName) === normalizeName(resultName);
                 const isPinned = tag && pin?.tag ? tag === pin.tag : pinnedMapName && normalizeName(pinnedMapName) === normalizeName(resultName);
                 return (
@@ -1236,7 +1251,7 @@ function FlatResultsExplorer({
                       data-crm-map-jurisdiction={row?.jurisdictionCode}
                       aria-label={featureAriaLabel}
                       className={isPinned ? "map-shape pinned" : isSelected ? "map-shape selected" : "map-shape"}
-                      d={makePath(selectedState, rings, bounds)}
+                      d={path}
                       fill={countyFill(
                         row,
                         mapMode,
@@ -1258,10 +1273,15 @@ function FlatResultsExplorer({
                         if (!pinnedMapName) setSelectedMapName(null);
                       }}
                       onFocus={() => {
+                        setFocusIndex(featureIndex);
                         if (!pinnedMapName) setSelectedMapName({ name: resultName, tag });
                       }}
                       onKeyDown={(event) => {
-                        if (event.key === "Enter" || event.key === " ") {
+                        const next = boundaryKeyIndex(event.key, featureIndex, shapes.length);
+                        if (next !== null) {
+                          event.preventDefault();
+                          mapSvgRef.current?.querySelectorAll<SVGPathElement>(".map-shape")[next]?.focus();
+                        } else if (event.key === "Enter" || event.key === " ") {
                           event.preventDefault();
                           inspectJurisdiction(resultName, tag);
                         }
@@ -1275,7 +1295,7 @@ function FlatResultsExplorer({
                       role="button"
                       stroke="#101112"
                       strokeWidth="1"
-                      tabIndex={0}
+                      tabIndex={featureIndex === Math.min(focusIndex, shapes.length - 1) ? 0 : -1}
                     >
                       <title>
                         {name}:{" "}
@@ -1314,7 +1334,7 @@ function FlatResultsExplorer({
             </div>
           )}
         </div>
-        <div className="map-legend" aria-label="Map legend">
+        <div className="map-legend" role="group" aria-label="Map legend">
           {mapMode === "security" ? (
             <div className="equipment-map-legend" aria-label="Security incident record legend">
               {securityLegend.map((item) => (
@@ -1388,7 +1408,35 @@ function FlatResultsExplorer({
             </span>
           )}
         </div>
-        <aside className="jurisdiction-drawer" data-tour="jurisdiction-drawer" aria-label="Selected jurisdiction details">
+        <aside
+          className="jurisdiction-drawer"
+          data-tour="jurisdiction-drawer"
+          aria-label="Selected jurisdiction details"
+          onKeyDown={event => {
+            if (event.key !== "Escape" || event.defaultPrevented || collapsed || !detailsToggle.current?.offsetWidth) return;
+            event.preventDefault();
+            setCollapsed(true);
+            detailsToggle.current.focus();
+          }}
+        >
+          {pinnedMapName && (
+            <button
+              className="jurisdiction-toggle"
+              ref={detailsToggle}
+              aria-expanded={!collapsed}
+              aria-controls="jurisdiction-content"
+              onClick={() => setCollapsed(value => !value)}
+              type="button"
+            >
+              <span>
+                <strong>{pinnedMapName}</strong>
+                <span>{selectedMapReadout}</span>
+              </span>
+              {collapsed ? "Show details" : "Hide details"}
+              <ChevronDown aria-hidden size={16} />
+            </button>
+          )}
+          <div id="jurisdiction-content" className="jurisdiction-content" data-collapsed={collapsed}>
           <div className="drawer-helper">
             <Eli5>
               This box is the receipt for the place you clicked. It shows the records used by the selected layer and
@@ -1426,7 +1474,7 @@ function FlatResultsExplorer({
             </a>
           )}
           {pinnedMapResult && (
-            <div id="selected-result-sharing">
+            <div id="selected-result-sharing" tabIndex={-1}>
               <ResultSharing
                 href={mapResultHref(pinnedMapResult, electionYear, mapMode, selectedVoteMethod)}
                 revision={dataRevision}
@@ -1659,6 +1707,7 @@ function FlatResultsExplorer({
               )}
             </div>
           )}
+          </div>
         </aside>
       </div>
 
@@ -1690,6 +1739,7 @@ function FlatResultsExplorer({
         pinnedMapIndicators={pinnedMapIndicators}
         inspectJurisdiction={inspectJurisdiction}
         clearPinnedJurisdiction={clearPinnedJurisdiction}
+        showSharing={() => setCollapsed(false)}
       />
     </section>
   );
