@@ -66,7 +66,7 @@ test("unknown and admin routes receive only public chrome", async ({ page }) => 
     else await expect(header.locator('a[aria-current="page"]')).toHaveCount(0);
   }
 });
-test("editor test-harness controls stay below the public toolbar when scrolling", async ({ page }) => {
+test("editor test-harness controls stay below the public toolbar when scrolling", { tag: "@dev-only" }, async ({ page }) => {
   await page.goto("/layout-test-harness");
   await expect(page.getByRole("heading", { name: "Workspace builder v4", exact: true })).toBeVisible();
   const editorToolbar = page.locator('header[class*="layout-editor-v3-module"][class*="toolbar"]');
