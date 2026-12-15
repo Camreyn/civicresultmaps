@@ -19,6 +19,8 @@ export type CanonicalCountyReference = {
 };
 
 export type CountyTurnoutSnapshot = {
+  level?: string;
+  warningRequired?: boolean;
   ballotsCast: number;
   denominatorNote: string;
   registeredVoters: number | null;
@@ -328,6 +330,80 @@ function missingTagCaveats(input: {
   return caveats;
 }
 
+function matchedCounty(
+  reference: CanonicalCountyReference,
+  from: NationalCountyElectionSnapshot,
+  to: NationalCountyElectionSnapshot,
+): NationalCountyComparisonRow {
+  const totalVoteChange = from.totalVotes != null && to.totalVotes != null
+    ? to.totalVotes - from.totalVotes
+    : null;
+  const turnoutBallotsChange = from.turnout && to.turnout
+    ? to.turnout.ballotsCast - from.turnout.ballotsCast
+    : null;
+  const direction = flipDirection(from.winner, to.winner);
+
+  return {
+    aliases: reference.aliases,
+    caveat: combineCaveats(reference.caveat, from.caveat, to.caveat),
+    confidence: combineConfidence(from.confidence, to.confidence),
+    county: reference.displayName,
+    direction,
+    fips: reference.fips,
+    from,
+    jurisdictionTag: reference.jurisdictionTag,
+    marginSwingPct: from.demMarginPct != null && to.demMarginPct != null
+      ? round(to.demMarginPct - from.demMarginPct)
+      : null,
+    state: reference.state,
+    to,
+    totalVoteChange,
+    totalVoteChangePct: totalVoteChange != null && from.totalVotes != null
+      ? percentage(totalVoteChange, from.totalVotes)
+      : null,
+    turnoutBallotsChange,
+    turnoutBallotsChangePct: turnoutBallotsChange != null && from.turnout
+      ? percentage(turnoutBallotsChange, from.turnout.ballotsCast)
+      : null,
+  };
+}
+
+export type PinGap = {
+  fips: string;
+  county: string | null;
+  state: string | null;
+  reason: "unknown" | "missing_both" | "missing_from" | "missing_to" | "not_comparable";
+};
+
+// Reuse the two already-loaded datasets, before search, outcome and state filters.
+// Never use a parent geography or a similarly named county to fill a gap.
+export function comparePinnedCounties(
+  pins: string[], references: CanonicalCountyReference[], start: NationalYearDataset, end: NationalYearDataset,
+) {
+  const rows: NationalCountyComparisonRow[] = [];
+  const gaps: PinGap[] = [];
+  const fromMap = snapshotMap(start);
+  const toMap = snapshotMap(end);
+  for (const fips of pins) {
+    const ref = references.find(row => row.fips === fips);
+    if (!ref) {
+      gaps.push({ fips, county: null, state: null, reason: "unknown" });
+      continue;
+    }
+    const from = fromMap.get(ref.jurisdictionTag);
+    const to = toMap.get(ref.jurisdictionTag);
+    if (from && to && from.winner !== "unavailable" && to.winner !== "unavailable") {
+      rows.push(matchedCounty(ref, from, to));
+    } else {
+      gaps.push({
+        fips, county: ref.displayName, state: ref.state,
+        reason: !from && !to ? "missing_both" : !from ? "missing_from" : !to ? "missing_to" : "not_comparable",
+      });
+    }
+  }
+  return { rows, gaps };
+}
+
 export function buildNationalCountyComparison(input: {
   direction?: CountyFlipDirection | "all";
   fips?: string;
@@ -365,37 +441,7 @@ export function buildNationalCountyComparison(input: {
       continue;
     }
 
-    const totalVoteChange = from.totalVotes != null && to.totalVotes != null
-      ? to.totalVotes - from.totalVotes
-      : null;
-    const turnoutBallotsChange = from.turnout && to.turnout
-      ? to.turnout.ballotsCast - from.turnout.ballotsCast
-      : null;
-    const direction = flipDirection(from.winner, to.winner);
-
-    allMatchedRows.push({
-      aliases: reference.aliases,
-      caveat: combineCaveats(reference.caveat, from.caveat, to.caveat),
-      confidence: combineConfidence(from.confidence, to.confidence),
-      county: reference.displayName,
-      direction,
-      fips: reference.fips,
-      from,
-      jurisdictionTag: reference.jurisdictionTag,
-      marginSwingPct: from.demMarginPct != null && to.demMarginPct != null
-        ? round(to.demMarginPct - from.demMarginPct)
-        : null,
-      state: reference.state,
-      to,
-      totalVoteChange,
-      totalVoteChangePct: totalVoteChange != null && from.totalVotes != null
-        ? percentage(totalVoteChange, from.totalVotes)
-        : null,
-      turnoutBallotsChange,
-      turnoutBallotsChangePct: turnoutBallotsChange != null && from.turnout
-        ? percentage(turnoutBallotsChange, from.turnout.ballotsCast)
-        : null,
-    });
+    allMatchedRows.push(matchedCounty(reference, from, to));
   }
 
   allMatchedRows.sort((left, right) => (

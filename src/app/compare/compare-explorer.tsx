@@ -10,7 +10,9 @@ import {
   RefreshCw,
   Search,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { countyPins, maxCountyPins } from "@/lib/county-pins";
+import { PinButton, PinnedPanel } from "./pinned-panel";
 import { ResultSharing } from "../result-sharing";
 import { supportedPresidentialYears as comparisonYears } from "@/lib/api-version";
 import { usStateOptions } from "@/lib/us-states";
@@ -32,6 +34,7 @@ type SortOrder = "asc" | "desc";
 export type CompareInitialState = {
   direction?: string;
   fips?: string;
+  pins?: string;
   from?: string;
   order?: string;
   page?: string;
@@ -325,6 +328,11 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
   const [geometryError, setGeometryError] = useState("");
   const [geometryRetry, setGeometryRetry] = useState(0);
   const [selectedFips, setSelectedFips] = useState<string | null>(initialFips);
+  const [pins, setPins] = useState(() => countyPins(initialState.pins));
+  const pushHistory = useRef(false);
+  // Pinning an already visible row is local. Include the current list in the
+  // next filter/year request so out-of-filter pins share its revision.
+  const requestedPins = useEffectEvent(() => pins.join(","));
   const [focusedFips, setFocusedFips] = useState<string | null>(null);
   const pathRefs = useRef(new Map<string, SVGPathElement>());
 
@@ -383,13 +391,16 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
     if (searchPending) return;
     const controller = new AbortController();
     const { signal } = controller;
+    const params = new URLSearchParams(apiParameters);
+    const ids = requestedPins();
+    if (ids) params.set("pins", ids);
     async function load() {
       try {
-        const result = await fetch(`/api/flips?${apiParameters}`, { signal });
+        const result = await fetch(`/api/flips?${params}`, { signal });
         if (!result.ok) throw new Error(`Comparison request failed (${result.status}).`);
         const payload: unknown = await result.json();
         if (signal.aborted) return;
-        setResponse({ key: requestKey, status: "ready", data: readComparison(payload, apiParameters) });
+        setResponse({ key: requestKey, status: "ready", data: readComparison(payload, params) });
       } catch (error) {
         if (!signal.aborted) setResponse({
           key: requestKey, status: "error",
@@ -414,12 +425,41 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
     if (state) params.set("state", state);
     if (query.trim()) params.set("q", query.trim());
     if (selectedFips) params.set("fips", selectedFips);
+    if (pins.length) params.set("pins", pins.join(","));
     return params.toString();
-  }, [direction, fromYear, order, page, pageSize, query, selectedFips, sort, state, toYear]);
+  }, [direction, fromYear, order, page, pageSize, pins, query, selectedFips, sort, state, toYear]);
 
   useEffect(() => {
-    window.history.replaceState(null, "", `/compare?${viewQuery}`);
+    window.history[pushHistory.current ? "pushState" : "replaceState"](null, "", `/compare?${viewQuery}`);
+    pushHistory.current = false;
   }, [viewQuery]);
+
+  useEffect(() => {
+    function restore() {
+      if (window.location.pathname !== "/compare") return;
+      const p = new URLSearchParams(window.location.search);
+      const pair = normalizePair(p.get("from") ?? "", p.get("to") ?? "");
+      const code = p.get("state") ?? "";
+      const fips = p.get("fips") ?? "";
+      pushHistory.current = false;
+      setFromYear(pair.from);
+      setToYear(pair.to);
+      setDirection(normalizeDirectionFilter(p.get("direction") ?? ""));
+      setState(usStateOptions.some(([key]) => key === code) ? code : "");
+      setQuery(p.get("q") ?? "");
+      setDebouncedQuery(p.get("q") ?? "");
+      setPage(clampInteger(p.get("page") ?? undefined, 1, 1, 10000));
+      setPageSize(clampInteger(p.get("pageSize") ?? undefined, 50, 25, 100));
+      setOrder(p.get("order") === "asc" ? "asc" : "desc");
+      setSort(normalizeSort(p.get("sort") ?? ""));
+      setSelectedFips(/^\d{5}$/.test(fips) ? fips : null);
+      setFocusedFips(null);
+      setPins(countyPins(p.get("pins")));
+      setRefreshKey(key => key + 1);
+    }
+    window.addEventListener("popstate", restore);
+    return () => window.removeEventListener("popstate", restore);
+  }, []);
 
   function resetView() {
     setPage(1);
@@ -436,6 +476,13 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
   const effectivePage = Math.min(page, pageCount);
   const visibleRows = sortedRows.slice((effectivePage - 1) * pageSize, effectivePage * pageSize);
   const rowsByFips = useMemo(() => new Map(rows.map((row) => [row.fips, row])), [rows]);
+  function togglePin(fips: string) {
+    const removing = pins.includes(fips);
+    if (!removing && (!data || pins.length >= maxCountyPins)) return;
+    pushHistory.current = true;
+    setPins(removing ? pins.filter(id => id !== fips) : [...pins, fips]);
+    if (!removing && !rowsByFips.has(fips)) setRefreshKey(key => key + 1);
+  }
   const selectedRow = selectedFips ? rowsByFips.get(selectedFips) : undefined;
   const selectedFeature = selectedFips ? features.find((feature) => feature.properties.GEOID === selectedFips) : undefined;
   const mapFeatures = useMemo(() => {
@@ -492,6 +539,7 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
             aria-label="Comparison start year"
             onChange={(event) => {
               setFromYear(Number(event.target.value));
+              pushHistory.current = pins.length > 0;
               resetView();
             }}
             value={fromYear}
@@ -507,6 +555,7 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
             aria-label="Comparison end year"
             onChange={(event) => {
               setToYear(Number(event.target.value));
+              pushHistory.current = pins.length > 0;
               resetView();
             }}
             value={toYear}
@@ -555,6 +604,9 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
           </button>
         </div>
       </section>
+
+      <PinnedPanel pins={pins} toggle={togglePin} from={fromYear} to={toYear} data={data}
+        rows={rowsByFips} features={features} pending={pending} viewQuery={viewQuery} />
 
       <section className={styles.metrics} aria-label="Comparison summary" aria-busy={pending} data-unavailable={current?.status === "error"}>
         {[
@@ -683,8 +735,8 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
                           else pathRefs.current.delete(fips);
                         }}
                         role="button"
-                        stroke={selected ? "#f4f1ea" : "#111412"}
-                        strokeWidth={selected ? 1.6 : 0.55}
+                        stroke={selected ? "#f4f1ea" : pins.includes(fips) ? "var(--accent)" : "#111412"}
+                        strokeWidth={selected || pins.includes(fips) ? 1.6 : 0.55}
                         tabIndex={activeMapFips === fips ? 0 : -1}
                       >
                         <title>{label}</title>
@@ -704,6 +756,8 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
               <>
                 <span className={styles.mono}>FIPS {selectedFips}</span>
                 <h3>{selectedRow?.county ?? selectedFeature?.properties.NAME}, {selectedRow?.state ?? selectedFeature?.properties.STATE}</h3>
+                {selectedFips && <PinButton fips={selectedFips} pins={pins} toggle={togglePin}
+                  label={selectedRow?.county ?? selectedFeature?.properties.NAME ?? selectedFips} />}
                 {selectedRow ? (
                   <>
                     <span className={`${styles.directionBadge} ${directionClass(selectedRow)}`}>{directionLabel(selectedRow)}</span>
@@ -798,6 +852,7 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
                       <strong>{row.county}</strong>
                       <span className={styles.mono}>{row.fips}</span>
                     </button>
+                    <PinButton fips={row.fips} label={row.county + ", " + row.state} pins={pins} toggle={togglePin} />
                   </td>
                   <td><span className={`${styles.directionBadge} ${directionClass(row)}`}>{directionLabel(row)}</span></td>
                   <td>{voteBlock(row.from)}</td>

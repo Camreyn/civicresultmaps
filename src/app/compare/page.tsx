@@ -22,6 +22,7 @@ function first(value: string | string[] | undefined) {
 function initialState(params: Record<string, string | string[] | undefined>): CompareInitialState {
   return {
     fips: first(params.fips),
+    pins: first(params.pins),
     direction: first(params.direction),
     from: first(params.from),
     order: first(params.order),

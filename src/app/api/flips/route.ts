@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { apiEnvelope, apiErrorEnvelope, publicApiErrorHeaders, publicDataCacheHeaders } from "@/lib/api";
 import { publicApiSchemaVersion } from "@/lib/api-version";
+import { countyPins } from "@/lib/county-pins";
 import { publicSnapshotResponse } from "@/lib/public-data-page-response";
 import { queryNationalCountyComparisons } from "@/lib/national-county-comparison-data";
 import {
@@ -34,6 +35,8 @@ const flipsQuery = z.object({
   from: comparisonYear.default(2020),
   limit: z.coerce.number().int().min(1).max(5000).default(250),
   offset: z.coerce.number().int().min(0).default(0),
+  pins: z.string().min(1).max(23).refine(value => countyPins(value).join(",") === value,
+    "Use up to four distinct five-digit county IDs separated by commas.").transform(countyPins).optional(),
   q: optionalText(100),
   state: z.preprocess(
     (value) => typeof value === "string" && value.trim() ? value.trim().toUpperCase() : undefined,
@@ -41,6 +44,8 @@ const flipsQuery = z.object({
   ),
   view: z.enum(["full", "compact"]).default("full"),
   to: comparisonYear.default(2024),
+}).refine(value => !value.pins || (value.view === "compact" && value.format === "json"), {
+  message: "Pinned counties require compact JSON.", path: ["pins"],
 }).refine((value) => value.from !== value.to, {
   message: "The comparison years must be different.",
   path: ["to"],
@@ -72,6 +77,7 @@ export async function GET(request: NextRequest) {
     from: params.get("from") ?? undefined,
     limit: params.get("limit") ?? undefined,
     offset: params.get("offset") ?? undefined,
+    pins: params.has("pins") ? params.getAll("pins").join(",") : undefined,
     q: params.get("q") ?? undefined,
     state: params.get("state") ?? undefined,
     to: params.get("to") ?? undefined,
@@ -91,6 +97,7 @@ async function comparisonResponse(query: z.infer<typeof flipsQuery>, dataRevisio
     from: query.from as NationalComparisonYear,
     limit: query.limit,
     offset: query.offset,
+    pins: query.pins,
     query: query.q,
     state: query.state,
     to: query.to as NationalComparisonYear,
@@ -110,8 +117,10 @@ async function comparisonResponse(query: z.infer<typeof flipsQuery>, dataRevisio
     });
   }
 
-  const compact = query.view === "compact" ? compactComparisonPage(result.rows) : null;
-  const responseRows = compact?.data ?? result.rows;
+  // One source index and revision for both the filtered page and the pinned rows.
+  const compact = query.view === "compact"
+    ? compactComparisonPage(result.pins ? [...result.rows, ...result.pins.rows] : result.rows) : null;
+  const responseRows = compact?.data.slice(0, result.rows.length) ?? result.rows;
 
   return NextResponse.json(
     apiEnvelope(responseRows, {
@@ -119,6 +128,7 @@ async function comparisonResponse(query: z.infer<typeof flipsQuery>, dataRevisio
       coverage: result.coverage,
       dataRevision,
       sources: compact?.sources,
+      pins: result.pins && compact ? { rows: compact.data.slice(result.rows.length), gaps: result.pins.gaps } : undefined,
       filters: {
         direction: query.direction,
         fips: query.fips ?? null,

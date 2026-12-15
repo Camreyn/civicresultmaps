@@ -5,12 +5,16 @@ import {
   buildNationalCountyComparison,
   compactComparisonPage,
   compactComparisonRow,
+  comparePinnedCounties,
   dataConfidenceForPath,
   makeNationalCountySnapshot,
   nationalCountyComparisonsToCsv,
 } from "../../src/lib/national-county-comparison.ts";
 
 import { readComparison } from "../../src/app/compare/comparison-response.ts";
+import { pinnedComparisons, pinsCsv } from "../../src/app/compare/pinned-comparison.ts";
+import { countyPins } from "../../src/lib/county-pins.ts";
+import { profileReturnLink } from "../../src/lib/county-navigation.ts";
 
 const zeroCoverage = {
   canonicalTaggedRows: 0,
@@ -227,6 +231,80 @@ test("public flip API exposes the canonical, paginated JSON and CSV contract", (
   assert.match(service, /Comparisons require a persisted canonical tag/);
   assert.match(domain, /Official election-district results are not allocated/);
   assert.match(service, /queryNationalCountyComparisons/);
+});
+
+test("county pin links retain order and leading zeroes while dropping duplicates and invalid IDs", () => {
+  const pins = countyPins("55025,01001,55025,garbage,123,41067,53033,55079");
+  assert.deepEqual(pins, ["55025", "01001", "41067", "53033"]);
+  const link = profileReturnLink("WI", "55025", { origin: "compare", from: "2020", pins: pins.join(",") });
+  assert.equal(new URL(link.href, "https://example.org").searchParams.get("pins"), pins.join(","));
+});
+
+test("same-name county pins resolve by ID, outside the active state, with precise coverage gaps", () => {
+  const a = references[0];
+  const b = { ...a, fips: "41067", jurisdictionTag: "county:41067", state: "OR" };
+  const before = dataset(2020, [{ ...a, snapshot: snapshot(2020, 60, 40) }, { ...b, snapshot: snapshot(2020, 45, 55) }]);
+  const after = dataset(2024, [{ ...a, snapshot: snapshot(2024, 55, 45) }, { ...b, snapshot: snapshot(2024, 50, 50) }]);
+  const ids = [b.fips, a.fips];
+  const filtered = buildNationalCountyComparison({ references: [a, b], from: before, to: after, state: "AL" });
+  const result = comparePinnedCounties(ids, [a, b], before, after);
+  assert.deepEqual(result.rows.map(row => [row.state, row.marginSwingPct]), [["OR", 10], ["AL", -10]]);
+  assert.deepEqual(result.rows[1], filtered.rows[0]);
+  assert.equal(filtered.summary.selectedCount, 1);
+  const empty = dataset(2024, []);
+  const reason = (from, to) => comparePinnedCounties([a.fips], [a], from, to).gaps[0].reason;
+  assert.equal(reason(empty, empty), "missing_both");
+  assert.equal(reason(before, empty), "missing_to");
+  assert.equal(reason(empty, after), "missing_from");
+  assert.equal(reason(before, dataset(2024, [{ ...a, snapshot: snapshot(2024, 0, 0) }])), "not_comparable");
+  assert.equal(comparePinnedCounties(["99999"], [a], before, after).gaps[0].reason, "unknown");
+});
+
+test("pin validation rejects incomplete, stale, conflicting or unrequested results", () => {
+  const { params, payload } = comparisonFixture();
+  params.set("pins", "01001,01003");
+  const gap = { fips: "01003", county: "Beta County", state: "AL", reason: "missing_from" };
+  const row = payload.data[0];
+  const read = (rows, gaps) => readComparison({ ...payload, meta: { ...payload.meta, pins: { rows, gaps } } }, params);
+  assert.throws(() => readComparison(payload, params));
+  assert.throws(() => read([row], []));
+  assert.throws(() => read([row, row], [gap]));
+  assert.throws(() => read([{ ...row, from: row.to }], [gap]));
+  assert.throws(() => read([row], [{ ...gap, fips: "99999" }]));
+  assert.throws(() => read([row], [{ ...gap, reason: "other" }]));
+  assert.throws(() => read([], [gap, { ...gap, fips: row.fips }]));
+  assert.equal(read([row], [gap]).pins.gaps[0].reason, "missing_from");
+});
+
+test("pin CSV preserves pin order, measured zero, exclusions, vote shares, sources and turnout limits", () => {
+  const { payload, params } = comparisonFixture();
+  const data = readComparison(payload, params);
+  const row = data.rows[0];
+  row.from.sourceIndex = 0;
+  data.sources.push({ authority: "Fixture", sourceUrl: "https://example.org/official" });
+  const rates = { denominatorNote: "Registered voters", level: "county", warningRequired: false };
+  row.from.turnout = { ...rates, ballotsCast: 0, registeredVoters: 125, turnoutPct: 0 };
+  Object.assign(row.to.turnout, rates);
+  data.pins = { rows: [row], gaps: [{ fips: "01003", state: "AL", county: "Beta County", reason: "missing_from" }] };
+  const select = () => pinnedComparisons(["01003", row.fips], data, new Map(), 2020, 2024);
+  const pins = select();
+  assert.equal(pins[1].rateChange, 80);
+  const [headers, missing, found] = pinsCsv(pins, 2020, 2024, "public:3").trim().split("\r\n")
+    .map(line => line.slice(1, -1).split('","'));
+  const field = (line, key) => line[headers.indexOf(key)];
+  assert.equal(field(missing, "fips"), "01003");
+  assert.equal(field(missing, "unavailable_reason"), "No county match in 2020");
+  assert.equal(field(missing, "from_dem_votes"), "");
+  assert.equal(field(found, "from_dem_votes"), "0");
+  assert.equal(field(found, "from_ballots_cast"), "0");
+  assert.equal(field(found, "to_dem_share_pct"), "60");
+  assert.equal(field(found, "data_revision"), "public:3");
+  assert.equal(field(found, "from_source_url"), "https://example.org/official");
+  for (const patch of [{ level: "parish" }, { denominatorNote: "Active voters" }, { registeredVoters: 0 },
+    { warningRequired: true }, { turnoutPct: null }]) {
+    row.to.turnout = { ...rates, registeredVoters: 150, turnoutPct: 80, ballotsCast: 120, ...patch };
+    assert.equal(select()[1].rateChange, null);
+  }
 });
 
 function comparisonFixture() {

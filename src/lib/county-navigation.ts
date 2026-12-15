@@ -1,4 +1,5 @@
 import { countyGeoidMatchesState } from "./local-geography-parent.ts";
+import { countyPins } from "./county-pins.ts";
 import type { ResultRow } from "./types";
 import { workspaceNavigationContextFromSearchParams, workspaceNavigationHref, type WorkspaceMapMode } from "./workspace-navigation.ts";
 
@@ -25,6 +26,8 @@ type ProfileQuery = Record<string, string | string[] | undefined>;
 export function profileReturnLink(state: string, fips: string, query: ProfileQuery) {
   const params = new URLSearchParams();
   if (query.origin === "compare") {
+    const pins = countyPins(typeof query.pins === "string" ? query.pins : undefined);
+    if (pins.length) params.set("pins", pins.join(","));
     for (const key of ["direction", "from", "order", "page", "pageSize", "sort", "to", "q"]) {
       const value = query[key];
       if (typeof value === "string" && value.length <= 100) params.set(key, value);
