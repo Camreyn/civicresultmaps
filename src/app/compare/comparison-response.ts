@@ -5,11 +5,12 @@ import type {
   NationalComparisonSummary,
   NationalCountyComparisonRow,
   NationalCountyElectionSnapshot,
+  PinGap,
 } from "../../lib/national-county-comparison.ts";
 
 export type ElectionSnapshot = Pick<NationalCountyElectionSnapshot,
   "year" | "winner" | "demCandidate" | "repCandidate" | "demVotes" | "repVotes" |
-  "otherVotes" | "totalVotes" | "demMarginPct" | "turnout"> & { sourceId?: string; sourceIndex?: number };
+  "otherVotes" | "totalVotes" | "demSharePct" | "repSharePct" | "demMarginPct" | "turnout"> & { sourceId?: string; sourceIndex?: number };
 
 export type ComparisonRow = Pick<NationalCountyComparisonRow,
   "caveat" | "confidence" | "county" | "direction" | "fips" | "state" |
@@ -20,6 +21,7 @@ export type ComparisonRow = Pick<NationalCountyComparisonRow,
 
 type Coverage = Omit<NationalComparisonCoverage, "from" | "to">;
 export type ComparisonData = {
+  pins?: { rows: ComparisonRow[]; gaps: PinGap[] };
   rows: ComparisonRow[];
   summary: NationalComparisonSummary;
   coverage: Coverage;
@@ -40,8 +42,12 @@ function snapshot(value: unknown, year: number, sourceCount: number) {
     isVoteCount(value.demVotes) && isVoteCount(value.repVotes) && isVoteCount(value.otherVotes) &&
     value.totalVotes === value.demVotes + value.repVotes + value.otherVotes &&
     (value.demMarginPct === null || Number.isFinite(value.demMarginPct)) &&
+    [value.demSharePct, value.repSharePct].every(pct => pct == null ||
+      (typeof pct === "number" && pct >= 0 && pct <= 100)) &&
     (value.turnout == null || (record(value.turnout) && isVoteCount(value.turnout.ballotsCast) &&
       typeof value.turnout.denominatorNote === "string" &&
+      (value.turnout.level === undefined || typeof value.turnout.level === "string") &&
+      (value.turnout.warningRequired === undefined || typeof value.turnout.warningRequired === "boolean") &&
       (value.turnout.registeredVoters === null || isVoteCount(value.turnout.registeredVoters)) &&
       (value.turnout.turnoutPct == null || Number.isFinite(value.turnout.turnoutPct))));
 }
@@ -81,20 +87,42 @@ export function readComparison(payload: unknown, params: URLSearchParams): Compa
   let blueToRed = 0;
   let redToBlue = 0;
   const seen = new Set<string>();
-  for (const row of rows) {
-    if (!record(row) || typeof row.fips !== "string" || !/^\d{5}$/.test(row.fips) || seen.has(row.fips) ||
+  const validateRow = (row: unknown) => {
+    if (!record(row) || typeof row.fips !== "string" || !/^\d{5}$/.test(row.fips) ||
         typeof row.county !== "string" || typeof row.state !== "string" ||
-        (filters.state && row.state !== filters.state) ||
-        (direction !== "all" && row.direction !== direction) ||
         !["red_to_blue", "blue_to_red", "no_flip"].includes(String(row.direction)) ||
         !["exact", "derived", "partial", "proxy"].includes(String(row.confidence)) ||
         (row.caveat != null && typeof row.caveat !== "string") ||
         ![row.marginSwingPct, row.totalVoteChange, row.totalVoteChangePct].every(n => n === null || Number.isFinite(n)) ||
         !snapshot(row.from, Number(filters.from), sources.length) || !snapshot(row.to, Number(filters.to), sources.length)) throw invalid;
+    return row;
+  };
+  for (const row of rows) {
+    validateRow(row);
+    if (seen.has(row.fips) || (filters.state && row.state !== filters.state) ||
+        (direction !== "all" && row.direction !== direction)) throw invalid;
     if (row.direction === "blue_to_red") blueToRed++;
     if (row.direction === "red_to_blue") redToBlue++;
     seen.add(row.fips);
   }
   if (direction === "all" && (blueToRed !== summary.blueToRed || redToBlue !== summary.redToBlue)) throw invalid;
-  return { rows, summary, coverage, dataRevision, sources } as ComparisonData;
+  const requested = params.get("pins");
+  const pins = payload.meta.pins;
+  if (requested) {
+    if (!record(pins) || !Array.isArray(pins.rows) || !Array.isArray(pins.gaps)) throw invalid;
+    const outstanding = new Set(requested.split(","));
+    for (const row of pins.rows) {
+      validateRow(row);
+      if (!outstanding.delete(row.fips)) throw invalid;
+    }
+    for (const gap of pins.gaps) {
+      if (!record(gap) || typeof gap.fips !== "string" || !outstanding.delete(gap.fips) ||
+          seen.has(gap.fips) || typeof gap.reason !== "string" ||
+          !["unknown", "missing_both", "missing_from", "missing_to", "not_comparable"].includes(gap.reason) ||
+          (gap.reason === "unknown" ? gap.county !== null || gap.state !== null
+            : typeof gap.county !== "string" || typeof gap.state !== "string")) throw invalid;
+    }
+    if (outstanding.size) throw invalid;
+  } else if (pins != null) throw invalid;
+  return { rows, summary, coverage, dataRevision, sources, pins } as ComparisonData;
 }

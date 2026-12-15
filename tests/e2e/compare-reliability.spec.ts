@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 import { prepareWorkspacePage } from "./workspace-page";
 import {
   compactComparisonPage,
@@ -47,6 +48,108 @@ function result(url: URL, rows = [county]) {
     },
   };
 }
+
+test("compact API returns gaps for pins outside search without changing filtered totals", async ({ request }) => {
+  const url = "/api/flips?view=compact&from=2020&to=2024&state=MN&q=no-match&pins=";
+  const response = await request.get(url + "55025,99999");
+  expect(response.ok()).toBe(true);
+  const { data, meta } = await response.json();
+  expect(data).toEqual([]);
+  expect(meta.summary.selectedCount).toBe(0);
+  expect(meta.pins.gaps).toMatchObject([
+    { fips: "55025", state: "WI", reason: "missing_from" },
+    { fips: "99999", reason: "unknown" },
+  ]);
+  for (const invalid of ["55025,55025", "abc", "01001,01003,01005,01007,01009"]) {
+    expect((await request.get(url + invalid)).status()).toBe(400);
+  }
+});
+
+test("map, search and table pins survive filters, sharing, history and a mobile export", async ({ page }) => {
+  test.setTimeout(75_000);
+  const second = { ...county, fips: "55079", county: "Milwaukee County", jurisdictionTag: "county:55079",
+    direction: "no_flip" as const, marginSwingPct: 0, to: { ...county.from, year: 2024 as const } };
+  const all = [county, second];
+  await page.route("**/api/flips?*", route => {
+    const url = new URL(route.request().url());
+    const ids = url.searchParams.get("pins")?.split(",") ?? [];
+    const start = Number(url.searchParams.get("from"));
+    const rows = start === 2020 ? all : [];
+    const payload = result(url, rows.filter(row => !url.searchParams.get("q") || row.fips === "55079"));
+    payload.meta.coverage.canonicalRegistryRows = 2;
+    payload.meta.coverage.matchedCanonicalRows = rows.length;
+    payload.meta.coverage.missingFromRows = 2 - rows.length;
+    const compact = compactComparisonPage(rows);
+    payload.meta.sources = compact.sources;
+    payload.data = compact.data.filter(row => payload.data.some(match => row.fips === match.fips));
+    if (ids.length) Object.assign(payload.meta, { pins: {
+      rows: compact.data.filter(row => ids.includes(row.fips)),
+      gaps: ids.filter(id => !rows.some(row => row.fips === id)).map(fips => ({
+        fips, county: all.find(row => row.fips === fips)?.county ?? "Unmatched County", state: "WI", reason: "missing_from",
+      })),
+    } });
+    return route.fulfill({ json: payload });
+  });
+  await page.addInitScript(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+  await page.goto("/compare");
+  const panel = page.getByRole("region", { name: "Pinned counties" });
+  const search = panel.getByRole("searchbox");
+  await page.getByRole("button", { name: /FIPS 55025:/ }).press("Enter");
+  await page.locator('aside[aria-live="polite"]').getByRole("button", { name: /Pin Dane/ }).click();
+  await page.getByRole("button", { name: "Pin Milwaukee County, WI for comparison", exact: true }).press("Enter");
+  const table = panel.getByRole("table");
+  await expect(table).toContainText("30.00 pp toward R");
+  await expect(table).toContainText("No net swing");
+  await expect(table).toContainText("60.00%");
+  await expect(table.getByRole("link", { name: "Test 2020" }).first()).toHaveAttribute("href", "https://example.org/2020.pdf");
+  await page.getByLabel("Search county name or FIPS").fill("Milwaukee");
+  await expect(page.getByRole("link", { name: "Export CSV" })).toHaveAttribute("href", /q=Milwaukee/);
+  await expect(table).toContainText("Dane County");
+  await search.fill("55133");
+  await panel.getByRole("button", { name: /Waukesha County/ }).press("Enter");
+  await expect(table).toContainText("No county match in 2020");
+  await search.fill("55009");
+  await panel.getByRole("button", { name: /Brown County/ }).click();
+  await expect(panel).toContainText("4 of 4 pinned");
+  await expect(search).toHaveAttribute("readonly", "");
+  await expect(page.getByRole("button", { name: "Pin Milwaukee County, WI for comparison", exact: true })).toHaveCount(0);
+  await page.getByLabel("Comparison start year").selectOption("2012");
+  await expect(table).toContainText("No county match in 2012");
+  await expect(table).not.toContainText("30.00 pp toward R");
+  await page.goBack();
+  await expect(table).toContainText("30.00 pp toward R");
+  await page.goForward();
+  await expect(table).toContainText("No county match in 2012");
+  await page.goBack();
+  await expect(table).toContainText("30.00 pp toward R");
+  await page.getByRole("button", { name: "Share view" }).click();
+  const link = new URL(await page.getByLabel("Text to copy").inputValue());
+  expect(link.searchParams.get("pins")).toBe("55025,55079,55133,55009");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto(link.href);
+  await expect(table.getByRole("link", { name: /Dane County/ })).toBeVisible();
+  const scroller = panel.getByRole("region", { name: "County comparison details" });
+  expect(await scroller.evaluate(el => el.scrollWidth > el.clientWidth)).toBe(true);
+  const audit = await new AxeBuilder({ page }).include('[aria-label="Pinned counties"]')
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(audit.violations.map(v => [v.id, v.nodes.map(n => [n.target, n.failureSummary])])).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  const download = page.waitForEvent("download");
+  await panel.getByRole("link", { name: "Download pinned CSV" }).click();
+  const csv = await readFile(await (await download).path(), "utf8");
+  const lines = csv.trim().split("\r\n");
+  expect(lines.slice(1).map(row => row.split('"')[1])).toEqual(["55025", "55079", "55133", "55009"]);
+  expect(lines[1]).toContain('"-30"');
+  expect(lines[3]).toContain("No county match in 2020");
+  await panel.getByRole("button", { name: /Remove Milwaukee/ }).click();
+  await expect(panel).toContainText("3 of 4 pinned");
+  await page.goBack();
+  await expect(panel).toContainText("4 of 4 pinned");
+  await table.getByRole("link", { name: /Dane County/ }).click();
+  await page.getByRole("link", { name: "Back to comparison" }).first().click();
+  await expect(table).toContainText("Dane County");
+  await expect(panel).toContainText("4 of 4 pinned");
+});
 
 test("Compare accepts the application API and exports the same filtered row count", async ({ page }) => {
   const [response] = await Promise.all([

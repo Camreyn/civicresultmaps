@@ -61,6 +61,7 @@ export function buildOpenApiDocument() {
             { name: "direction", in: "query", schema: { type: "string", enum: ["all", "red_to_blue", "blue_to_red", "no_flip"], default: "all" } },
             { name: "state", in: "query", schema: { type: "string", pattern: "^[A-Z]{2}$" } },
             { name: "fips", in: "query", schema: { type: "string", pattern: "^[0-9]{5}$" } },
+            { name: "pins", in: "query", description: "Compact JSON only. Up to four unique county IDs, independent of result filters and pagination. Returned in meta.pins.", schema: { type: "string", pattern: "^[0-9]{5}(,[0-9]{5}){0,3}$" } },
             { name: "q", in: "query", schema: { type: "string", maxLength: 100 } },
             { name: "limit", in: "query", description: "Full JSON is capped at 1,000 rows; compact JSON and CSV support up to 5,000.", schema: { type: "integer", minimum: 1, maximum: 5000, default: 250 } },
             { name: "offset", in: "query", schema: { type: "integer", minimum: 0, default: 0 } },
@@ -413,6 +414,8 @@ export function buildOpenApiDocument() {
             registeredVoters: { type: ["integer", "null"] },
             turnoutPct: { type: ["number", "null"] },
             denominatorNote: { type: ["string", "null"] },
+            level: { type: "string" },
+            warningRequired: { type: "boolean" },
           },
           additionalProperties: true,
         },
@@ -483,6 +486,20 @@ export function buildOpenApiDocument() {
                   type: "object",
                   required: ["coverage", "filters", "pagination", "summary"],
                   properties: {
+                    pins: {
+                      type: "object", required: ["rows", "gaps"],
+                      properties: {
+                        rows: { type: "array", maxItems: 4, items: { $ref: "#/components/schemas/CountyComparisonRow" } },
+                        gaps: { type: "array", maxItems: 4, items: {
+                          type: "object", required: ["fips", "county", "state", "reason"],
+                          properties: {
+                            fips: { type: "string", pattern: "^[0-9]{5}$" },
+                            county: { type: ["string", "null"] }, state: { type: ["string", "null"] },
+                            reason: { type: "string", enum: ["unknown", "missing_both", "missing_from", "missing_to", "not_comparable"] },
+                          },
+                        } },
+                      },
+                    },
                     sources: {
                       type: "array", description: "Compact view only. Distinct source references for this response page.",
                       items: {

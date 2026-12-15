@@ -10,6 +10,7 @@ import { countyTurnoutEligible, historicalCountyEligible } from "./state-year-re
 import { PublicPageError } from "./public-data-pagination";
 import {
   buildNationalCountyComparison,
+  comparePinnedCounties,
   dataConfidenceForPath,
   makeNationalCountySnapshot,
   sumYearCoverage,
@@ -62,6 +63,7 @@ type RawHistoricalResult = SourceFields & {
 };
 
 type RawTurnout = {
+  warningRequired: boolean;
   ballotsCast: number;
   denominatorNote: string;
   jurisdictionCode: string;
@@ -83,6 +85,7 @@ type MutableDiagnostics = {
 };
 
 export type NationalCountyComparisonQuery = {
+  pins?: string[];
   direction: CountyFlipDirection | "all";
   fips?: string;
   from: NationalComparisonYear;
@@ -94,6 +97,7 @@ export type NationalCountyComparisonQuery = {
 };
 
 export type NationalCountyComparisonQueryResult = {
+  pins?: ReturnType<typeof comparePinnedCounties>;
   coverage: NationalComparisonCoverage;
   pagination: {
     hasMore: boolean;
@@ -284,6 +288,8 @@ function turnoutByTag(rows: RawTurnout[]) {
     if (matches.length !== 1 || !isVoteCount(row.ballotsCast)) continue;
     result.set(tag, {
       ballotsCast: row.ballotsCast,
+      level: row.level,
+      warningRequired: row.warningRequired,
       denominatorNote: row.denominatorNote,
       registeredVoters: row.registeredVoters == null ? null : Number(row.registeredVoters),
       turnoutPct: row.turnoutPct == null ? null : Number(row.turnoutPct),
@@ -572,6 +578,7 @@ async function loadDatabaseTurnoutRows(year: NationalComparisonYear) {
       turnout_rows.jurisdiction_code as "jurisdictionCode",
       turnout_rows.jurisdiction_tag as "jurisdictionTag",
       turnout_rows.level,
+      turnout_rows.warning_required as "warningRequired",
       turnout_rows.ballots_cast as "ballotsCast",
       turnout_rows.registered_voters as "registeredVoters",
       turnout_rows.turnout_pct as "turnoutPct",
@@ -637,6 +644,7 @@ export async function queryNationalCountyComparisons(
 
   return {
     coverage: result.coverage,
+    pins: input.pins?.length ? comparePinnedCounties(input.pins, canonicalReferences, from, to) : undefined,
     pagination: {
       hasMore: input.offset + rows.length < result.rows.length,
       limit: input.limit,
