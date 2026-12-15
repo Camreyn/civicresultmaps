@@ -53,6 +53,7 @@ export default function ReleasesPage() {
               Each release has a stable identifier, coverage statement, known limitations, manifest, and bulk archive.
             </p>
             <div className={styles.actions}>
+              <a className={styles.secondaryButton} href="/elections/2026">2026 election status and history</a>
               <a className={styles.button} download href={current.archivePath}>
                 <Download aria-hidden size={15} /> Download current county ZIP
               </a>
@@ -172,7 +173,7 @@ export default function ReleasesPage() {
           <div className={styles.sectionHead}><h2>Release history</h2></div>
           <div className={styles.tableWrap}>
             <table className={styles.table}>
-              <thead><tr><th>Release</th><th>Product</th><th>Published</th><th>Status</th><th>Years</th><th>Files</th></tr></thead>
+              <thead><tr><th>Release</th><th>Product</th><th>Published</th><th>Archive status</th><th>Years</th><th>Files</th></tr></thead>
               <tbody>
                 {releases.map((release) => (
                   <tr key={release.id}>

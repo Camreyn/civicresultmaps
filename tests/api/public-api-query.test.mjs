@@ -159,6 +159,43 @@ test("coverage explicitly labels built-in samples, and database failures never s
   }
 });
 
+test("2026 release API accepts only one selector and preserves version-specific provenance", async () => {
+  const { GET } = await import("../../src/app/api/v1/elections/2026/releases/route.ts");
+  const { buildOpenApiDocument } = await import("../../src/lib/openapi.ts");
+  const { midtermReleasePath, readMidtermReleases, midtermEvent } = await import("../../src/lib/midterm-releases.ts");
+  assert.ok(buildOpenApiDocument().paths[midtermReleasePath].get);
+  const request = (query = "") => GET(new Request("https://example.org" + midtermReleasePath + query));
+  for (const invalid of ["?view=all", "?view=current&view=history", "?releaseId=", "?view=history&releaseId=id", "?year=2024"]) {
+    assert.equal(request(invalid).status, 400);
+  }
+  assert.equal(request("?releaseId=no-such-fixture").status, 404);
+  const { publicMidtermReleases } = await import("../../src/lib/public-midterm-releases.ts");
+  const original = publicMidtermReleases.slice();
+  const time = "2026-11-06T00:00:00.000Z";
+  const release = {
+    id: "test-1", state: "WI", contestId: "example", contestTitle: "Fixture", reportingGrain: "county",
+    certificationStatus: "unofficial", statusCheckedAt: time, statusSourceUrl: "https://example.org/status",
+    certificationEvidenceUrl: null, correctionNote: null, coverageNote: "Example", publishedAt: time,
+    supersedes: null, publicationEligible: true, sourceRevisions: [{
+      sourceId: "fixture", authority: "Fixture", sourceUrl: "https://example.org/results",
+      parser: "fixture", sourceSha256: "a".repeat(64), retrievedAt: time, sourceUpdatedAt: null,
+    }],
+  };
+  const revisions = readMidtermReleases({ eventId: midtermEvent.id, releases: [release,
+    { ...release, id: "test-2", supersedes: "test-1", publishedAt: "2026-11-07T00:00:00.000Z", correctionNote: "Corrected fixture" },
+  ] });
+  try {
+    publicMidtermReleases.splice(0, original.length, revisions[1], revisions[0]);
+    assert.deepEqual((await request().json()).data, [revisions[1]]);
+    assert.deepEqual((await request("?view=history").json()).data, revisions.toReversed());
+    const pinned = await request("?releaseId=test-1").json();
+    assert.equal(pinned.meta.releaseId, "test-1");
+    assert.deepEqual(pinned.data, [revisions[0]]);
+  } finally {
+    publicMidtermReleases.splice(0, publicMidtermReleases.length, ...original);
+  }
+});
+
 test("2012 Compare requires stored county tags and one county turnout row, even for zero ballots", async () => {
   const { useSql } = await import(fixtureDriver);
   const county = { state: "WI", jurisdictionTag: "county:55025", jurisdictionCode: "55025", jurisdictionName: "Dane",

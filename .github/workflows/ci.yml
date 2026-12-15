@@ -53,6 +53,8 @@ jobs:
       numeric_browser: ${{ steps.numeric_browser.outcome }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - uses: actions/setup-node@v4
         with:
@@ -98,6 +100,9 @@ jobs:
       - name: Guarded MCP contract tests
         id: mcp
         run: npm run test:mcp
+
+      - name: Verify append-only 2026 release history
+        run: npm run release:verify:2026 -- --previous-commit
 
       - name: API contract tests
         id: api_contract
