@@ -1,5 +1,16 @@
 # Precinct GIS Implementation Program
 
+### 2026-12-14 - County readiness links by year
+
+- County coverage surfaces reuse the existing county detail check for each
+  election. A link means a reviewed event layer can be checked in the workspace,
+  not that a county join, local turnout, or all underlying results are verified.
+  Keep the boundary vintage and reasons for unavailability visible.
+- On a state coverage request, share publication checks only for the same
+  manifest within that request. Never reuse another year's boundaries, infer
+  a county total from local rows, or treat a failed check as a published layer.
+  No geometry, publication or source data changes.
+
 ### 2026-12-14 - Historical county map coverage
 
 - County profiles check each presidential election from 2012 through 2024

@@ -2,6 +2,7 @@ import type { HistoricalResultRowSummary, ResultRow } from "./types";
 import type { SupportedPresidentialYear } from "./api-version";
 
 import { calculateVotes, voteLabel } from "./election-calculations.ts";
+import { PRIVACY_SUPPRESSED_TOTAL_LABEL } from "./result-row-summary.ts";
 export { calculateVotes as presidentialOutcome } from "./election-calculations.ts";
 
 export const presidentialCandidates = {
@@ -33,6 +34,16 @@ export function presidentialCounts(row: ResultRow, year: SupportedPresidentialYe
     demVotes: row.votes[names.dem] ?? null, repVotes: row.votes[names.rep] ?? null,
     otherVotes: row.votes.Other ?? null, totalVotes: row.totalVotes,
   };
+}
+
+// The legacy county query has no reporting-unit metadata. Its reserved
+// reported-total label must never be counted as an "Other" candidate.
+export function countyCandidateDetailSuppressed(status: unknown, names: string[]) {
+  return status === "candidate_detail_suppressed" || names.includes(PRIVACY_SUPPRESSED_TOTAL_LABEL);
+}
+
+export function withheldCountyVotes(totalVotes: number | null) {
+  return { totalVotes, demVotes: null, repVotes: null, otherVotes: null, candidateDetailSuppressed: true as const };
 }
 
 export function historicalCountyEligible(row: Pick<HistoricalResultRowSummary, "state" | "sourceLevel">) {

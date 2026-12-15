@@ -7,7 +7,9 @@ import { workspaceNavigationHref } from "./workspace-navigation.ts";
 // The workspace performs the actual per-parent delivery and result checks.
 // Neither a retained artifact nor a local rehearsal establishes public access.
 export async function countyDetailCoverage(
-  { state, fips, history }: Pick<CountyProfile, "state" | "fips" | "history">,
+  { state, fips, history }: Pick<CountyProfile, "state" | "fips"> & {
+    history: Array<Pick<CountyProfile["history"][number], "year" | "available">>;
+  },
   manifests: PrecinctGeometryManifestView[],
   published: (manifest: PrecinctGeometryManifestView) => Promise<boolean>,
 ) {
@@ -40,4 +42,15 @@ export async function countyDetailCoverage(
       href: workspaceNavigationHref({ state, year, tab: "map", fips }) + "#local-detail",
     };
   }));
+}
+
+// Many county links may use one release. Keep this cache local to the
+// current snapshot, including failed checks (never fall back to a prior year).
+export function publicationForRequest(check: Parameters<typeof countyDetailCoverage>[2]) {
+  const pending = new Map<string, Promise<boolean>>();
+  return (layer: PrecinctGeometryManifestView) => {
+    const result = pending.get(layer.id) ?? check(layer);
+    pending.set(layer.id, result);
+    return result;
+  };
 }

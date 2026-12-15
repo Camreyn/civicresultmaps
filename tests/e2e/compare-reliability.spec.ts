@@ -11,6 +11,56 @@ import {
 
 test.beforeEach(prepareWorkspacePage);
 
+test("county coverage reconciles with Compare and links missing years to the right profile evidence", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/readiness/counties");
+  const national = page.getByRole("region", { name: "State coverage counts" });
+  await expect(national.getByRole("link", { name: "Wisconsin" })).toBeVisible();
+  await expect(page.getByText(/Sample data only/)).toBeVisible();
+  await expect(page.getByText(/Where to check earlier sources/)).toHaveCount(0);
+  await national.getByRole("link", { name: "Wisconsin" }).click();
+  const response = await page.request.get("/api/flips?view=compact&from=2012&to=2024&state=WI&direction=all&limit=5000");
+  expect(response.ok()).toBe(true);
+  const { meta: { coverage: c, dataRevision } } = await response.json();
+  const summary = page.getByRole("region", { name: /counties comparable/ });
+  await expect(summary).toContainText("Wisconsin · 2012 to 2024 · " + dataRevision);
+  await expect(summary).toContainText(c.matchedCanonicalRows + " of " + c.canonicalRegistryRows + " counties comparable");
+  await expect(summary.locator("dd")).toHaveText([
+    c.missingFromRows, c.missingToRows, c.missingBothRows, c.notComparableRows,
+  ].map(String));
+  await expect(summary.getByRole("link", { name: /in Compare/ })).toHaveAttribute("href", "/compare?from=2012&to=2024&state=WI");
+  const grid = page.getByRole("region", { name: "County coverage matrix" });
+  const dane = grid.getByRole("row", { name: /Dane County/ });
+  await expect(dane.getByRole("cell")).toHaveCount(4);
+  await expect(dane.getByRole("cell").first()).toContainText("No county match");
+  await expect(dane.getByRole("cell").last()).toContainText("Available");
+  await expect(dane.getByRole("link", { name: /Compare/ })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  const audit = await new AxeBuilder({ page }).include('[aria-label="County coverage matrix"]')
+    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  expect(audit.violations).toEqual([]);
+  await page.getByRole("link", { name: "Next counties" }).click();
+  await expect(page).toHaveURL(/state=WI&page=2#county-grid/);
+  await expect(dane).toHaveCount(0);
+  await page.getByRole("link", { name: "Previous counties" }).click();
+  await dane.getByRole("link", { name: "Dane County" }).click();
+  await expect(page).toHaveURL(/\/county\/55025#county-coverage/);
+  const profile = page.getByRole("region", { name: "Election coverage details" });
+  await expect(profile.getByRole("rowheader")).toHaveText(["2012", "2016", "2020", "2024"]);
+  await expect(profile.locator('a[href="#result-2024"]')).toHaveText("Available");
+  await profile.locator('a[href="#turnout-2012"]').click();
+  await expect(page.locator("#turnout-2012")).toBeInViewport();
+  await page.getByRole("link", { name: "Check Compare coverage for Wisconsin" }).click();
+  await page.getByRole("combobox", { name: "Start year" }).selectOption("2020");
+  await page.getByRole("button", { name: "Check coverage" }).click();
+  await expect(summary).toContainText("Wisconsin · 2020 to 2024");
+  await expect(grid.getByRole("columnheader")).toHaveCount(5);
+  await page.waitForLoadState("load");
+  await page.goto("/readiness/counties?from=2024&to=2012");
+  await expect(page.getByRole("alert").filter({ hasText: "earlier year first" })).toBeVisible();
+  await expect(summary).toHaveCount(0);
+});
+
 // Synthetic counts; the real seed fallback intentionally has no national history.
 const county: NationalCountyComparisonRow = {
   fips: "55025", jurisdictionTag: "county:55025", county: "Dane County", state: "WI",

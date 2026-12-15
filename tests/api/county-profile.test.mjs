@@ -10,7 +10,9 @@ import {
 import test from "node:test";
 import { mapResultIndex } from "../../src/lib/map-selection.ts";
 import { countyTrends } from "../../src/lib/county-trends.ts";
-import { countyDetailCoverage } from "../../src/lib/county-detail-links.ts";
+import { PRIVACY_SUPPRESSED_TOTAL_LABEL } from "../../src/lib/result-row-summary.ts";
+import { resultCoverage } from "../../src/lib/county-readiness.ts";
+import { countyDetailCoverage, publicationForRequest } from "../../src/lib/county-detail-links.ts";
 import { mapProfileHref, profileReturnLink, resultCountyFips } from "../../src/lib/county-navigation.ts";
 
 test("county turnout display does not assume every denominator is all registered voters", () => {
@@ -300,6 +302,27 @@ function participation(electionYear, fields = {}) {
     denominatorNote: "Registered voters", warningRequired: false, sourceId: "canvass", ...fields };
 }
 
+test("county coverage keeps a withheld total separate from missing fields and votes for Other", () => {
+  for (const record of [
+    { votes: { [PRIVACY_SUPPRESSED_TOTAL_LABEL]: 8 } },
+    { votes: { Harris: 3, Trump: 5 }, resultStatus: "candidate_detail_suppressed" },
+  ]) {
+    const profile = buildCountyProfile({
+      ...countyInput, currentResults: [{ ...identity, level: "county", office: "president", year: 2024,
+        sourceId: "canvass", totalVotes: 8, ...record }],
+      historicalRows: [{ ...identity, electionYear: 2020, sourceLevel: "county", sourceId: "canvass",
+        totalVotes: 8, demVotes: 4, repVotes: 4, otherVotes: 0, metrics: { resultStatus: "candidate_detail_suppressed" } }],
+    });
+    for (const row of profile.history.slice(-2)) {
+      assert.equal(resultCoverage(row, !!row.leader), "Candidate detail withheld");
+      assert.equal(row.totalVotes, 8);
+      assert.deepEqual([row.demVotes, row.repVotes, row.otherVotes, row.leader], [null, null, null, null]);
+      assert.equal(row.available, false);
+    }
+    assert.deepEqual(countyTrends(profile).voteChanges, []);
+  }
+});
+
 test("county history preserves the actual interval and distinguishes year-specific documents with identical IDs", () => {
   const sources = [2024, 2016].map(electionYear => ({
     electionYear, state: "WI", id: "canvass", title: String(electionYear), status: "loaded",
@@ -416,6 +439,19 @@ test("extended history uses 2012 candidates, preserves gaps and reports non-comp
     assert.equal(row.available, false);
     assert.match(row.caveats[0], reason);
   }
+});
+
+test("county coverage shares publication checks only within a single request and layer", async () => {
+  const calls = [];
+  const check = publicationForRequest(async layer => {
+    calls.push(layer.id);
+    if (layer.id === "unverified") throw new Error("offline");
+    return true;
+  });
+  const checked = await Promise.allSettled(["current", "current", "unverified", "unverified"].map(id => check({ id })));
+  assert.deepEqual(calls, ["current", "unverified"]);
+  assert.deepEqual(checked.map(item => item.status), ["fulfilled", "fulfilled", "rejected", "rejected"]);
+  assert.equal(await publicationForRequest(async () => false)({ id: "current" }), false);
 });
 
 test("county map coverage checks the election's reviewed level and isolates publication failures", async () => {

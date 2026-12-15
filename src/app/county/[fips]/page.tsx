@@ -137,12 +137,10 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
                 <MapPinned aria-hidden size={16} /> Open state map <ArrowUpRight aria-hidden size={14} />
               </a>
               <a href="#turnout-context">Turnout history</a>
+              <a href="#county-coverage">Coverage by year</a>
               {profile.equipment.length > 0 && <a href="#equipment-context">Voting equipment</a>}
               {profile.sources.length > 0 && <a href="#profile-provenance">Sources</a>}
             </div>
-            <Suspense fallback={<p className={styles.contextNote}>Checking local maps…</p>}>
-              <LocalDetailLinks profile={profile} />
-            </Suspense>
           </div>
           <aside className={styles.heroSearch}>
             <Search aria-hidden size={20} />
@@ -163,6 +161,19 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
             </div>
           </section>
         ) : null}
+
+        <section aria-labelledby="county-coverage" className={styles.panel}>
+          <div className={styles.panelHead}>
+            <h2 id="county-coverage">Coverage by year</h2>
+            <span>{profile.dataRevision === "seed-data" ? "Sample data" : profile.dataRevision}</span>
+          </div>
+          <Suspense fallback={<p className={styles.contextNote}>Checking local maps…</p>}>
+            <LocalDetailLinks profile={profile} />
+          </Suspense>
+          <a className={styles.sourceLink} href={`/readiness/counties?state=${profile.state}`}>
+            Check Compare coverage for {profile.stateName}
+          </a>
+        </section>
 
         <section aria-labelledby="presidential-history" className={styles.panel}>
           <div className={styles.panelHead}>
@@ -216,7 +227,7 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
                     <td>{formatNumber(row.otherVotes)}</td>
                     <td><strong>{formatNumber(row.totalVotes)}</strong></td>
                     <td>
-                      {row.leader === "Tie" ? "Tie" : row.leader ? (
+                      {row.candidateDetailSuppressed ? "Candidate detail withheld" : row.leader === "Tie" ? "Tie" : row.leader ? (
                         <span className={row.leader === "Democratic" ? styles.demText : row.leader === "Republican" ? styles.repText : ""}>
                           {row.leader} +{formatNumber(row.marginVotes)} ({formatPct(row.marginPct)})
                         </span>
@@ -262,7 +273,7 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
             {profile.turnoutHistory.map(row => {
               const delta = turnoutChanges.find(change => change.to === row.year);
               return (
-                <article key={row.year}>
+                <article id={`turnout-${row.year}`} key={row.year}>
                   <header><strong>{row.year}</strong><ConfidenceBadge confidence={row.confidence} /></header>
                   {row.available && (
                     <dl className={styles.metricGrid}>

@@ -6,7 +6,7 @@ import {
 } from "./jurisdiction-tags";
 import { seedResults, seedSources } from "./seed-data";
 import { isVoteCount } from "./election-calculations";
-import { countyTurnoutEligible, historicalCountyEligible } from "./state-year-results";
+import { countyCandidateDetailSuppressed, countyTurnoutEligible, historicalCountyEligible } from "./state-year-results";
 import { PublicPageError } from "./public-data-pagination";
 import {
   buildNationalCountyComparison,
@@ -143,7 +143,14 @@ function zeroCoverage(): NationalYearDatasetCoverage {
   };
 }
 
-function finalizeDiagnostics(diagnostics: MutableDiagnostics) {
+function finalizeDiagnostics(diagnostics: MutableDiagnostics, snapshots: NationalCountySnapshotRecord[]) {
+  const included = new Set(snapshots.map(row => row.jurisdictionTag));
+  const excludedTags = new Map<string, "duplicate" | "other_level">();
+  for (const [state, tags] of diagnostics.canonicalTags) {
+    for (const tag of tags) {
+      if (!included.has(tag)) excludedTags.set(tag, diagnostics.duplicateTags.get(state)?.has(tag) ? "duplicate" : "other_level");
+    }
+  }
   const states = new Set([
     ...diagnostics.rawUnits.keys(),
     ...diagnostics.canonicalTags.keys(),
@@ -163,6 +170,7 @@ function finalizeDiagnostics(diagnostics: MutableDiagnostics) {
   }
   return {
     coverage: sumYearCoverage(Object.values(stateCoverage)),
+    excludedTags,
     stateCoverage,
   };
 }
@@ -342,6 +350,7 @@ function resultDataset(
       else otherVotes += Number(row.votes);
     }
     const totalVotes = (demVotes ?? 0) + (repVotes ?? 0) + otherVotes;
+    const suppressed = countyCandidateDetailSuppressed(null, group.rows.map(row => row.candidateName));
     const first = group.rows[0];
     const sourceStatus = group.rows.every((row) => row.sourceStatus === "loaded") ? "loaded" : first.sourceStatus;
     const parserPath = first.sourceParser ?? "certified county result";
@@ -360,6 +369,7 @@ function resultDataset(
       totalVotes,
     });
     const snapshot = makeNationalCountySnapshot({
+      candidateDetailSuppressed: suppressed || undefined,
       caveat: joinCaveats(
         textField(first.sourceMetadata, ["caveat", "notes", "note"]),
         pathCaveat(confidence, parserPath),
@@ -387,9 +397,10 @@ function resultDataset(
     }
   }
 
-  const finalized = finalizeDiagnostics(diagnostics);
+  const finalized = finalizeDiagnostics(diagnostics, snapshots);
   return {
     ...finalized,
+    turnoutByTag: turnout,
     family: "results",
     snapshots,
     source,
@@ -441,6 +452,7 @@ function historicalDataset(
       totalVotes: row.totalVotes,
     });
     const snapshot = makeNationalCountySnapshot({
+      candidateDetailSuppressed: countyCandidateDetailSuppressed(textField(row.metrics, ["resultStatus"]), []) || undefined,
       caveat: joinCaveats(
         textField(row.sourceMetadata, ["caveat", "notes", "note"]),
         textField(row.metrics, ["caveat", "notes", "note"]),
@@ -469,9 +481,10 @@ function historicalDataset(
     }
   }
 
-  const finalized = finalizeDiagnostics(diagnostics);
+  const finalized = finalizeDiagnostics(diagnostics, snapshots);
   return {
     ...finalized,
+    turnoutByTag: turnout,
     family: "historical",
     snapshots,
     source,
@@ -510,7 +523,7 @@ function seedResultCandidates(year: NationalComparisonYear): RawResultCandidate[
     }));
 }
 
-async function loadDatabaseResultCandidates(year: NationalComparisonYear) {
+async function loadDatabaseResultCandidates(year: NationalComparisonYear, state?: string) {
   const sql = getReadSql();
   return (await sql`
     select
@@ -534,13 +547,14 @@ async function loadDatabaseResultCandidates(year: NationalComparisonYear) {
     inner join elections on contests.election_id = elections.id
     left join source_documents on result_rows.source_document_id = source_documents.id
     where elections.year = ${year}
+      and (${state ?? null}::text is null or result_rows.state_code = ${state ?? null})
       and lower(elections.office) = 'president'
       and (result_rows.level = 'county' or result_rows.jurisdiction_tag like 'county:%')
     order by result_rows.state_code, result_rows.jurisdiction_name, result_rows.candidate_name
   `) as RawResultCandidate[];
 }
 
-async function loadDatabaseHistoricalRows(year: NationalComparisonYear) {
+async function loadDatabaseHistoricalRows(year: NationalComparisonYear, state?: string) {
   const sql = getReadSql();
   return (await sql`
     select
@@ -566,11 +580,12 @@ async function loadDatabaseHistoricalRows(year: NationalComparisonYear) {
     from historical_result_rows
     left join source_documents on historical_result_rows.source_document_id = source_documents.id
     where historical_result_rows.election_year = ${year}
+      and (${state ?? null}::text is null or historical_result_rows.state_code = ${state ?? null})
     order by historical_result_rows.state_code, historical_result_rows.jurisdiction_name
   `) as RawHistoricalResult[];
 }
 
-async function loadDatabaseTurnoutRows(year: NationalComparisonYear) {
+async function loadDatabaseTurnoutRows(year: NationalComparisonYear, state?: string) {
   const sql = getReadSql();
   return (await sql`
     select
@@ -585,30 +600,31 @@ async function loadDatabaseTurnoutRows(year: NationalComparisonYear) {
       turnout_rows.denominator_note as "denominatorNote"
     from turnout_rows
     where turnout_rows.election_year = ${year}
+      and (${state ?? null}::text is null or turnout_rows.state_code = ${state ?? null})
       and turnout_rows.jurisdiction_tag like 'county:%'
     order by turnout_rows.state_code, turnout_rows.jurisdiction_code
   `) as RawTurnout[];
 }
 
-async function loadNationalYearDatasetUncached(year: NationalComparisonYear): Promise<NationalYearDataset> {
+async function loadNationalYearDatasetUncached(year: NationalComparisonYear, state?: string): Promise<NationalYearDataset> {
   if (!hasReadableDatabase()) {
     if (year === 2024) {
-      return resultDataset(year, seedResultCandidates(year), [], "seed_fallback");
+      return resultDataset(year, seedResultCandidates(year).filter(row => !state || row.state === state), [], "seed_fallback");
     }
     return historicalDataset(year, [], [], "seed_fallback");
   }
 
   try {
-    const turnoutRowsPromise = loadDatabaseTurnoutRows(year);
+    const turnoutRowsPromise = loadDatabaseTurnoutRows(year, state);
     if (year === 2024) {
       const [candidates, turnoutRows] = await Promise.all([
-        loadDatabaseResultCandidates(year),
+        loadDatabaseResultCandidates(year, state),
         turnoutRowsPromise,
       ]);
       return resultDataset(year, candidates, turnoutRows, "database");
     }
     const [historicalRows, turnoutRows] = await Promise.all([
-      loadDatabaseHistoricalRows(year),
+      loadDatabaseHistoricalRows(year, state),
       turnoutRowsPromise,
     ]);
     return historicalDataset(year, historicalRows, turnoutRows, "database");
@@ -618,10 +634,10 @@ async function loadNationalYearDatasetUncached(year: NationalComparisonYear): Pr
   }
 }
 
-export async function loadNationalYearDataset(year: NationalComparisonYear) {
+export async function loadNationalYearDataset(year: NationalComparisonYear, state?: string) {
   // A complete national year is larger than Next's 2 MB serialized data-cache limit.
   // Keep this boundary uncached so production-scale requests cannot fail during cache writes.
-  return loadNationalYearDatasetUncached(year);
+  return loadNationalYearDatasetUncached(year, state);
 }
 
 export async function queryNationalCountyComparisons(

@@ -211,6 +211,42 @@
   overflow-x: auto;
 }
 
+.coverageTable {
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 1.5;
+  min-width: 600px;
+  width: 100%;
+}
+
+.coverageTable :is(th, td) {
+  border-bottom: 1px solid var(--line);
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.coverageTable th:first-child {
+  background: var(--panel-strong);
+  left: 0;
+  position: sticky;
+}
+
+.coverageTable a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.coverageTable small {
+  color: var(--muted);
+  display: block;
+}
+
+.panelHead h2,
+.turnoutGrid article {
+  scroll-margin-block-start: 90px;
+}
+
 .resultsTable,
 .compactTable {
   border-collapse: collapse;

@@ -14,6 +14,7 @@ import {
 import { readComparison } from "../../src/app/compare/comparison-response.ts";
 import { pinnedComparisons, pinsCsv } from "../../src/app/compare/pinned-comparison.ts";
 import { countyPins } from "../../src/lib/county-pins.ts";
+import { countyReadiness, coverageSelection, coverageUrl } from "../../src/lib/county-readiness.ts";
 import { profileReturnLink } from "../../src/lib/county-navigation.ts";
 
 const zeroCoverage = {
@@ -89,6 +90,74 @@ const references = [
     state: "AK",
   },
 ];
+
+test("coverage filters preserve only supported year pairs, states and canonical comparison links", () => {
+  assert.deepEqual(coverageSelection({ state: "wi" }), { state: "WI", from: 2012, to: 2024 });
+  for (const query of [{ from: "2013" }, { from: "2024" }, { from: "2020", to: "2016" },
+    { state: "XX" }, { state: ["WI", "AK"] }, { from: ["2012"] }]) {
+    assert.equal(coverageSelection(query), null);
+  }
+  const selection = coverageSelection({ state: "AL", to: "2020" });
+  assert.equal(coverageUrl(selection), "/readiness/counties?from=2012&to=2020&state=AL");
+  assert.equal(coverageUrl(selection, true, "01001"), "/compare?from=2012&to=2020&state=AL&fips=01001");
+});
+
+test("readiness reconciles each gap with Compare without hiding unusable counties or independent turnout", () => {
+  const refs = Array.from({ length: 10 }, (_, i) => {
+    const fips = String(1001 + i * 2).padStart(5, "0");
+    return { ...references[0], displayName: "County " + i, fips, jurisdictionTag: "county:" + fips };
+  });
+  const record = (i, data) => ({ ...refs[i], snapshot: data });
+  const from = dataset(2012, [
+    record(0, { ...snapshot(2012, 3, 2), sourceUrl: "https://example.org/2012" }),
+    record(1, snapshot(2012, 2, 3)),
+    record(2, snapshot(2012, 1, 1, 5)),
+    record(3, { ...snapshot(2012, 0, 0), sourceUrl: "file:///private/path" }),
+    record(4, makeNationalCountySnapshot({ year: 2012, demVotes: null, repVotes: 8, totalVotes: 8 })),
+  ]);
+  from.excludedTags = new Map([[refs[5].jurisdictionTag, "duplicate"], [refs[6].jurisdictionTag, "other_level"]]);
+  from.turnoutByTag = new Map([[refs[7].jurisdictionTag, {
+    ballotsCast: 3, registeredVoters: null, turnoutPct: null, denominatorNote: "",
+  }]]);
+  const to = dataset(2024, [...[0, 2, 3, 4, 5, 6, 7].map(i => record(i, snapshot(2024, 2, 2))),
+    record(8, snapshot(2024, 0, 0))]);
+  const registry = [...refs, references[2]];
+  const report = countyReadiness(registry, [from, dataset(2016, []), dataset(2020, []), to],
+    { from: 2012, to: 2024, state: "AL" });
+  assert.deepEqual(report.coverage, buildNationalCountyComparison({ references: registry, from, to, state: "AL" }).coverage);
+  assert.deepEqual(report.counties.map(c => c.gap), [null, "missing_to", "not_comparable", "not_comparable",
+    "not_comparable", "missing_from", "missing_from", "missing_from", "missing_from", "missing_both"]);
+  const cells = report.counties.map(c => c.cells[0]);
+  assert.deepEqual(cells.map(c => c.result), ["Available", "Available", "Winner indeterminate", "No votes reported",
+    "Cannot calculate", "Multiple matches", "Different geography", "No county match", "No county match", "No county match"]);
+  assert.equal(cells[0].source, "https://example.org/2012");
+  assert.equal(cells[3].source, null);
+  assert.equal(cells[7].turnout, "Ballots · check rate");
+  assert.deepEqual(report.states[0].years[0], { year: 2012, results: 2, turnout: 1 });
+  assert.equal(report.states[0].matched, 1);
+  assert.equal(report.states[0].potential, 1);
+  const national = countyReadiness(registry, [from, to], { from: 2012, to: 2024 });
+  assert.deepEqual(national.priorities.map(s => [s.state, s.potential]), [["AL", 1]]);
+  assert.equal(national.coverage.canonicalRegistryRows, 11);
+  assert.equal(national.coverage.missingBothRows, 2);
+  assert.deepEqual(countyReadiness(registry, [{ ...from, source: "seed_fallback" }, to],
+    { from: 2012, to: 2024 }).priorities, []);
+});
+
+test("Compare excludes a source-withheld split even when both candidate fields are populated", () => {
+  const suppressed = makeNationalCountySnapshot({
+    year: 2024, candidateDetailSuppressed: true, demVotes: 3, repVotes: 5, otherVotes: 0, totalVotes: 8,
+  });
+  assert.deepEqual([suppressed.demVotes, suppressed.repVotes, suppressed.otherVotes], [null, null, null]);
+  assert.equal(suppressed.totalVotes, 8);
+  const report = countyReadiness(references, [
+    dataset(2012, [{ ...references[0], snapshot: snapshot(2012, 2, 3) }]),
+    dataset(2024, [{ ...references[0], snapshot: suppressed }]),
+  ], { state: "AL", from: 2012, to: 2024 });
+  assert.equal(report.coverage.notComparableRows, 1);
+  assert.equal(report.counties[0].cells[1].result, "Candidate detail withheld");
+  assert.equal(report.states[0].matched, 0);
+});
 
 test("national county comparison calculates both flip directions and signed Democratic margin swing", () => {
   const from = dataset(2020, [
