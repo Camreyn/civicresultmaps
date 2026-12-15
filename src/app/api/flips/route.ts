@@ -8,7 +8,7 @@ import {
   nationalComparisonYears,
   nationalCountyComparisonsToCsv,
   type NationalComparisonYear,
-  type NationalCountyComparisonRow,
+  compactComparisonRow,
 } from "@/lib/national-county-comparison";
 
 const optionalText = (maximum: number) => z.preprocess(
@@ -61,43 +61,6 @@ function invalidQuery(error: z.ZodError) {
     }),
     { status: 400, headers: publicApiErrorHeaders },
   );
-}
-
-function compactSnapshot(snapshot: NationalCountyComparisonRow["from"]) {
-  return {
-    confidence: snapshot.confidence,
-    demCandidate: snapshot.demCandidate,
-    demMarginPct: snapshot.demMarginPct,
-    demMarginVotes: snapshot.demMarginVotes,
-    demSharePct: snapshot.demSharePct,
-    demVotes: snapshot.demVotes,
-    otherVotes: snapshot.otherVotes,
-    repCandidate: snapshot.repCandidate,
-    repSharePct: snapshot.repSharePct,
-    repVotes: snapshot.repVotes,
-    sourceId: snapshot.sourceId,
-    totalVotes: snapshot.totalVotes,
-    turnout: snapshot.turnout,
-    winner: snapshot.winner,
-    year: snapshot.year,
-  };
-}
-
-function compactComparisonRow(row: NationalCountyComparisonRow) {
-  return {
-    caveat: row.caveat,
-    confidence: row.confidence,
-    county: row.county,
-    direction: row.direction,
-    fips: row.fips,
-    from: compactSnapshot(row.from),
-    jurisdictionTag: row.jurisdictionTag,
-    marginSwingPct: row.marginSwingPct,
-    state: row.state,
-    to: compactSnapshot(row.to),
-    totalVoteChange: row.totalVoteChange,
-    totalVoteChangePct: row.totalVoteChangePct,
-  };
 }
 
 export async function GET(request: NextRequest) {

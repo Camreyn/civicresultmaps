@@ -3,10 +3,13 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import {
   buildNationalCountyComparison,
+  compactComparisonRow,
   dataConfidenceForPath,
   makeNationalCountySnapshot,
   nationalCountyComparisonsToCsv,
 } from "../../src/lib/national-county-comparison.ts";
+
+import { readComparison } from "../../src/app/compare/comparison-response.ts";
 
 const zeroCoverage = {
   canonicalTaggedRows: 0,
@@ -223,4 +226,63 @@ test("public flip API exposes the canonical, paginated JSON and CSV contract", (
   assert.match(service, /Comparisons require a persisted canonical tag/);
   assert.match(domain, /Official election-district results are not allocated/);
   assert.match(service, /queryNationalCountyComparisons/);
+});
+
+function comparisonFixture() {
+  const from = snapshot(2020, 0, 100);
+  const to = snapshot(2024, 60, 40);
+  to.turnout = { ballotsCast: 120, registeredVoters: 150, turnoutPct: 80, denominatorNote: "Registered voters" };
+  const result = buildNationalCountyComparison({
+    from: dataset(2020, [{ ...references[0], snapshot: from }]),
+    to: dataset(2024, [{ ...references[0], snapshot: to }]),
+    references: references.slice(0, 1),
+  });
+  const filters = { from: 2020, to: 2024, direction: "all", view: "compact" };
+  const pagination = { offset: 0, total: 1, returned: 1, hasMore: false };
+  const meta = { filters, pagination, summary: result.summary, coverage: result.coverage };
+  return { rows: result.rows, params: new URLSearchParams(filters), payload: { data: result.rows.map(compactComparisonRow), meta } };
+}
+
+test("compact API, Compare and CSV preserve signed swing, measured zero and missing turnout", () => {
+  const { rows, params, payload } = comparisonFixture();
+  const [row] = readComparison(payload, params).rows;
+  const [header, values] = nationalCountyComparisonsToCsv(rows).split("\r\n").map(line => line.split(","));
+  const csv = Object.fromEntries(header.map((field, i) => [field, values[i]]));
+  assert.equal(csv.fips, row.fips);
+  assert.equal(csv.direction, row.direction);
+  assert.equal(csv.margin_swing_pct, String(row.marginSwingPct));
+  assert.equal(csv.total_vote_change, "0");
+  assert.equal(row.totalVoteChangePct, 0);
+  assert.equal(csv.from_dem_votes, "0");
+  assert.equal(csv.from_ballots_cast, "");
+  assert.equal(row.from.turnout, null);
+  assert.equal(csv.to_ballots_cast, String(row.to.turnout.ballotsCast));
+  assert.equal(csv.to_registered_voters, String(row.to.turnout.registeredVoters));
+  assert.equal(csv.to_turnout_pct, String(row.to.turnout.turnoutPct));
+  assert.equal(csv.to_denominator_note, row.to.turnout.denominatorNote);
+  rows[0].to.turnout.denominatorNote = 'Source, "revised"';
+  assert.ok(nationalCountyComparisonsToCsv(rows).endsWith('"Source, ""revised"""'));
+});
+
+test("Compare rejects malformed, mismatched or incomplete responses instead of inventing zero counts", () => {
+  const { params } = comparisonFixture();
+  for (const modify of [
+    payload => { delete payload.meta.summary; },
+    payload => { payload.meta.summary.matchedCount = 0; },
+    payload => { payload.meta.summary.redToBlue = 0; payload.meta.summary.blueToRed = 1; },
+    payload => { payload.meta.coverage.canonicalRegistryRows = 0; },
+    payload => { payload.meta.coverage.missingBothRows = null; },
+    payload => { payload.meta.filters.from = 2016; },
+    payload => { payload.meta.pagination.hasMore = true; },
+    payload => { payload.meta.pagination.total = 2; },
+    payload => { payload.data[0].from.year = 2016; },
+    payload => { payload.data[0].to.totalVotes = null; },
+    payload => { payload.data[0].to.totalVotes++; },
+    payload => { payload.data[0].to.turnout.denominatorNote = {}; },
+    payload => { payload.data[0].fips = ""; },
+  ]) {
+    const { payload } = comparisonFixture();
+    modify(payload);
+    assert.throws(() => readComparison(payload, params), /incomplete or inconsistent/);
+  }
 });
