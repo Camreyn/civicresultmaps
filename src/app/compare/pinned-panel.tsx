@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
-import { Download, Pin, Plus, X } from "lucide-react";
+import { Download, Pin, Plus, Printer, X } from "lucide-react";
+import { BriefHeader, BriefSources } from "./comparison-brief";
+import { SavedViews } from "./saved-views";
 import { maxCountyPins } from "@/lib/county-pins";
 import { comparisonCitations, type ComparisonData, type ComparisonRow } from "./comparison-response";
 import { ResultVerification } from "../result-sharing";
@@ -53,8 +55,8 @@ function ComparisonTable({ counties, from, to, viewQuery, sources }: {
   sources: ComparisonData["sources"];
 }) {
   const scale = Math.max(1, ...counties.map(pin => Math.abs(pin.row?.marginSwingPct ?? 0)));
-  function metric(label: string, render: (pin: PinnedCounty) => React.ReactNode) {
-    return <tr key={label}><th scope="row">{label}</th>
+  function metric(label: string, render: (pin: PinnedCounty) => React.ReactNode, className?: string) {
+    return <tr key={label} className={className}><th scope="row">{label}</th>
       {counties.map(pin => <td key={pin.fips}>{render(pin)}</td>)}</tr>;
   }
   return (
@@ -79,7 +81,7 @@ function ComparisonTable({ counties, from, to, viewQuery, sources }: {
           {metric("Turnout change", pin => pin.rateChange != null ? signed(pin.rateChange)
             : pin.row ? "Rates not comparable" : "—")}
           {metric("Calculations", pin => pin.row
-            ? <ResultVerification results={comparisonCitations(pin.row, sources)} /> : "—")}
+            ? <ResultVerification results={comparisonCitations(pin.row, sources)} /> : "—", styles.screenOnly)}
         </tbody>
         {(["from", "to"] as const).map(key => {
           const year = key === "from" ? from : to;
@@ -134,7 +136,8 @@ export function PinnedPanel({ pins, toggle, data, rows, features, from, to, pend
     input.current?.focus();
   }
   return (
-    <section id="pinned-counties" aria-label="Pinned counties" className={styles.panel}>
+    <section id="pinned-counties" aria-label="Pinned counties" className={styles.panel}
+      data-comparison-brief={ready || undefined}>
       <div className={styles.header}>
         <div>
           <h2>Compare counties side by side</h2>
@@ -155,6 +158,7 @@ export function PinnedPanel({ pins, toggle, data, rows, features, from, to, pend
         ))}
         {!matches.length && <p>{features.length ? "No additional counties match." : "County search needs the map. You can also pin table rows."}</p>}
       </div>}
+      <SavedViews query={viewQuery} revision={data?.dataRevision} />
       <div className={styles.actions} aria-live="polite">
         {pins.length > 0 && <strong>{pins.length} of {maxCountyPins} pinned</strong>}
         {pins.map((fips, i) => {
@@ -168,15 +172,19 @@ export function PinnedPanel({ pins, toggle, data, rows, features, from, to, pend
           href={"data:text/csv;charset=utf-8," + encodeURIComponent(pinsCsv(counties, from, to, data?.dataRevision))}>
           <Download size={15} aria-hidden />Download pinned CSV
         </a>}
+        {ready && <button type="button" onClick={() => window.print()}><Printer size={15} aria-hidden />Print brief</button>}
       </div>
       {pins.length > 0 && !data && <p role="status">{pending ? "Updating pinned results…" : "Pinned results unavailable."}</p>}
       {pins.length === 1 && data && <p>{counties[0].gap && counties[0].gap + ". "}Pin one more county to compare.</p>}
-      {ready && <>
+      {ready && data && <>
+        <p className={styles.screenOnly}>This is a live comparison. Print a dated copy of these pins; links reopen the latest data.</p>
+        <BriefHeader query={viewQuery} revision={data.dataRevision} />
         <p className={styles.hint}>Scroll sideways to see more counties →</p>
-        <ComparisonTable counties={counties} from={from} to={to} viewQuery={viewQuery} sources={data?.sources ?? []} />
+        <ComparisonTable counties={counties} from={from} to={to} viewQuery={viewQuery} sources={data.sources} />
         <p>Bars share a scale, with Republican movement left and Democratic movement right. pp = percentage points.
           A dash means unavailable, not zero. Turnout changes require matching denominator notes and reporting levels.
-          {" "}{data?.dataRevision === "seed-data" ? "Sample data." : data?.dataRevision && "Revision: " + data.dataRevision}</p>
+          <span className={styles.screenOnly}> {data.dataRevision === "seed-data" ? "Sample data." : data.dataRevision && "Revision: " + data.dataRevision}</span></p>
+        <BriefSources counties={counties} data={data} />
       </>}
     </section>
   );

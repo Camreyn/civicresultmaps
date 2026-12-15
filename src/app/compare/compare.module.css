@@ -3,6 +3,27 @@
   padding-bottom: 72px;
 }
 
+@media print {
+  :global(html):has(.shell [data-comparison-brief]),
+  :global(body):has(.shell [data-comparison-brief]),
+  .shell:has([data-comparison-brief]) {
+    color-scheme: light;
+    color: #161918;
+    background: white;
+    min-height: 0;
+    padding: 0;
+  }
+  :global(body):has(.shell [data-comparison-brief]) > :not(.shell),
+  .shell:has([data-comparison-brief]) .hero,
+  .explorer:has([data-comparison-brief]) > :not([data-comparison-brief]) { display: none; }
+  .shell .explorer:has([data-comparison-brief]) {
+    display: block;
+    padding: 0;
+    margin: 0;
+    max-width: none;
+  }
+}
+
 .hero {
   margin: 0 auto;
   max-width: 1500px;
