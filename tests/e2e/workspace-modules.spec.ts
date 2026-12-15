@@ -6,11 +6,11 @@ import { prepareWorkspacePage } from "./workspace-page";
 
 test.beforeEach(prepareWorkspacePage);
 
-async function openMap(page: Page, query = "") {
+async function openMap(page: Page, query = "", useAlternateName = false) {
   await page.route("**/wi-counties.geojson", route => route.fulfill({ json: {
     type: "FeatureCollection",
     features: ["Dane", "Waukesha"].map((NAME, i) => ({
-      type: "Feature", properties: { NAME },
+      type: "Feature", properties: useAlternateName && !i ? { NAME: "Alternate label", GEOID: "55025" } : { NAME },
       geometry: { type: "Polygon", coordinates: [[[i, 0], [i + 1, 0], [i, 1], [i, 0]]] },
     })),
   } }));
@@ -134,6 +134,13 @@ test("API, rendered table, individual CSV and review packet agree county by coun
     await expect(field("totalVotes")).toHaveText(result.totalVotes.toLocaleString("en-US"));
     await expect(field("margin")).toHaveText(`${result.marginVotes.toLocaleString("en-US")} (${result.marginPct.toFixed(2)}%)`);
     await expect(row).toContainText(result.sourceId);
+    const boundary = page.locator(`[data-crm-map-jurisdiction="${result.jurisdictionCode}"]`);
+    await expect(boundary).toHaveAccessibleName(new RegExp(`${result.winner} by ${result.marginPct.toFixed(2)} percent`));
+    await boundary.press("Enter");
+    const drawer = page.locator(`[data-crm-drawer-jurisdiction="${result.jurisdictionCode}"]`);
+    for (const name of ["demVotes", "repVotes", "totalVotes"]) {
+      await expect(drawer.locator(`[data-crm-field="${name}"]`)).toHaveText(await field(name).innerText());
+    }
   }
   await page.locator('summary[aria-label="More workspace sections"]').click();
   await page.locator("#workspace-tab-exports").click();
@@ -153,4 +160,36 @@ test("API, rendered table, individual CSV and review packet agree county by coun
   expect(header).toBe('"jurisdiction","winner","harris","trump","other","total","margin_votes","margin_pct","source"');
   expect(lines.sort()).toEqual(expected.sort());
   expect(JSON.parse(await zip.file("review-packet-manifest.json")!.async("string")).rowCounts.results).toBe(data.length);
+});
+
+test("a pinned county opens its own profile and returns to the selected map layer", async ({ page }) => {
+  await openMap(page, "&mode=margin", true);
+  const drawer = page.getByLabel("Selected jurisdiction details");
+  await expect(drawer.getByRole("link", { name: "Open county profile" })).toHaveCount(0);
+  await page.locator('[data-crm-map-jurisdiction][aria-label^="Alternate label,"]').press("Enter");
+  await drawer.getByRole("link", { name: "Open county profile" }).click();
+  await expect(page).toHaveURL(/\/county\/55025\?/);
+  await expect(page.getByRole("heading", { name: "Dane County", exact: true })).toBeVisible();
+  const api = await page.request.get("/api/counties/55025");
+  expect(api.ok()).toBe(true);
+  const { data } = await api.json();
+  expect(data.turnoutHistory.map((row: { year: number }) => row.year)).toEqual([2016, 2020, 2024]);
+  expect(data.turnout).toEqual(data.turnoutHistory[2]);
+  const history = page.getByRole("region", { name: "2016–2024 county history" });
+  await expect(history).toContainText(data.history[2].totalVotes.toLocaleString("en-US"));
+  await expect(history).toContainText("Two comparable county results");
+  await expect(page.getByRole("region", { name: "Turnout history" })).toContainText("0 of 3 years available");
+  await expect(page.getByRole("navigation", { name: "Reviewed local maps" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Back to 2024 map" }).first().click();
+  await expect(page.getByLabel("Workspace map layer", { exact: true })).toHaveValue("margin");
+  await expect(page.getByLabel("Workspace geography", { exact: true })).toHaveValue("55025");
+  await expect(drawer.getByRole("heading", { name: "Dane" })).toBeVisible();
+});
+
+test("3D county inspection restores the selected county and race", async ({ page }) => {
+  await page.goto("/?state=WI&year=2024&tab=map&mode=votes-3d&race=president&fips=55025");
+  await page.getByRole("link", { name: "Open county profile", exact: true }).click();
+  await page.getByRole("link", { name: "Back to 2024 3D map" }).first().click();
+  await expect(page.getByLabel("Inspect 3D county")).toHaveValue("55025");
+  await expect(page).toHaveURL(/race=president/);
 });

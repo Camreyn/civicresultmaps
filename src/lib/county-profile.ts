@@ -8,7 +8,7 @@ import {
 import { listAllEquipmentRows, listAllHistoricalRows, listAllTurnoutRows } from "./complete-rows";
 import { findCanonicalCountyByFips } from "./county-search";
 import type { CanonicalJurisdiction } from "./jurisdiction-tags";
-import { buildCountyProfile, type CountyProfile } from "./county-profile-core";
+import { buildCountyProfile, countyProfileYears, type CountyProfile } from "./county-profile-core";
 
 export async function loadCountyProfile(fips: string): Promise<CountyProfile | null> {
   const county = findCanonicalCountyByFips(fips);
@@ -25,10 +25,8 @@ async function readCountyProfile(county: CanonicalJurisdiction) {
     currentResults,
     historical2016,
     historical2020,
-    turnoutRows,
-    sources2016,
-    sources2020,
-    sources2024,
+    turnoutByYear,
+    sourcesByYear,
     equipmentRows,
     voteMethodRows,
     indicators,
@@ -36,10 +34,8 @@ async function readCountyProfile(county: CanonicalJurisdiction) {
     listResults({ level: "county", office: "president", state, year: 2024 }),
     listAllHistoricalRows({ includeMetrics: true, state, year: 2016 }),
     listAllHistoricalRows({ includeMetrics: true, state, year: 2020 }),
-    listAllTurnoutRows({ state, year: 2024 }),
-    listSources({ state, year: 2016 }),
-    listSources({ state, year: 2020 }),
-    listSources({ state, year: 2024 }),
+    Promise.all(countyProfileYears.map(year => listAllTurnoutRows({ state, year }))),
+    Promise.all(countyProfileYears.map(year => listSources({ state, year }))),
     listAllEquipmentRows({ state, year: 2024 }),
     listVoteMethodRows({ complete: true, state, year: 2024 }),
     listIndicators({ state, year: 2024 }),
@@ -51,10 +47,8 @@ async function readCountyProfile(county: CanonicalJurisdiction) {
     equipmentRows,
     historicalRows: [...historical2016, ...historical2020],
     indicators,
-    sources: Array.from(new Map(
-      [...sources2016, ...sources2020, ...sources2024].map((source) => [source.id, source]),
-    ).values()),
-    turnoutRows,
+    sources: sourcesByYear.flat(),
+    turnoutRows: turnoutByYear.flat(),
     voteMethodRows,
   });
 }

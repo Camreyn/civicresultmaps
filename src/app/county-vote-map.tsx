@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import type { CountyVoteRace } from "@/lib/county-vote-races";
 import type { NationalCountyFeature, NationalCountyFeatureCollection } from "@/lib/national-county-map";
 import { buildVotePrisms, voteMapBox, type VotePrism } from "@/lib/county-vote-prisms";
+import { mapProfileHref } from "@/lib/county-navigation";
 import { notifyWorkspaceContextChange } from "@/lib/workspace-navigation";
 import type { SourceSummary } from "@/lib/types";
 import { countyVoteColors, palette } from "@/lib/county-vote-style";
@@ -124,6 +125,7 @@ export function CountyVoteMap({ state, year, races, sources }: {
         {inspected?.vote && (source?.sourceUrl
           ? <a href={source.sourceUrl} target="_blank" rel="noreferrer" title={source.confidence}>{source.authority || source.title} ↗</a>
           : <small>Source: {inspected.vote.sourceId}</small>)}
+        {pinned && <a href={mapProfileHref(pinned.id, year, "votes-3d", race.id)}>Open county profile</a>}
         {pinned && <button type="button" onClick={() => changeQuery("fips", "")}>Clear selection</button>}
       </div>
       {source && source.confidence && <p className={styles.note}>Source note: {source.confidence}</p>}

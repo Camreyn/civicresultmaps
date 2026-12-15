@@ -6,12 +6,13 @@ import { type PointerEvent, useCallback, useEffect, useMemo, useRef, useState } 
 import { Eli5 } from "./eli5";
 import { countyFill, equipmentFeatureGroupLabel, equipmentFill, equipmentGroupLabel, featureJurisdictionTag, featureName, isDemocraticWinner, isRepublicanWinner, methodShare, normalizeName, resultNameForFeature, type GeoFeature } from "@/lib/workspace-map-paint";
 import type { CountyVoteRace } from "@/lib/county-vote-races";
+import { mapProfileHref, resultCountyFips } from "@/lib/county-navigation";
 import { ResultSourceChain } from "./result-source-chain";
 import type { VoteMethodAggregate, VoteMethodLayer } from "@/lib/vote-method-summary";
 import type { SupportedPresidentialYear } from "@/lib/api-version";
 import { formatIndicatorScopeSummary, presentIndicatorScope, summarizeIndicatorScopes } from "@/lib/indicator-presentation";
 import { hasBaseResultGeometry } from "@/lib/map-geometry";
-import { activeMapSelection } from "@/lib/map-selection";
+import { activeMapSelection, mapResultIndex, type MapSelection } from "@/lib/map-selection";
 import {
   affectedLocationText,
   securityCountExplanation,
@@ -311,6 +312,11 @@ const securityLegend = [
 ] as const;
 
 
+function formatMethodShare(row: VoteMethodAggregate | undefined) {
+  const share = methodShare(row);
+  return share == null ? "Unavailable" : `${share.toFixed(2)}%`;
+}
+
 function securitySourceLabel(row: SecurityIncidentSummary) {
   if (row.sourceTier === "official") return "Official county record";
   if (row.sourceStatus === "research_compilation") return "Later public-source tracker";
@@ -367,8 +373,10 @@ function FlatResultsExplorer({
   const [mapPan, setMapPan] = useState<MapPan>({ x: 0, y: 0 });
   const [mapZoom, setMapZoom] = useState(1);
   const [selectedVoteMethod, setSelectedVoteMethod] = useState("in_person_early");
-  const [selectedMapName, setSelectedMapName] = useState<string | null>(null);
-  const [pinnedMapName, setPinnedMapName] = useState<string | null>(null);
+  const [preview, setSelectedMapName] = useState<MapSelection | null>(null);
+  const [pin, setPin] = useState<MapSelection | null>(null);
+  const selectedMapName = preview?.name ?? null;
+  const pinnedMapName = pin?.name ?? null;
   const [isPanning, setIsPanning] = useState(false);
   const mapWrapRef = useRef<HTMLDivElement | null>(null);
   const mapSvgRef = useRef<SVGSVGElement | null>(null);
@@ -395,7 +403,7 @@ function FlatResultsExplorer({
     const controller = new AbortController();
     setGeoStatus("loading");
     setSelectedMapName(null);
-    setPinnedMapName(null);
+    setPin(null);
     setMapPan({ x: 0, y: 0 });
     setMapZoom(1);
 
@@ -457,32 +465,16 @@ function FlatResultsExplorer({
     return () => controller.abort();
   }, [electionYear, selectedState]);
 
-  const resultsByName = useMemo(() => {
-    const map = new Map<string, ResultRow>();
-    for (const row of results) {
-      map.set(normalizeName(row.jurisdictionName), row);
-    }
-    return map;
-  }, [results]);
-
+  const resolveMapRow = useMemo(() => mapResultIndex(mapResults), [mapResults]);
   useEffect(() => {
-    if (!initialFips) {
-      return;
-    }
-
-    const row = results.find((result) => result.jurisdictionTag === `county:${initialFips}`);
+    if (!initialFips) return;
+    const row = results.find(result => resultCountyFips(result) === initialFips);
     if (row) {
-      setSelectedMapName(row.jurisdictionName);
-      setPinnedMapName(row.jurisdictionName);
+      const selected = { name: row.jurisdictionName, tag: `county:${initialFips}` };
+      setSelectedMapName(selected);
+      setPin(selected);
     }
   }, [initialFips, results]);
-  const mapResultsByName = useMemo(() => {
-    const map = new Map<string, ResultRow>();
-    for (const row of mapResults) {
-      map.set(normalizeName(row.jurisdictionName), row);
-    }
-    return map;
-  }, [mapResults]);
 
   const mapIndicatorsByName = useMemo(() => {
     const map = new Map<string, AnalysisIndicator[]>();
@@ -644,14 +636,11 @@ function FlatResultsExplorer({
     ...Array.from(voteMethodByCounty.values()).map((row) => methodShare(row) ?? 0),
   );
 
-  const activeMapName = activeMapSelection(
-    pinnedMapName,
-    selectedMapName,
-    stateLevelOnlyResults ? statewideResult?.jurisdictionName ?? null : null,
+  const selection = activeMapSelection(
+    pin, preview, stateLevelOnlyResults && statewideResult ? { name: statewideResult.jurisdictionName } : null,
   );
-  const selectedMapResult = activeMapName
-    ? mapResultsByName.get(normalizeName(activeMapName)) ?? resultsByName.get(normalizeName(activeMapName))
-    : undefined;
+  const selectedMapResult = selection ? resolveMapRow(selection) : undefined;
+  const activeMapName = selectedMapResult?.jurisdictionName ?? selection?.name ?? null;
   const selectedMapIndicators = activeMapName
     ? (selectedMapResult?.jurisdictionTag
         ? mapIndicatorsByTag.get(selectedMapResult.jurisdictionTag) ?? indicatorsByTag.get(selectedMapResult.jurisdictionTag)
@@ -661,6 +650,9 @@ function FlatResultsExplorer({
       ?? []
     : [];
   const selectedMapIndicatorSummary = summarizeIndicatorScopes(selectedMapIndicators);
+  const selectedIndicatorLabel = indicatorsEvaluated
+    ? formatIndicatorScopeSummary(selectedMapIndicatorSummary)
+    : "Advisory indicators not evaluated";
   const selectedMapVoteMethod = activeMapName
     ? voteMethodByCounty.get(normalizeName(resultNameForFeature(selectedState, activeMapName)))
     : undefined;
@@ -685,7 +677,7 @@ function FlatResultsExplorer({
         : "No joined equipment row"
       : selectedMapResult
         ? `${outcomeText(selectedMapResult)} - ${selectedMapResult.totalVotes.toLocaleString()} votes`
-        : "Winner, margin, and review flags appear here.";
+        : activeMapName ? "No joined result" : "Winner, margin, and review flags appear here.";
   const selectedSource = selectedMapResult ? sourceById.get(selectedMapResult.sourceId) : undefined;
   const selectedSupplementalSource =
     selectedMapResult?.sourceId === "ak-2024-legacy-house-district-overlay" ? supplementalOverlay?.source : undefined;
@@ -695,7 +687,7 @@ function FlatResultsExplorer({
         caveats: [selectedSource.timestampBasis, selectedSource.confidence].filter(Boolean),
         category: selectedSource.category,
         confidence: selectedSource.confidence,
-        endpoint: `/api/sources?state=${selectedState}&year=2024`,
+        endpoint: `/api/sources?state=${selectedState}&year=${electionYear}`,
         localArtifact: selectedSource.localArtifact || "Local artifact not recorded",
         parser: selectedSource.parser || "Parser not recorded",
         reportIssueHref: buildSourceReportIssueHref(selectedState, selectedSource.id),
@@ -710,7 +702,7 @@ function FlatResultsExplorer({
           caveats: supplementalOverlay?.caveats ?? ["Supplemental overlay source; does not replace certified native statewide result."],
           category: "supplemental_map_overlay",
           confidence: "legacy supplemental",
-          endpoint: `/api/sources?state=${selectedState}&year=2024`,
+          endpoint: `/api/sources?state=${selectedState}&year=${electionYear}`,
           localArtifact: selectedSupplementalSource.sourceWorkbook,
           parser: "legacy overlay loader",
           reportIssueHref: buildSourceReportIssueHref(selectedState, selectedMapResult.sourceId),
@@ -725,7 +717,7 @@ function FlatResultsExplorer({
             caveats: ["source not linked: this row exposes a sourceId, but the current source API payload did not include a matching source record."],
             category: "source not linked",
             confidence: "unmatched sourceId",
-            endpoint: `/api/sources?state=${selectedState}&year=2024`,
+            endpoint: `/api/sources?state=${selectedState}&year=${electionYear}`,
             localArtifact: "Not recorded",
             parser: "Not recorded",
             reportIssueHref: buildSourceReportIssueHref(selectedState, selectedMapResult.sourceId),
@@ -736,12 +728,8 @@ function FlatResultsExplorer({
           }
         : null;
 
-  const pinnedMapResult = pinnedMapName
-    ? mapResultsByName.get(normalizeName(pinnedMapName)) ?? resultsByName.get(normalizeName(pinnedMapName))
-    : undefined;
-  const pinnedCountyGeoid =
-    pinnedMapResult?.jurisdictionTag?.match(/^county:(\d{5})$/)?.[1]
-    ?? null;
+  const pinnedMapResult = pin ? selectedMapResult : undefined;
+  const pinnedCountyGeoid = resultCountyFips(pinnedMapResult) ?? null;
   const pinnedMapIndicators = pinnedMapName
     ? (pinnedMapResult?.jurisdictionTag
         ? mapIndicatorsByTag.get(pinnedMapResult.jurisdictionTag) ?? indicatorsByTag.get(pinnedMapResult.jurisdictionTag)
@@ -752,29 +740,21 @@ function FlatResultsExplorer({
     : [];
 
   const mapJoinStats = useMemo(() => {
-    const featureNames = new Set(
-      features.map((feature) => normalizeName(resultNameForFeature(selectedState, featureName(feature)))),
-    );
-    const joinedRows = mapResults.filter(
-      (row) =>
-        !isNonGeographicResultRow(selectedState, row.jurisdictionName) &&
-        featureNames.has(normalizeName(row.jurisdictionName)),
-    ).length;
-    const missingResults = features
-      .map((feature) => resultNameForFeature(selectedState, featureName(feature)))
-      .filter((name) => !mapResultsByName.has(normalizeName(name)))
-      .sort((a, b) => a.localeCompare(b));
+    const joined = new Set<ResultRow>();
+    const missingResults: string[] = [];
+    for (const feature of features) {
+      const name = resultNameForFeature(selectedState, featureName(feature));
+      const row = resolveMapRow({ name, tag: featureJurisdictionTag(feature) });
+      if (!row) missingResults.push(name);
+      else if (!isNonGeographicResultRow(selectedState, row.jurisdictionName)) joined.add(row);
+    }
     const unmappedRows = mapResults
-      .filter(
-        (row) =>
-          !isNonGeographicResultRow(selectedState, row.jurisdictionName) &&
-          !featureNames.has(normalizeName(row.jurisdictionName)),
-      )
-      .map((row) => row.jurisdictionName)
+      .filter(row => !isNonGeographicResultRow(selectedState, row.jurisdictionName) && !joined.has(row))
+      .map(row => row.jurisdictionName)
       .sort((a, b) => a.localeCompare(b));
-
-    return { joinedRows, missingResults, unmappedRows };
-  }, [features, mapResults, mapResultsByName, selectedState]);
+    missingResults.sort((a, b) => a.localeCompare(b));
+    return { joinedRows: joined.size, missingResults, unmappedRows };
+  }, [features, mapResults, resolveMapRow, selectedState]);
 
   const resultBoundaryGeometryUnavailable =
     baseGeometryUnavailable ||
@@ -978,17 +958,18 @@ function FlatResultsExplorer({
     updateExplorerUrl("mode", mode);
   };
 
-  const inspectJurisdiction = (name: string) => {
-    setSelectedMapName(name);
-    setPinnedMapName(name);
-    const row = mapResultsByName.get(normalizeName(name)) ?? resultsByName.get(normalizeName(name));
-    const fips = row?.jurisdictionTag?.match(/^county:(\d{5})$/)?.[1] ?? null;
+  const inspectJurisdiction = (name: string, tag?: string | null) => {
+    const row = resolveMapRow({ name, tag });
+    const selected = { name: row?.jurisdictionName ?? name, tag };
+    setSelectedMapName(selected);
+    setPin(selected);
+    const fips = resultCountyFips(row) ?? null;
     updateExplorerUrl("fips", fips);
   };
 
   const clearPinnedJurisdiction = () => {
     setSelectedMapName(null);
-    setPinnedMapName(null);
+    setPin(null);
     updateExplorerUrl("fips", null);
   };
 
@@ -1059,7 +1040,7 @@ function FlatResultsExplorer({
             </select>
             <span>
               {activeMapName
-                ? `${selectedVoteMethodLabel}: ${methodShare(selectedMapVoteMethod)?.toFixed(2) ?? "N/A"}%`
+                ? `${selectedVoteMethodLabel}: ${formatMethodShare(selectedMapVoteMethod)}`
                 : "County shading aggregates EAC participation-method rows where needed."}
             </span>
           </div>
@@ -1221,11 +1202,13 @@ function FlatResultsExplorer({
               <g transform={mapTransform}>
               {activeFeatures.map((feature, featureIndex) => {
                 const name = featureName(feature);
-                const resultName = resultNameForFeature(selectedState, name);
-                const row = mapResultsByName.get(normalizeName(resultName));
+                const boundaryName = resultNameForFeature(selectedState, name);
+                const tag = featureJurisdictionTag(feature);
+                const row = resolveMapRow({ name: boundaryName, tag });
+                const resultName = row?.jurisdictionName ?? boundaryName;
                 const methodRow = voteMethodByCounty.get(normalizeName(resultName));
                 const equipmentRow = equipmentByCounty.get(normalizeName(resultName));
-                const featureTag = featureJurisdictionTag(feature) ?? row?.jurisdictionTag ?? null;
+                const featureTag = tag ?? row?.jurisdictionTag ?? null;
                 const countySecurityIncidents =
                   (featureTag ? securityIncidentsByTag.get(featureTag) : undefined) ?? securityIncidentsByCounty.get(normalizeName(resultName)) ?? [];
                 const countyIndicators = (row?.jurisdictionTag ? mapIndicatorsByTag.get(row.jurisdictionTag) : undefined)
@@ -1239,12 +1222,12 @@ function FlatResultsExplorer({
                   ? securitySummary(countySecurityIncidents)
                   : row
                     ? outcomeText(row, "percent")
-                    : "";
+                    : "No joined result";
                 const featureAriaLabel = [name, featureResultText, countyIndicatorText].filter(Boolean).join(", ");
                 const rings = polygonRings(feature);
                 const point = centroid(selectedState, feature, bounds);
                 const isSelected = selectedMapName && normalizeName(selectedMapName) === normalizeName(resultName);
-                const isPinned = pinnedMapName && normalizeName(pinnedMapName) === normalizeName(resultName);
+                const isPinned = tag && pin?.tag ? tag === pin.tag : pinnedMapName && normalizeName(pinnedMapName) === normalizeName(resultName);
                 return (
                   <g key={`${selectedState}-${mapMode}-${name}-${featureIndex}`}>
                     <path
@@ -1268,22 +1251,22 @@ function FlatResultsExplorer({
                           event.preventDefault();
                           return;
                         }
-                        inspectJurisdiction(resultName);
+                        inspectJurisdiction(resultName, tag);
                       }}
                       onBlur={() => {
                         if (!pinnedMapName) setSelectedMapName(null);
                       }}
                       onFocus={() => {
-                        if (!pinnedMapName) setSelectedMapName(resultName);
+                        if (!pinnedMapName) setSelectedMapName({ name: resultName, tag });
                       }}
                       onKeyDown={(event) => {
                         if (event.key === "Enter" || event.key === " ") {
                           event.preventDefault();
-                          inspectJurisdiction(resultName);
+                          inspectJurisdiction(resultName, tag);
                         }
                       }}
                       onMouseEnter={() => {
-                        if (!pinnedMapName) setSelectedMapName(resultName);
+                        if (!pinnedMapName) setSelectedMapName({ name: resultName, tag });
                       }}
                       onMouseLeave={() => {
                         if (!pinnedMapName) setSelectedMapName(null);
@@ -1298,7 +1281,7 @@ function FlatResultsExplorer({
                         {mapMode === "security"
                           ? securitySummary(countySecurityIncidents)
                           : mapMode === "method"
-                            ? `${selectedVoteMethodLabel} ${methodShare(methodRow)?.toFixed(2) ?? "N/A"}%`
+                            ? `${selectedVoteMethodLabel} ${formatMethodShare(methodRow)}`
                             : mapMode === "equipment"
                               ? equipmentRow
                                 ? equipmentGroupLabel(equipmentRow)
@@ -1433,9 +1416,14 @@ function FlatResultsExplorer({
                     : "No county record is loaded here. This does not establish that no incident occurred."
                 : selectedMapResult
                   ? `${outcomeText(selectedMapResult, "votes")}.`
-                  : "Click a county, district, or reporting boundary to inspect vote totals, review indicators, and source provenance."}
+                  : activeMapName ? "No joined result for this boundary." : "Click a county, district, or reporting boundary to inspect vote totals, review indicators, and source provenance."}
             </p>
           </div>
+          {pinnedCountyGeoid && (
+            <a className="drawer-profile-link" href={mapProfileHref(pinnedCountyGeoid, electionYear, mapMode)}>
+              Open county profile <ArrowRight aria-hidden size={15} />
+            </a>
+          )}
           {selectedMapResult && mapMode !== "security" && (
             <>
               <dl className="jurisdiction-stats" data-crm-drawer-jurisdiction={selectedMapResult.jurisdictionCode}>
@@ -1454,9 +1442,9 @@ function FlatResultsExplorer({
                 <div>
                   <dt>Indicators</dt>
                   <dd
-                    aria-label={formatIndicatorScopeSummary(selectedMapIndicatorSummary)}
+                    aria-label={selectedIndicatorLabel}
                     className="indicator-count-summary"
-                    title={formatIndicatorScopeSummary(selectedMapIndicatorSummary)}
+                    title={selectedIndicatorLabel}
                   >
                     {indicatorsEvaluated ? (
                       <>
@@ -1466,12 +1454,12 @@ function FlatResultsExplorer({
                           {selectedMapIndicatorSummary.scopeCount === 1 ? "scope" : "scopes"}
                         </small>
                       </>
-                    ) : "N/E"}
+                    ) : "Not evaluated"}
                   </dd>
                 </div>
                 <div>
                   <dt>{selectedVoteMethodLabel}</dt>
-                  <dd>{methodShare(selectedMapVoteMethod)?.toFixed(2) ?? "N/A"}%</dd>
+                  <dd>{formatMethodShare(selectedMapVoteMethod)}</dd>
                 </div>
                 <div>
                   <dt>Equipment</dt>
@@ -1660,16 +1648,18 @@ function FlatResultsExplorer({
         </aside>
       </div>
 
-      {pinnedCountyGeoid ? (
-        <PrecinctDetailMap
-          electionYear={electionYear}
-          parentGeoid={pinnedCountyGeoid}
-          parentName={pinnedMapResult?.jurisdictionName ?? null}
-          selectedState={selectedState}
-        />
-      ) : (
-        <p className="pending">Pin a county to check for reviewed precinct detail for this election.</p>
-      )}
+      <div id="local-detail">
+        {pinnedCountyGeoid ? (
+          <PrecinctDetailMap
+            electionYear={electionYear}
+            parentGeoid={pinnedCountyGeoid}
+            parentName={pinnedMapResult?.jurisdictionName ?? null}
+            selectedState={selectedState}
+          />
+        ) : (
+          <p className="pending">Pin a county to check for reviewed precinct detail for this election.</p>
+        )}
+      </div>
 
       <ResultsTable
         selectedState={selectedState}

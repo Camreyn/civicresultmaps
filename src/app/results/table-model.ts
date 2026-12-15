@@ -1,3 +1,4 @@
+import { hasReportedMargin, resultWinnerLabel } from "../../lib/result-row-summary.ts";
 import { normalizeName } from "../../lib/map-name.ts";
 import type { AnalysisIndicator, ResultRow } from "@/lib/types";
 
@@ -5,8 +6,7 @@ export { normalizeName };
 export type SortKey = "jurisdiction" | "winner" | "total" | "margin";
 
 export function outcomeText(row: ResultRow, format: "percent" | "short" | "votes" = "short") {
-  if (row.totalVotes === 0) return "No votes reported";
-  if (row.winner === "Winner unavailable" || !row.winner) return "Winner unavailable";
+  if (!hasReportedMargin(row)) return resultWinnerLabel(row) || "Winner unavailable";
   if (row.winner === "Tie") return "Tie";
   const pct = row.marginPct.toFixed(2);
   if (format === "votes") return `${row.winner} by ${row.marginVotes.toLocaleString()} votes (${pct}%)`;

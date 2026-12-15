@@ -7,10 +7,11 @@ import {
   searchCanonicalCountyPage,
 } from "../../src/lib/county-search.ts";
 
-function test(name, fn) {
-  fn();
-  console.log(`ok - ${name}`);
-}
+import test from "node:test";
+import { mapResultIndex } from "../../src/lib/map-selection.ts";
+import { countyTrends } from "../../src/lib/county-trends.ts";
+import { countyDetailLinks } from "../../src/lib/county-detail-links.ts";
+import { mapProfileHref, profileReturnLink, resultCountyFips } from "../../src/lib/county-navigation.ts";
 
 test("county turnout display does not assume every denominator is all registered voters", () => {
   const countyPage = readFileSync("src/app/county/[fips]/page.tsx", "utf8");
@@ -286,4 +287,107 @@ test("Kalawao profiles preserve the official result assignment without inventing
   assert.match(caveats, /official Hawaii precinct 13-09 assignment/i);
   assert.match(caveats, /does not report a separate Kalawao denominator/i);
   assert.doesNotMatch(caveats, /Kalawao County is not separately reported/i);
+});
+
+const dane = findCanonicalCountyByFips("55025");
+const identity = { state: "WI", jurisdictionTag: dane.jurisdictionTag, jurisdictionName: "Dane", jurisdictionCode: dane.fips };
+const countyInput = {
+  county: dane, currentResults: [], equipmentRows: [], historicalRows: [], indicators: [], sources: [],
+  turnoutRows: [], voteMethodRows: [],
+};
+function participation(electionYear, fields = {}) {
+  return { ...identity, electionYear, level: "county", ballotsCast: 60, registeredVoters: 100,
+    denominatorNote: "Registered voters", warningRequired: false, sourceId: "canvass", ...fields };
+}
+
+test("county history preserves the actual interval and distinguishes year-specific documents with identical IDs", () => {
+  const sources = [2024, 2016].map(electionYear => ({
+    electionYear, state: "WI", id: "canvass", title: String(electionYear), status: "loaded",
+    sourceUrl: "https://example.gov/" + electionYear, confidence: "Official", authority: "Fixture",
+  }));
+  const profile = buildCountyProfile({
+    ...countyInput, sources,
+    historicalRows: [{ ...identity, electionYear: 2016, sourceLevel: "county", sourceId: "canvass",
+      demVotes: 40, repVotes: 50, otherVotes: 10, totalVotes: 100, metrics: {} }],
+    currentResults: [{ ...identity, level: "county", office: "president", sourceId: "canvass",
+      year: 2024, votes: { Harris: 50, Trump: 50 }, totalVotes: 100 }],
+    turnoutRows: [participation(2024, { ballotsCast: 0 }), participation(2016)],
+  });
+  assert.deepEqual(profile.history.map(row => row.source?.title), ["2016", undefined, "2024"]);
+  assert.deepEqual(profile.sources.map(row => row.sourceUrl), ["https://example.gov/2016", "https://example.gov/2024"]);
+  assert.deepEqual(profile.turnoutHistory.map(row => row.turnoutPct), [60, null, 0]);
+  assert.deepEqual(profile.turnout, profile.turnoutHistory[2]);
+  assert.deepEqual(countyTrends(profile), {
+    voteChanges: [{ from: 2016, to: 2024, dem: 10, rep: 0 }],
+    turnoutChanges: [{ from: 2016, to: 2024, ballots: -60, rate: -60 }],
+  });
+});
+
+test("do not sum duplicate counties, local rows, or other years into a county-wide turnout value", () => {
+  const profile = buildCountyProfile({ ...countyInput, turnoutRows: [
+    participation(2016, { level: "town" }), participation(2016, { state: "MN" }),
+    participation(2016, { jurisdictionTag: "county:55133" }),
+    participation(2020), participation(2020, { ballotsCast: 80 }),
+    participation(2024, { level: "precinct" }), participation(2024), participation(2012),
+  ] });
+  assert.deepEqual(profile.turnoutHistory.map(row => row.ballotsCast), [null, null, 60]);
+  assert.equal(profile.turnoutHistory[1].rowCount, 2);
+  assert.match(profile.turnoutHistory[1].denominatorNotes[0], /not been added/);
+  assert.deepEqual(countyTrends(profile).turnoutChanges, []);
+});
+
+test("only compare compatible documented turnout rates; ballots are independent of denominators", () => {
+  for (const fields of [
+    { warningRequired: true }, { registeredVoters: null, turnoutPct: 80 }, { registeredVoters: 0 },
+    { denominatorNote: "Voting-age population" }, { level: "county_equivalent" }, { denominatorNote: "" },
+  ]) {
+    const profile = buildCountyProfile({ ...countyInput,
+      turnoutRows: [participation(2020), participation(2024, { ballotsCast: 80, ...fields })],
+    });
+    assert.deepEqual(countyTrends(profile).turnoutChanges, [{ from: 2020, to: 2024, ballots: 20, rate: null }]);
+  }
+});
+
+test("profile return navigation is bounded to the selected county and known views", () => {
+  const query = new URL(mapProfileHref("55025", 2020, "votes-3d", "comparison:U.S. Senate"), "https://example.org");
+  const back = profileReturnLink("WI", "55025", { ...Object.fromEntries(query.searchParams), state: "CA", fips: "00000" });
+  assert.equal(back.href, "/?state=WI&year=2020&tab=map&mode=votes-3d&race=comparison%3AU.S.+Senate&fips=55025");
+  assert.equal(profileReturnLink("WI", "55025", { origin: "//example.org" }), null);
+  assert.equal(profileReturnLink("WI", "55025", {
+    origin: "compare", state: "AL", fips: "01001", q: "Dane & others", unrelated: "ignore", page: "2",
+  }).href, "/compare?page=2&q=Dane+%26+others&fips=55025");
+  assert.equal(resultCountyFips({ state: "AL", level: "county", jurisdictionCode: "01001" }), "01001");
+  assert.equal(resultCountyFips({ state: "WI", level: "county", jurisdictionCode: "01001" }), undefined);
+  assert.equal(resultCountyFips({ level: "town", jurisdictionTag: "county:01001" }), undefined);
+});
+
+test("local detail requires one eligible, published county-parent layer for the same event", async () => {
+  const profile = { state: "WI", fips: "55025", history: [{ year: 2024, available: true }] };
+  const layer = {
+    eligible: true, state: "WI", election: { year: 2024, date: "2024-11-05", office: "president", type: "general" },
+    geography: { level: "local_reporting_unit", parentLevel: "county" }, delivery: { format: "parent_scoped_geojson" },
+  };
+  const yes = async () => true;
+  assert.deepEqual(await countyDetailLinks(profile, [layer], yes), [{
+    year: 2024, label: "local reporting unit", href: "/?state=WI&year=2024&tab=map&fips=55025#local-detail",
+  }]);
+  for (const layers of [[layer, layer], [{ ...layer, eligible: false }], [{ ...layer, state: "MN" }],
+    [{ ...layer, geography: { ...layer.geography, parentLevel: "house_district" } }],
+    [{ ...layer, election: { ...layer.election, year: 2020 } }]]) {
+    assert.deepEqual(await countyDetailLinks(profile, layers, yes), []);
+  }
+  assert.deepEqual(await countyDetailLinks(profile, [layer], async () => false), []);
+  assert.deepEqual(await countyDetailLinks({ ...profile, fips: "27137" }, [layer], yes), []);
+});
+
+test("boundary identifiers outrank display names and ambiguous names do not resolve", () => {
+  const first = { ...identity, level: "county", jurisdictionName: "Same" };
+  const second = { ...first, jurisdictionTag: "county:55133", jurisdictionCode: "55133" };
+  const lookup = mapResultIndex([first, second]);
+  assert.equal(lookup({ name: "Same" }), undefined);
+  assert.equal(lookup({ name: "Alternate label", tag: "county:55025" }), first);
+  assert.equal(lookup({ name: "Same", tag: "county:55133" }), second);
+  assert.equal(mapResultIndex([first])({ name: "Same", tag: "county:55133" }), undefined);
+  assert.equal(mapResultIndex([first])({ name: "Same County" }), first);
+  assert.equal(mapResultIndex([first, first])({ name: "Same", tag: "county:55025" }), undefined);
 });

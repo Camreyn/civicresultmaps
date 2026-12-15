@@ -1,3 +1,4 @@
+import { hasReportedMargin, resultWinnerLabel } from "../../lib/result-row-summary";
 import { ArrowDownAZ, ArrowUpDown, ExternalLink, Search, X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Eli5 } from "../eli5";
@@ -26,7 +27,7 @@ type TableProps = {
   pinnedMapName: string | null;
   pinnedMapResult?: ResultRow;
   pinnedMapIndicators: AnalysisIndicator[];
-  inspectJurisdiction: (name: string) => void;
+  inspectJurisdiction: (name: string, tag?: string | null) => void;
   clearPinnedJurisdiction: () => void;
 };
 
@@ -62,8 +63,8 @@ export function ResultsTable({
   const pinnedSource = pinnedMapResult ? sourceById.get(pinnedMapResult.sourceId) : undefined;
   const selectedSourceUrl = (sourceId: string) => sourceById.get(sourceId)?.sourceUrl;
   const visibleResults = useMemo(
-    () => filterResults(results, indicatorsForRow, query, showFlaggedOnly, sortKey),
-    [results, indicatorsForRow, query, showFlaggedOnly, sortKey],
+    () => filterResults(results, indicatorsForRow, query, indicatorsEvaluated && showFlaggedOnly, sortKey),
+    [results, indicatorsForRow, query, indicatorsEvaluated, showFlaggedOnly, sortKey],
   );
 
   return (
@@ -115,7 +116,8 @@ export function ResultsTable({
             </label>
             <label className="toggle-label" htmlFor="flagged-only">
               <input
-                checked={showFlaggedOnly}
+                checked={indicatorsEvaluated && showFlaggedOnly}
+                disabled={!indicatorsEvaluated}
                 id="flagged-only"
                 onChange={(event) => setShowFlaggedOnly(event.target.checked)}
                 type="checkbox"
@@ -153,7 +155,7 @@ export function ResultsTable({
                 </span>
               </div>
               <div className="selected-result-actions">
-                <span>{formatIndicatorScopeSummary(pinnedMapIndicatorSummary)}</span>
+                <span>{indicatorsEvaluated ? formatIndicatorScopeSummary(pinnedMapIndicatorSummary) : "Not evaluated"}</span>
                 {pinnedSource?.sourceUrl && (
                   <a href={pinnedSource.sourceUrl} rel="noreferrer" target="_blank">
                     <ExternalLink aria-hidden size={14} />
@@ -208,7 +210,7 @@ export function ResultsTable({
                       return;
                     }
 
-                    inspectJurisdiction(row.jurisdictionName);
+                    inspectJurisdiction(row.jurisdictionName, row.level === "county" ? row.jurisdictionTag : null);
                   };
 
                   return (
@@ -229,7 +231,7 @@ export function ResultsTable({
                       }
 
                       event.preventDefault();
-                      inspectJurisdiction(row.jurisdictionName);
+                      inspectJurisdiction(row.jurisdictionName, row.level === "county" ? row.jurisdictionTag : null);
                     }}
                     tabIndex={0}
                     title={`Inspect ${row.jurisdictionName}`}
@@ -257,19 +259,19 @@ export function ResultsTable({
                           className="no-indicator"
                           title={indicatorsEvaluated ? "No advisory flag crossed a threshold." : "Advisory indicators not evaluated for this state-year."}
                         >
-                          {indicatorsEvaluated ? "-" : "N/E"}
+                          {indicatorsEvaluated ? "0" : "Not evaluated"}
                         </span>
                       )}
                     </td>
                     <td className="benefit-cell" title={benefit.title}>{benefit.label}</td>
                     <td data-crm-field="winner" className={isDemocraticWinner(row.winner) ? "winner-harris" : isRepublicanWinner(row.winner) ? "winner-trump" : undefined}>
-                      {row.totalVotes === 0 ? "No votes reported" : row.winner || "Winner unavailable"}
+                      {resultWinnerLabel(row) || "Winner unavailable"}
                     </td>
                     <td data-crm-field="demVotes" className="mono">{row.votes[yearCandidates.dem]?.toLocaleString() ?? "Unavailable"}</td>
                     <td data-crm-field="repVotes" className="mono">{row.votes[yearCandidates.rep]?.toLocaleString() ?? "Unavailable"}</td>
                     <td data-crm-field="totalVotes" className="mono">{row.totalVotes.toLocaleString()}</td>
                     <td data-crm-field="margin" className="mono">
-                      {row.winner === "Winner unavailable" || !row.totalVotes ? "Unavailable"
+                      {!hasReportedMargin(row) ? "Unavailable"
                         : `${row.marginVotes.toLocaleString()} (${row.marginPct.toFixed(2)}%)`}
                     </td>
                     <td className="mono">
@@ -284,7 +286,7 @@ export function ResultsTable({
                     <td className="mono">
                       <button
                         className="table-link-button"
-                        onClick={() => inspectJurisdiction(row.jurisdictionName)}
+                        onClick={() => inspectJurisdiction(row.jurisdictionName, row.level === "county" ? row.jurisdictionTag : null)}
                         type="button"
                       >
                         Inspect

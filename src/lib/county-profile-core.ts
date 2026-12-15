@@ -8,7 +8,7 @@ import {
   type CanonicalJurisdiction,
 } from "./jurisdiction-tags.ts";
 import { stateNameForCode } from "./us-states.ts";
-import { calculateVotes, type VoteCounts } from "./election-calculations.ts";
+import { calculateVotes, isVoteCount, type VoteCounts } from "./election-calculations.ts";
 import {
   historicalSourceId, presidentialCandidates, presidentialCounts, presidentialRows, uniqueHistoricalCounties,
 } from "./state-year-results.ts";
@@ -28,6 +28,7 @@ export type CountyProfileYear = (typeof countyProfileYears)[number];
 export type CountySourceReference = {
   authority: string;
   category: string;
+  year: CountyProfileYear;
   confidence: string;
   id: string;
   sourceUrl: string;
@@ -65,7 +66,7 @@ export type CountyTurnoutContext = {
   source: CountySourceReference | null;
   turnoutPct: number | null;
   warningRequired: boolean;
-  year: 2024;
+  year: CountyProfileYear;
 };
 
 export type CountyEquipmentContext = EquipmentRowSummary & {
@@ -93,6 +94,7 @@ export type CountyProfile = {
   state: string;
   stateName: string;
   turnout: CountyTurnoutContext;
+  turnoutHistory: CountyTurnoutContext[];
   voteMethods: CountyVoteMethodContext[];
 };
 
@@ -116,14 +118,16 @@ function roundedPct(numerator: number, denominator: number) {
 }
 
 function sourceReference(
+  year: CountyProfileYear,
   sourceId: string | null | undefined,
   sources: SourceSummary[],
   fallback?: Partial<CountySourceReference>,
 ): CountySourceReference | null {
   const normalizedId = String(sourceId || "").trim();
-  const source = sources.find((row) => row.id === normalizedId);
+  const source = sources.find((row) => row.id === normalizedId && row.electionYear === year);
   if (source) {
     return {
+      year,
       authority: source.authority,
       category: source.category,
       confidence: source.confidence,
@@ -137,6 +141,7 @@ function sourceReference(
     return null;
   }
   return {
+    year,
     authority: fallback?.authority ?? "Source authority is recorded in the state package",
     category: fallback?.category ?? "Election data source",
     confidence: fallback?.confidence ?? "See the state source package for provenance and caveats.",
@@ -240,7 +245,7 @@ function historyForYear(input: CountyProfileBuildInput, year: CountyProfileYear)
     }
     const [row] = rows;
     const result = historyMath(presidentialCounts(row, year));
-    const source = sourceReference(row.sourceId, sources);
+    const source = sourceReference(year, row.sourceId, sources);
     const caveats = uniqueStrings([
       !result.available ? "The current result row does not expose both major-party vote buckets and a total." : "",
       source?.confidence,
@@ -277,7 +282,7 @@ function historyForYear(input: CountyProfileBuildInput, year: CountyProfileYear)
   const metricsSourceUrl = typeof row.metrics.sourceUrl === "string"
     ? row.metrics.sourceUrl
     : typeof row.metrics.source_url === "string" ? row.metrics.source_url : "";
-  const source = sourceReference(historicalSourceId(row), sources, {
+  const source = sourceReference(year, historicalSourceId(row), sources, {
     sourceUrl: metricsSourceUrl,
   });
   const caveats = uniqueStrings([
@@ -306,70 +311,47 @@ function historyForYear(input: CountyProfileBuildInput, year: CountyProfileYear)
   };
 }
 
-function buildTurnout(input: CountyProfileBuildInput): CountyTurnoutContext {
-  const matching = input.turnoutRows.filter((row) => tagForRow(row) === input.county.jurisdictionTag);
-  if (!matching.length) {
-    const caveat = `No 2024 turnout row is joined to ${input.county.jurisdictionTag}.`;
+function buildTurnout(input: CountyProfileBuildInput, year: CountyProfileYear): CountyTurnoutContext {
+  const { county } = input;
+  // A parent tag alone does not establish complete, non-overlapping local coverage.
+  const rows = input.turnoutRows.filter(row =>
+    row.state === county.state && row.electionYear === year &&
+    (/^(county|county_equivalent|parish|borough|planning_region)$/i.test(row.level)
+      || (county.state === "VA" && row.level === "locality")) &&
+    tagForRow(row) === county.jurisdictionTag,
+  );
+  const [row] = rows;
+  if (rows.length !== 1 || !isVoteCount(row.ballotsCast)) {
+    const caveat = rows.length > 1
+      ? `Multiple ${year} county turnout rows match. They have not been added together.`
+      : `No usable ${year} county turnout row is joined to ${county.jurisdictionTag}.`;
     return {
-      available: false,
-      ballotsCast: null,
+      available: false, ballotsCast: null, registeredVoters: null, turnoutPct: null,
       confidence: classifyDataConfidence({ available: false, caveat }),
-      denominatorNotes: [caveat],
-      level: "unavailable",
-      registeredVoters: null,
-      rowCount: 0,
-      source: null,
-      turnoutPct: null,
-      warningRequired: false,
-      year: 2024,
+      denominatorNotes: [caveat], level: "unavailable", rowCount: rows.length,
+      source: null, warningRequired: rows.length > 0, year,
     };
   }
-
-  const countyLevel = matching.filter((row) => /^(county|county_equivalent|parish|borough|planning_region)$/i.test(row.level));
-  const rows = countyLevel.length ? countyLevel : matching;
-  const ballotsCast = rows.reduce((sum, row) => sum + row.ballotsCast, 0);
-  const registeredValues = rows.map((row) => row.registeredVoters).filter((value): value is number => value !== null);
-  const incompleteDenominator = registeredValues.length > 0 && registeredValues.length < rows.length;
-  const registeredVoters = registeredValues.length === rows.length
-    ? registeredValues.reduce((sum, value) => sum + value, 0)
-    : null;
-  const sourceWarningRequired = rows.some((row) => row.warningRequired);
-  const warningRequired = sourceWarningRequired || incompleteDenominator;
-  const denominatorNotes = uniqueStrings(rows.map((row) => row.denominatorNote));
-  const source = sourceReference(rows[0]?.sourceId, input.sources);
-  const caveat = incompleteDenominator
-    ? "Some matched turnout rows lack a compatible registered-voter denominator, so no combined turnout rate is calculated."
-    : sourceWarningRequired
-      ? "The source marks this turnout denominator as warning-required; read the denominator note before comparing rates."
-      : rows.length > 1
-        ? `${rows.length} same-county turnout rows were aggregated for this profile.`
-        : denominatorNotes[0];
-  const confidence = classifyDataConfidence({
-    available: true,
-    caveat,
-    jurisdictionTag: input.county.jurisdictionTag,
-    rowMethod: rows.length > 1 ? "aggregated matched turnout rows" : "reported turnout row",
-    sourceConfidence: warningRequired ? `partial ${source?.confidence ?? ""}` : source?.confidence,
-    sourceLevel: rows.length > 1 ? "aggregated local rows" : rows[0].level,
-    sourceStatus: source?.status,
-  });
-
+  const source = sourceReference(year, row.sourceId, input.sources);
+  const denominator = isVoteCount(row.registeredVoters) ? row.registeredVoters : null;
+  const reported = row.turnoutPct;
+  const turnoutPct = denominator !== null
+    ? roundedPct(row.ballotsCast, denominator)
+    : reported != null && Number.isFinite(reported) && reported >= 0 ? reported : null;
+  const warningRequired = row.warningRequired || !denominator || !row.denominatorNote.trim();
+  const caveat = row.warningRequired
+    ? "The source marks this turnout denominator as warning-required; read the denominator note before comparing rates."
+    : warningRequired ? "A documented, positive turnout denominator is unavailable." : row.denominatorNote;
   return {
-    available: true,
-    ballotsCast,
-    confidence,
-    denominatorNotes,
-    level: rows.length > 1 ? `aggregate of ${rows[0].level} rows` : rows[0].level,
-    registeredVoters,
-    rowCount: rows.length,
-    source,
-    turnoutPct: registeredVoters && registeredVoters > 0
-      ? roundedPct(ballotsCast, registeredVoters)
-      : rows.length === 1
-        ? rows[0].turnoutPct
-        : null,
-    warningRequired,
-    year: 2024,
+    available: true, ballotsCast: row.ballotsCast, registeredVoters: denominator,
+    turnoutPct, year, source, warningRequired, rowCount: 1, level: row.level,
+    denominatorNotes: uniqueStrings([row.denominatorNote, warningRequired ? caveat : null]),
+    confidence: classifyDataConfidence({
+      available: true, caveat, jurisdictionTag: county.jurisdictionTag,
+      rowMethod: "reported turnout row",
+      sourceConfidence: warningRequired ? `partial ${source?.confidence ?? ""}` : source?.confidence,
+      sourceLevel: row.level, sourceStatus: source?.status,
+    }),
   };
 }
 
@@ -467,9 +449,9 @@ function profileCaveats(county: CanonicalJurisdiction, history: CountyElectionHi
 
 export function buildCountyProfile(input: CountyProfileBuildInput): CountyProfile {
   const history = countyProfileYears.map((year) => historyForYear(input, year));
-  const turnout = buildTurnout(input);
+  const turnoutHistory = countyProfileYears.map(year => buildTurnout(input, year));
   const equipment = input.equipmentRows
-    .filter((row) => tagForRow(row) === input.county.jurisdictionTag)
+    .filter((row) => row.state === input.county.state && row.electionYear === 2024 && tagForRow(row) === input.county.jurisdictionTag)
     .map((row) => ({
       ...row,
       confidence: classifyDataConfidence({
@@ -484,20 +466,20 @@ export function buildCountyProfile(input: CountyProfileBuildInput): CountyProfil
   const advisoryIndicators = input.indicators.filter((row) => tagForRow(row) === input.county.jurisdictionTag);
   const sourceRows = [
     ...history.map((row) => row.source),
-    turnout.source,
-    ...equipment.map((row) => sourceReference(row.sourceId, input.sources, {
+    ...turnoutHistory.map(row => row.source),
+    ...equipment.map((row) => sourceReference(2024, row.sourceId, input.sources, {
       category: "Election equipment context",
       sourceUrl: row.sourceUrl,
       title: row.sourceId,
     })),
-    ...voteMethods.map((row) => sourceReference(row.sourceId, input.sources, {
+    ...voteMethods.map((row) => sourceReference(2024, row.sourceId, input.sources, {
       category: "Vote-method context",
       sourceUrl: row.sourceUrl,
       status: row.sourceStatus,
       title: row.sourceId,
     })),
   ].filter((row): row is CountySourceReference => Boolean(row));
-  const sources = Array.from(new Map(sourceRows.map((row) => [row.id, row])).values());
+  const sources = Array.from(new Map(sourceRows.map((row) => [JSON.stringify([row.year, row.id, row.sourceUrl]), row])).values());
 
   const availableHistory = history.filter((row) => row.available);
   const historyConfidence = availableHistory.length === 0
@@ -530,7 +512,8 @@ export function buildCountyProfile(input: CountyProfileBuildInput): CountyProfil
     sources,
     state: input.county.state,
     stateName: stateNameForCode(input.county.state),
-    turnout,
+    turnout: turnoutHistory.find(row => row.year === 2024)!,
+    turnoutHistory,
     voteMethods,
   };
 }

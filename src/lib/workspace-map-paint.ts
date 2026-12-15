@@ -1,3 +1,4 @@
+import { hasReportedMargin } from "./result-row-summary.ts";
 import type { EquipmentRowSummary, ResultRow, SecurityIncidentSummary, VoteMethodRowSummary } from "./types";
 import type { WorkspaceMapMode } from "./workspace-navigation";
 
@@ -157,6 +158,8 @@ export function countyFill(
     const intensity = Math.min(0.88, Math.max(0.18, row.totalVotes / Math.max(1, maxTotalVotes)));
     return `rgba(240, 195, 106, ${intensity})`;
   }
+
+  if (!hasReportedMargin(row)) return "#2c302e";
 
   const strength = mode === "margin" ? clamp(row.marginPct / 42, 0, 1) : clamp(row.marginPct / 60, 0, 1);
 

@@ -1,3 +1,4 @@
+import { hasReportedMargin, resultWinnerLabel } from "../../lib/result-row-summary.ts";
 import type { SupportedPresidentialYear } from "@/lib/api-version";
 import { candidateNamesForYear } from "../../lib/state-year-results.ts";
 import { rowsToCsv } from "../../lib/csv.ts";
@@ -24,9 +25,10 @@ type ExportPacketManifest = {
   caveats: DataNoteSection[];
   generatedAt: string;
   indicatorSummary: {
-    flaggedAreas: number;
-    flaggedCountyCount: number;
-    indicatorCount: number;
+    evaluated: boolean;
+    flaggedAreas: number | null;
+    flaggedCountyCount: number | null;
+    indicatorCount: number | null;
     indicatorTypes: string[];
   };
   issueLinks: {
@@ -52,6 +54,7 @@ export type ExportInput = {
   stateName: string;
   results: ResultRow[];
   indicators: AnalysisIndicator[];
+  indicatorsEvaluated: boolean;
   reviewRows: ReviewRowSummary[];
   turnoutRows: TurnoutRowSummary[];
   historicalRows: HistoricalResultRowSummary[];
@@ -85,7 +88,7 @@ function jsonContent(value: unknown) {
 
 // Each file is evaluated on demand. Individual downloads and ZIP members use the same builders.
 export function workspaceExportFiles({
-  electionYear = 2024, selectedStateCode, stateName, results, indicators, reviewRows, turnoutRows, historicalRows, sources,
+  electionYear = 2024, selectedStateCode, stateName, results, indicators, indicatorsEvaluated, reviewRows, turnoutRows, historicalRows, sources,
   coverage, voteMethodRows, equipmentRows, dataNoteSections, equipmentDiagnostics, selectedCompleteness,
   selectedImportRuns, latestRun, flaggedAreaCount, flaggedCountyCount, indicatorTypes,
   dataIssueUrl, recordsResponseUrl, reviewIssueUrl, sourceRecordsResponseUrl,
@@ -95,17 +98,24 @@ export function workspaceExportFiles({
   const csv = {
     "results.csv": () => csvContent(
       ["jurisdiction", "winner", candidates.dem.toLowerCase(), candidates.rep.toLowerCase(), "other", "total", "margin_votes", "margin_pct", "source"],
-      results.map((row) => [
-        row.jurisdictionName,
-        row.winner,
-        row.votes[candidates.dem] ?? "",
-        row.votes[candidates.rep] ?? "",
-        row.votes.Other ?? "",
-        row.totalVotes,
-        row.winner && row.winner !== "Winner unavailable" ? row.marginVotes : "",
-        row.winner && row.winner !== "Winner unavailable" ? row.marginPct : "",
-        row.sourceId,
-      ]),
+      results.map((row) => {
+        const suppressed = row.resultStatus === "candidate_detail_suppressed";
+        // Include named third-party/write-in rows, but never infer missing votes
+        // or turn an official suppressed-total placeholder into "Other".
+        const others = Object.entries(row.votes).filter(([name]) => name !== candidates.dem && name !== candidates.rep);
+        const showMargin = hasReportedMargin(row);
+        return [
+          row.jurisdictionName,
+          resultWinnerLabel(row) || "Winner unavailable",
+          suppressed ? "" : row.votes[candidates.dem] ?? "",
+          suppressed ? "" : row.votes[candidates.rep] ?? "",
+          suppressed || !others.length ? "" : others.reduce((sum, [, votes]) => sum + votes, 0),
+          row.totalVotes,
+          showMargin ? row.marginVotes : "",
+          showMargin ? row.marginPct : "",
+          row.sourceId,
+        ];
+      }),
     ),
     "review-indicators.csv": () => csvContent(
       ["jurisdiction", "label", "type", "severity", "summary", "detail"],
@@ -331,9 +341,10 @@ export function workspaceExportFiles({
       caveats: dataNoteSections,
       generatedAt: new Date().toISOString(),
       indicatorSummary: {
-        flaggedAreas: flaggedAreaCount,
-        flaggedCountyCount,
-        indicatorCount: indicators.length,
+        evaluated: indicatorsEvaluated,
+        flaggedAreas: indicatorsEvaluated ? flaggedAreaCount : null,
+        flaggedCountyCount: indicatorsEvaluated ? flaggedCountyCount : null,
+        indicatorCount: indicatorsEvaluated ? indicators.length : null,
         indicatorTypes,
       },
       issueLinks: {
@@ -364,10 +375,10 @@ export function workspaceExportFiles({
       `- Blockers: ${reviewPacketManifest.readinessSummary.blockerCount}`,
       "",
       "## Indicator Summary",
-      `- Advisory indicators: ${indicators.length}`,
-      `- Flagged counties: ${flaggedCountyCount}`,
-      `- Flagged areas: ${flaggedAreaCount}`,
-      `- Indicator types: ${indicatorTypes.join(", ") || "none"}`,
+      `- Advisory indicators: ${reviewPacketManifest.indicatorSummary.indicatorCount ?? "Not evaluated"}`,
+      `- Flagged counties: ${reviewPacketManifest.indicatorSummary.flaggedCountyCount ?? "Not evaluated"}`,
+      `- Flagged areas: ${reviewPacketManifest.indicatorSummary.flaggedAreas ?? "Not evaluated"}`,
+      `- Indicator types: ${indicatorsEvaluated ? indicatorTypes.join(", ") || "none" : "Not evaluated"}`,
       "",
       "## Missing Data Checklist",
       ...(reviewPacketManifest.missingDataChecklist.length

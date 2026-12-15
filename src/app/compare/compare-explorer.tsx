@@ -735,7 +735,7 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
                     </p>
                   </>
                 )}
-                <a href={`/county/${selectedFips}`}>Open county profile <ExternalLink aria-hidden size={14} /></a>
+                <a href={`/county/${selectedFips}?origin=compare&${viewQuery}`}>Open county profile <ExternalLink aria-hidden size={14} /></a>
               </>
             ) : (
               <>

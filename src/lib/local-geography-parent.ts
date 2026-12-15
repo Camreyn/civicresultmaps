@@ -1,3 +1,10 @@
+export const localDetailElectionDates = {
+  2012: "2012-11-06",
+  2016: "2016-11-08",
+  2020: "2020-11-03",
+  2024: "2024-11-05",
+} as const;
+
 export type LocalGeographyParentScope = {
   level: "county" | "house_district";
   singularLabel: "county" | "House District";
@@ -61,7 +68,7 @@ const stateFipsByPostal: Readonly<Record<string, string>> = Object.freeze({
   WY: "56",
 });
 
-function countyGeoidMatchesState(state: string, parentGeoid: string) {
+export function countyGeoidMatchesState(state: string, parentGeoid: string) {
   const normalizedState = state.trim().toUpperCase();
   const normalizedParent = parentGeoid.trim();
   const stateFips = stateFipsByPostal[normalizedState];
