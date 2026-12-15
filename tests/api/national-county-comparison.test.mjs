@@ -14,9 +14,33 @@ import {
 import { comparisonCitations, readComparison } from "../../src/app/compare/comparison-response.ts";
 import { comparisonSteps, turnoutStep, voteSteps } from "../../src/lib/result-verification.ts";
 import { pinnedComparisons, pinsCsv } from "../../src/app/compare/pinned-comparison.ts";
+import { maxSaved, readSaved } from "../../src/app/compare/saved-comparisons.ts";
 import { countyPins } from "../../src/lib/county-pins.ts";
 import { countyReadiness, coverageSelection, coverageUrl } from "../../src/lib/county-readiness.ts";
 import { profileReturnLink } from "../../src/lib/county-navigation.ts";
+
+test("saved comparisons keep ordered identifiers and view settings without copying results", () => {
+  const query = new URLSearchParams({
+    direction: "no_flip", from: "2012", order: "asc", page: "2", pageSize: "25", sort: "county",
+    to: "2020", state: "AL", q: "A & B", fips: "01001", pins: "55025,01001",
+  }).toString();
+  const view = { query, name: "Private label", revision: "public:8" };
+  assert.deepEqual(readSaved(null), []);
+  assert.deepEqual(readSaved(JSON.stringify([view])), [view]);
+  for (const invalid of [
+    "{", "{}", JSON.stringify([{ ...view, results: [] }]), JSON.stringify([{ ...view, name: " " }]),
+    JSON.stringify([{ ...view, revision: null }]), JSON.stringify([view, { ...view, name: "Other" }]),
+    JSON.stringify([view, { ...view, name: "private LABEL", query: query.replace("AL", "GA") }]),
+    JSON.stringify(Array.from({ length: maxSaved + 1 }, (_, i) => ({
+      ...view, name: String(i), query: query.replace("page=2", "page=" + (i + 1)),
+    }))),
+  ]) assert.equal(readSaved(invalid), null);
+  for (const badQuery of [
+    "https://example.org", query + "&name=private", query + "&page=3", query + "&votes=12",
+    query.replace("55025", "01001"), query.replace("page=2", "page=0"), query.replace("AL", "ZZ"),
+    query.replace("2012", "2024"), query.replace("25&sort", "101&sort"),
+  ]) assert.equal(readSaved(JSON.stringify([{ ...view, query: badQuery }])), null, badQuery);
+});
 
 const zeroCoverage = {
   canonicalTaggedRows: 0,

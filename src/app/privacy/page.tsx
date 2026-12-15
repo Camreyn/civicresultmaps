@@ -16,11 +16,11 @@ export default function PrivacyPage() {
           <div>
             <p className={styles.eyebrow}>Site policy</p>
             <h1>Minimal data, explained plainly.</h1>
-            <p className={styles.lede}>How Civic Result Maps handles the browser data used for safe layout rollouts and private administration.</p>
+            <p className={styles.lede}>How Civic Result Maps handles browser data for saved comparisons, layout rollouts and private administration.</p>
           </div>
           <article className={styles.heroCard}>
             <span>Last updated</span>
-            <strong>September 13, 2026</strong>
+            <strong>December 15, 2026</strong>
             <p>The public election data remains source-linked and reviewable.</p>
           </article>
         </section>
@@ -35,6 +35,18 @@ export default function PrivacyPage() {
             <p>
               The identifier is sent to the configured feature-flag provider for rollout evaluation. Civic Result Maps does
               not store the raw identifier in its application database or include it in application logs.
+            </p>
+          </article>
+          <article className={styles.card}>
+            <h3>Saved county comparisons</h3>
+            <p>
+              If you save a comparison, this browser stores its name, view settings and data revision, not a copy of
+              the election results. Anyone using the same browser profile can see it. Delete it in Compare or clear
+              site data to remove it.
+            </p>
+            <p>
+              Shared links and printed briefs exclude the saved name. The live link includes the selected counties,
+              years, filters and any search text.
             </p>
           </article>
           <article className={styles.card}>
