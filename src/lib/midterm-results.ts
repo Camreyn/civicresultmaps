@@ -7,11 +7,7 @@ const count = z.number().int().nonnegative().safe();
 
 // A single reviewed export supplies the rows AND independent contest totals.
 // The enclosing release owns the state, contest, grain, status and evidence.
-export const resultSnapshot = z.object({
-  releaseId: id,
-  sourceId: id,
-  sourceSha256: z.string().regex(/^[a-f0-9]{64}$/),
-  publicationApproved: z.literal(true),
+export const contestCounts = z.object({
   expectedUnits: count.min(1),
   totalVotes: count,
   choices: z.array(z.object({ id, label, votes: count }).strict()).min(1),
@@ -21,7 +17,15 @@ export const resultSnapshot = z.object({
   }).strict()).min(1),
 }).strict();
 
-type Snapshot = z.infer<typeof resultSnapshot>;
+// Local review can reconcile the arithmetic without creating an approved release.
+export const resultSnapshot = contestCounts.extend({
+  releaseId: id,
+  sourceId: id,
+  sourceSha256: z.string().regex(/^[a-f0-9]{64}$/),
+  publicationApproved: z.literal(true),
+});
+
+type Snapshot = z.infer<typeof contestCounts>;
 
 export function reconcileSnapshot(snapshot: Snapshot) {
   const totals = new Map(snapshot.choices.map(choice => [choice.id, 0]));
@@ -56,6 +60,16 @@ function sameRoster(left: Named[], right: Named[]) {
   return left.length === right.length && left.every(item => names.get(item.id) === item.label);
 }
 
+export function comparisonBlocker(current: Snapshot, previous: Snapshot) {
+  if (current.expectedUnits !== previous.expectedUnits || !sameRoster(current.units, previous.units)) {
+    return "Reporting coverage changed. Vote changes are not comparable.";
+  }
+  if (!sameRoster(current.choices, previous.choices)) {
+    return "Contest choices changed. Vote changes are not comparable.";
+  }
+  return null;
+}
+
 // Never skip a metadata-only predecessor or substitute the most recent release
 // with counts. Both reports remain individually readable if coverage changed.
 export function priorResults(release: MidtermRelease, prior?: MidtermRelease) {
@@ -67,11 +81,6 @@ export function priorResults(release: MidtermRelease, prior?: MidtermRelease) {
   }
   const previous = prior.results;
   if (!previous) return { reason: "The previous release has no published vote counts." };
-  if (current.expectedUnits !== previous.expectedUnits || !sameRoster(current.units, previous.units)) {
-    return { reason: "Reporting coverage changed. Vote changes are not comparable." };
-  }
-  if (!sameRoster(current.choices, previous.choices)) {
-    return { reason: "Contest choices changed. Vote changes are not comparable." };
-  }
-  return { previous };
+  const reason = comparisonBlocker(current, previous);
+  return reason ? { reason } : { previous };
 }

@@ -82,3 +82,50 @@ for the public page and a browser-local rendering of the example.
   expected count, unit IDs and labels, and choice IDs and labels on both sides.
   Reordering is harmless; incompatible releases remain readable individually.
   Certification is always the status and evidence of that release alone.
+
+## Virginia Senate: offline comparison before release review
+
+This diagnostic is for the [Virginia Department of Elections](https://www.elections.virginia.gov/results/)
+[November general election export](https://enr.elections.virginia.gov/cdn/results/virginia/export-2026-November-General.json).
+It covers only contest `cc142` (Member, United States Senate), a single-selection
+contest, at the source's **locality** level. Keep the 133 three-character
+IDs as supplied. Do not infer county tags or merge cities with counties.
+
+Use the private reviewed VA midterm workflow to retain two source revisions
+and normalize each by SHA-256. Preserve the audited workspace, including the
+parser and both pairs of retrieval and normalization manifests. These are not
+shipped in a public checkout. From the product checkout run:
+
+```text
+npm.cmd run review:va:2026:senate -- --workspace="<audited workspace>" <earlier-retrieve-id> <earlier-normalize-id> <later-retrieve-id> <later-normalize-id>
+```
+
+Each ID is the full `midterm-…` run ID. The reader uses only the corresponding
+`.etl/mcp-runs` and `.etl/midterms/2026/va/va-2026-november-enr` files and
+the parser in that workspace. It does not fetch, update the catalog or write
+to a database. Keep the JSON report private. To exercise the reader without
+real data, use `node --experimental-strip-types tests/api/va-2026-senate.test.mjs`.
+
+- The diagnostic checks both raw and normalized file digests and the parser
+  digest against the local audit records. It traces all three choices, including
+  explicit write-ins, to the JSON option in the matching unit. The five voting
+  methods must add to each option count. Each statewide choice is checked
+  against the sum of the localities, both overall and by method.
+  The contest total sums reported choices;
+  it is **not** a separate published ballot count.
+- The two retained files need not be adjacent releases. Compare only like
+  rosters, and examine locality changes even if the net change is zero.
+  Never turn a changed file digest alone into a vote change or correction.
+- A whole-file `needs_review` is retained, never overridden. The only allowed
+  exclusion for this diagnostic is the unrelated Arlington County Board
+  ranked-choice contest `cc381` (locality `013`), with no failed arithmetic
+  checks. Other unresolved items block the diagnostic.
+- Exit 2 means the JSON comparison was produced but at least one whole
+  export still needs review. Exit 1 indicates a failed check or input error.
+  Exit 0 means reconciliation succeeded with no export hold. None of these
+  outcomes authorizes publication.
+- Status in the acquisition registry is dated, not live. Independently verify
+  the board record for the specific contest, source retention and publication
+  approval before any separate release review. The legacy presidential
+  indicator model is not applicable; do not pass these artifacts to native
+  staging, promotion, advisory or presidential workflows.
