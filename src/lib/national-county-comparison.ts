@@ -1,6 +1,6 @@
 import { supportedPresidentialYears } from "./api-version.ts";
 import { calculateVotes } from "./election-calculations.ts";
-import { presidentialCandidates } from "./state-year-results.ts";
+import { presidentialCandidates, withheldCountyVotes } from "./state-year-results.ts";
 
 export const nationalComparisonYears = supportedPresidentialYears;
 
@@ -28,6 +28,7 @@ export type CountyTurnoutSnapshot = {
 };
 
 export type NationalCountyElectionSnapshot = {
+  candidateDetailSuppressed?: true;
   caveat: string | null;
   confidence: CountyDataConfidence;
   demCandidate: string;
@@ -78,6 +79,9 @@ export type NationalYearDatasetCoverage = {
 };
 
 export type NationalYearDataset = {
+  // Server-only coverage indexes. A turnout row may exist without a result.
+  turnoutByTag?: Map<string, CountyTurnoutSnapshot>;
+  excludedTags?: Map<string, "duplicate" | "other_level">;
   coverage: NationalYearDatasetCoverage;
   family: "historical" | "results";
   snapshots: NationalCountySnapshotRecord[];
@@ -175,7 +179,8 @@ export function dataConfidenceForPath(input: {
   return "exact";
 }
 
-export function makeNationalCountySnapshot(input: {
+export function makeNationalCountySnapshot(raw: {
+  candidateDetailSuppressed?: true;
   caveat?: string | null;
   confidence: CountyDataConfidence;
   demVotes: number | null;
@@ -189,6 +194,7 @@ export function makeNationalCountySnapshot(input: {
   turnout?: CountyTurnoutSnapshot | null;
   year: NationalComparisonYear;
 }): NationalCountyElectionSnapshot {
+  const input = raw.candidateDetailSuppressed ? { ...raw, ...withheldCountyVotes(raw.totalVotes) } : raw;
   const outcome = calculateVotes(input);
   const winner: CountyWinner = outcome?.leader === "dem" ? "blue" : outcome?.leader === "rep" ? "red"
     : outcome?.leader === "tie" ? "tie" : "unavailable";
@@ -197,6 +203,7 @@ export function makeNationalCountySnapshot(input: {
 
   return {
     caveat: input.caveat?.trim() || null,
+    ...(input.candidateDetailSuppressed && { candidateDetailSuppressed: true as const }),
     confidence: outcome?.complete && outcome.total ? input.confidence : "partial",
     demCandidate: labels.dem,
     demMarginPct: comparisonPct(outcome?.signedMarginPct),
@@ -375,6 +382,12 @@ export type PinGap = {
   reason: "unknown" | "missing_both" | "missing_from" | "missing_to" | "not_comparable";
 };
 
+export function countyPairGap(from?: NationalCountyElectionSnapshot, to?: NationalCountyElectionSnapshot) {
+  if (!from) return to ? "missing_from" : "missing_both";
+  if (!to) return "missing_to";
+  return from.winner === "unavailable" || to.winner === "unavailable" ? "not_comparable" : null;
+}
+
 // Reuse the two already-loaded datasets, before search, outcome and state filters.
 // Never use a parent geography or a similarly named county to fill a gap.
 export function comparePinnedCounties(
@@ -392,13 +405,11 @@ export function comparePinnedCounties(
     }
     const from = fromMap.get(ref.jurisdictionTag);
     const to = toMap.get(ref.jurisdictionTag);
-    if (from && to && from.winner !== "unavailable" && to.winner !== "unavailable") {
+    const reason = countyPairGap(from, to);
+    if (reason) {
+      gaps.push({ fips, county: ref.displayName, state: ref.state, reason });
+    } else if (from && to) {
       rows.push(matchedCounty(ref, from, to));
-    } else {
-      gaps.push({
-        fips, county: ref.displayName, state: ref.state,
-        reason: !from && !to ? "missing_both" : !from ? "missing_from" : !to ? "missing_to" : "not_comparable",
-      });
     }
   }
   return { rows, gaps };
@@ -418,26 +429,18 @@ export function buildNationalCountyComparison(input: {
   const fromMap = snapshotMap(input.from, state);
   const toMap = snapshotMap(input.to, state);
   const allMatchedRows: NationalCountyComparisonRow[] = [];
-  const notComparableRows = scopedReferences.filter((reference) => {
-    const from = fromMap.get(reference.jurisdictionTag);
-    const to = toMap.get(reference.jurisdictionTag);
-    return Boolean(from && to && (from.winner === "unavailable" || to.winner === "unavailable"));
-  }).length;
+  const gaps = { missing_from: 0, missing_to: 0, missing_both: 0, not_comparable: 0 };
 
   for (const reference of scopedReferences) {
+    const from = fromMap.get(reference.jurisdictionTag);
+    const to = toMap.get(reference.jurisdictionTag);
+    const reason = countyPairGap(from, to);
+    if (reason) gaps[reason]++;
+    if (reason || !from || !to) continue;
     if (input.fips && reference.fips !== input.fips) {
       continue;
     }
     if (input.query && !referenceMatchesQuery(reference, input.query)) {
-      continue;
-    }
-
-    const from = fromMap.get(reference.jurisdictionTag);
-    const to = toMap.get(reference.jurisdictionTag);
-    if (!from || !to) {
-      continue;
-    }
-    if (from.winner === "unavailable" || to.winner === "unavailable") {
       continue;
     }
 
@@ -465,15 +468,8 @@ export function buildNationalCountyComparison(input: {
 
   const fromScopeCoverage = coverageForScope(input.from, state);
   const toScopeCoverage = coverageForScope(input.to, state);
-  const missingFromRows = scopedReferences.filter(
-    (row) => !fromMap.has(row.jurisdictionTag) && toMap.has(row.jurisdictionTag),
-  ).length;
-  const missingToRows = scopedReferences.filter(
-    (row) => fromMap.has(row.jurisdictionTag) && !toMap.has(row.jurisdictionTag),
-  ).length;
-  const missingBothRows = scopedReferences.filter(
-    (row) => !fromMap.has(row.jurisdictionTag) && !toMap.has(row.jurisdictionTag),
-  ).length;
+  const { missing_from: missingFromRows, missing_to: missingToRows,
+    missing_both: missingBothRows, not_comparable: notComparableRows } = gaps;
   const matchedCanonicalRows = Math.max(scopedReferences.length - missingFromRows - missingToRows - missingBothRows - notComparableRows, 0);
   const caveats = missingTagCaveats({ fromMap, references: scopedReferences, state, toMap });
   if (input.from.year === 2012 || input.to.year === 2012) {

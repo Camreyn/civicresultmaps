@@ -12,6 +12,7 @@ import { stateNameForCode } from "./us-states.ts";
 import { calculateVotes, isVoteCount, type VoteCounts } from "./election-calculations.ts";
 import {
   countyTurnoutEligible, historicalCountyEligible, historicalSourceId, presidentialCandidates, presidentialCounts, presidentialRows,
+  countyCandidateDetailSuppressed, withheldCountyVotes,
 } from "./state-year-results.ts";
 import type {
   AnalysisIndicator,
@@ -44,6 +45,7 @@ export type CountySourceReference = {
 
 export type CountyElectionHistory = {
   available: boolean;
+  candidateDetailSuppressed?: true;
   candidateLabels: { dem: string; rep: string };
   caveats: string[];
   confidence: DataConfidence;
@@ -201,7 +203,7 @@ function metricCaveats(metrics: Record<string, unknown>) {
   );
 }
 
-function historyMath(input: VoteCounts) {
+function historyMath(input: VoteCounts & { candidateDetailSuppressed?: true }) {
   const outcome = calculateVotes(input);
   const leader = outcome?.leader === "dem" ? "Democratic" as const
     : outcome?.leader === "rep" ? "Republican" as const
@@ -209,6 +211,7 @@ function historyMath(input: VoteCounts) {
   const displayPct = (value?: number | null) => value == null ? null : Number(value.toFixed(2));
   return {
     available: outcome?.complete ?? false,
+    ...(input.candidateDetailSuppressed && { candidateDetailSuppressed: true as const }),
     demSharePct: displayPct(outcome?.demSharePct),
     demVotes: outcome ? input.demVotes : null,
     leader,
@@ -251,10 +254,12 @@ function historyForYear(input: CountyProfileBuildInput, year: CountyProfileYear)
       return unavailableHistory(year, `No unique 2024 presidential result is joined to ${county.jurisdictionTag}.`);
     }
     const [row] = rows;
-    const result = historyMath(presidentialCounts(row, year));
+    const suppressed = countyCandidateDetailSuppressed(row.resultStatus, Object.keys(row.votes));
+    const result = historyMath(suppressed ? withheldCountyVotes(row.totalVotes) : presidentialCounts(row, year));
     const source = sourceReference(year, row.sourceId, sources);
     const caveats = uniqueStrings([
-      !result.available ? "The current result row does not expose both major-party vote buckets and a total." : "",
+      suppressed ? "Candidate detail withheld by the source."
+        : !result.available ? "The current result row does not expose both major-party vote buckets and a total." : "",
       source?.confidence,
     ]);
     const confidence = classifyDataConfidence({
@@ -291,7 +296,8 @@ function historyForYear(input: CountyProfileBuildInput, year: CountyProfileYear)
   }
   const [row] = rows;
 
-  const result = historyMath(row);
+  const suppressed = countyCandidateDetailSuppressed(row.metrics.resultStatus, []);
+  const result = historyMath(suppressed ? withheldCountyVotes(row.totalVotes) : row);
   const metricsSourceUrl = typeof row.metrics.sourceUrl === "string"
     ? row.metrics.sourceUrl
     : typeof row.metrics.source_url === "string" ? row.metrics.source_url : "";
@@ -300,7 +306,8 @@ function historyForYear(input: CountyProfileBuildInput, year: CountyProfileYear)
   });
   const caveats = uniqueStrings([
     ...metricCaveats(row.metrics),
-    !result.available ? "One or more required historical vote fields are missing." : "",
+    suppressed ? "Candidate detail withheld by the source."
+      : !result.available ? "One or more required historical vote fields are missing." : "",
     source?.confidence,
   ]);
   const confidence = classifyDataConfidence({

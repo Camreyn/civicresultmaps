@@ -545,6 +545,7 @@ export default async function ReadinessPage({
           </p>
         </div>
         <div className="readiness-hero-actions">
+          <a className="readiness-api-link" href="/readiness/counties">County coverage by year</a>
           <a className="readiness-api-link" href={`/api/completeness?year=${selectedYear}`} target="_blank" rel="noreferrer">
             Completeness API
           </a>
@@ -1035,6 +1036,7 @@ export default async function ReadinessPage({
                     <a className="readiness-open-link" href={`/?state=${state.state}&tab=planner`}>
                       Workspace
                     </a>
+                    <a className="readiness-open-link" href={`/readiness/counties?state=${state.state}`}>County coverage</a>
                   </td>
                 </tr>
               ))}
