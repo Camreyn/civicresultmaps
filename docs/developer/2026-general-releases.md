@@ -219,3 +219,36 @@ or local file times as substitutes. Publication still requires separate
 evidence and approval. No presidential staging, indicators or production
 promotion apply. Run `node --experimental-strip-types tests/api/nc-2026-senate.test.mjs`
 for synthetic, offline regressions.
+
+## North Carolina U.S. House: all 14 districts
+
+Use the same retained November 21 dashboard folder and November 24
+canvass files as the Senate review. The old staging summaries include
+statewide contests only. This reader starts from the **original** county
+submissions and the two State Board abstracts. It checks the same pinned
+certification action; the state House recount is not a U.S. House race.
+
+```text
+npm.cmd run review:nc:2026:house -- --workspace="<staging checkout>" --dashboard="<retained NC dashboard folder>" --roster="<review packet>/census-cd120.json"
+```
+
+The independent roster is the retained November 25 review packet's
+reduction of the [Census 120th Congress block equivalencies](https://www2.census.gov/programs-surveys/decennial/rdo/mapping-files/2027/120-congressional-district-befs/cd120.zip).
+The reader pins that file's SHA-256. In `NationalCD120.txt`, select
+`STATEFP=37` and group distinct five-digit county GEOIDs by two-digit
+`CDFP`. Check against the [2026 plan](https://www.ncsbe.gov/results-data/voting-maps-redistricting).
+This is a roster check only. Do not allocate votes from blocks or use a
+county centroid to infer a district.
+
+- Expect 115 parts across all 100 counties. Compare each district's exact
+  county set in both editions, not just the count. Keep the two District 02
+  write-in choices separate and require explicit zeroes. Check 327 county
+  choice rows and all 40 district choices, including voting methods.
+- Earlier totals sum submitted parts. Later totals must match the independent
+  by-contest view of the same canvass. The comparison includes only changes
+  within the same district, county and choice. Source row indexes are
+  zero-based; abstract pages are one-based. Editions need not be consecutive.
+- Keep the JSON report private. Passing does not authorize publication,
+  advisory calculations, or production writes. No audited retrieval times
+  are available for the canvass. Run the synthetic tests offline with
+  `node --experimental-strip-types tests/api/nc-2026-house.test.mjs`.

@@ -1,5 +1,14 @@
 # Precinct GIS Implementation Program
 
+### 2026-12-16 - North Carolina congressional county parts
+
+- The [offline House review](2026-general-releases.md#north-carolina-us-house-all-14-districts)
+  checks county membership against the 120th Congress roster, not the 2024
+  district layer. Nine counties span two districts; Guilford, Mecklenburg
+  and Wake span three. Preserve both identifiers on a county part.
+- The roster is not a precinct crosswalk or evidence of display-ready
+  boundaries. No geometry, precinct assignment or public layer changes here.
+
 ### 2026-12-14 - County readiness links by year
 
 - County coverage surfaces reuse the existing county detail check for each
