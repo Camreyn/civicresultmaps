@@ -1,0 +1,152 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import XLSX from "xlsx";
+
+export const contest = { id: "00100900", name: "UNITED STATES SENATOR" };
+export const choices = [
+  { id: "wess", number: "001", label: "Everett Wess", party: "D", sourceParty: "DEM" },
+  { id: "moore", number: "002", label: "Barry Moore", party: "R", sourceParty: "REP" },
+  { id: "senate-write-in", number: "003", label: "Write-In", party: "", sourceParty: "NON" },
+];
+export const canvassUrl = "https://www.sos.alabama.gov/sites/default/files/election-2026/2026StateCertificationofGeneralElectionResults-Canvassing.pdf";
+export const workbookUrl = "https://www2.alabamavotes.gov/electionNight/statewideResultsByContest.aspx?ecode=1001305";
+export const pins = {
+  "manifest.json": "79aa2623f85c700afe91e9437a1a896831cc597950bf59940e2a4bdac6601833",
+  "al-sos-election-export.xlsx": "da3aad1a6c447abeb9d114b96c111c277da7a57342c6d1ec93dc2da90b4ae69a",
+  "canvass.pdf": "d256dc456d30698722642dbfcaf6acf819528eb4bbd7d54982453bf850579c79",
+  "visual-expanded.tsv": "7e8814f06021d7ea7293502acdcb89584871ec9fb709f6050ebbc2b1a28f1cbe",
+  "normalized-four-v1.json": "355831582a83533e3890a50a1fd0de77eefb8e68416049a2ffc7219a1529a932",
+};
+
+export const digest = bytes => createHash("sha256").update(bytes).digest("hex");
+export async function retained(dir, file) {
+  assert(Object.hasOwn(pins, file), "Unreviewed Alabama input");
+  const bytes = await readFile(path.join(dir, file));
+  assert.equal(digest(bytes), pins[file], "Digest mismatch: " + file);
+  return bytes;
+}
+
+const headers = ["Election Code", "Election Title", "County Code", "County Name", "Contest Code",
+  "Contest Title", "Candidate Number", "Candidate Name", "Votes", "Party Code"];
+
+export async function countyRoster() {
+  const { features } = JSON.parse(await readFile(new URL("../../data/al-counties.geojson", import.meta.url)));
+  const roster = new Map(features.map(({ properties: p }) => [p.BASENAME, p.GEOID]));
+  assert.equal(features.length, 67);
+  assert.equal(roster.size, 67);
+  assert.equal(new Set(roster.values()).size, 67);
+  for (const id of roster.values()) assert.match(id, /^01\d{3}$/);
+  return roster;
+}
+
+export function workbookRows(bytes) {
+  const sheet = XLSX.read(bytes, { type: "buffer", sheets: "AllResults" }).Sheets.AllResults;
+  assert.equal(sheet?.["!ref"], "A1:J5614", "Unexpected results worksheet");
+  assert(!Object.values(sheet).some(cell => cell?.f), "Expected literal results only");
+  return XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: null, blankrows: true });
+}
+
+// The reviewed export numbers the three large counties first, then the
+// remaining counties alphabetically. These two-digit codes are NOT FIPS.
+export function parseUnofficial(rows, roster) {
+  assert.deepEqual(rows[0], headers, "Wrong results columns");
+  const first = ["Jefferson", "Mobile", "Montgomery"];
+  const codes = [...first, ...[...roster.keys()].filter(n => !first.includes(n)).sort()];
+  const units = new Map();
+  for (const [index, row] of rows.entries()) {
+    if (row[4] !== contest.id && row[5] !== contest.name) continue;
+    const [election, title, code, name, office, label, number, candidate, votes, party] = row;
+    assert(election === 1001305 && title === "2026 GENERAL ELECTION" &&
+      office === contest.id && label === contest.name, "Wrong election or office");
+    const id = roster.get(name);
+    assert(id && code === String(codes.indexOf(name) + 1).padStart(2, "0"), "County code/name mismatch");
+    const choice = choices.find(c => c.number === number && c.label === candidate && c.sourceParty === party);
+    assert(choice, "Unexpected Senate choice");
+    assert(Number.isSafeInteger(votes) && votes >= 0, "Missing or invalid workbook votes");
+    if (!units.has(id)) units.set(id, new Map());
+    const group = units.get(id);
+    assert(!group.has(choice.id), "Duplicate workbook choice");
+    group.set(choice.id, { votes, cell: "AllResults!I" + (index + 1) });
+  }
+  assert.equal(units.size, roster.size, "Incomplete workbook roster");
+  for (const group of units.values()) assert.equal(group.size, choices.length, "Missing workbook choice");
+  return units;
+}
+
+// This is a scan. Read the retained, independently checked transcription,
+// never coerce a blank in the original into a reported zero.
+export function parseSigned(text, roster) {
+  const [header, ...lines] = text.trimEnd().split(/\r?\n/);
+  assert.equal(header, "county\tjones\ttuberville\tgovernor-write-in\twess\tmoore\tsenate-write-in" +
+    "\tensler\twahl\tltg-write-in\tmclaughlin\trobertson\tag-write-in");
+  const names = [...roster.keys()].sort();
+  assert.equal(lines.length, names.length, "Incomplete canvass roster");
+  const units = new Map();
+  for (const [index, line] of lines.entries()) {
+    const fields = line.split("\t");
+    assert.equal(fields.length, 13, "Unexpected canvass column count");
+    const name = fields[0];
+    assert.equal(name, names[index], "Unexpected canvass county or page order");
+    const row = new Map();
+    for (const [i, choice] of choices.entries()) {
+      const raw = fields[4 + i];
+      const blank = name === "Bullock" && choice.id === "senate-write-in";
+      if (blank) assert.equal(raw, "-", "Expected unprinted Bullock write-in");
+      else assert.match(raw, /^(0|[1-9]\d*)$/, "Invalid canvass count or misplaced blank");
+      const votes = blank ? null : Number(raw);
+      assert(blank || Number.isSafeInteger(votes));
+      row.set(choice.id, { votes, page: index < 33 ? 7 : 8, transcriptionLine: index + 2 });
+    }
+    units.set(roster.get(name), row);
+  }
+  return units;
+}
+
+// The old four-office staging file encodes the single blank arithmetically.
+// Check its representation but never use that placeholder as a source count.
+export function checkStaging(artifact, signed, roster) {
+  assert(artifact.version === 1 && artifact.state === "AL" && artifact.electionDate === "2026-11-03" &&
+    artifact.authority === "Alabama State Canvassing Board" && artifact.status === "signed_state_canvass" &&
+    artifact.edition === "Nov. 23, 2026 certified state canvass", "Wrong Alabama canvass edition");
+  const matches = artifact.contests.filter(c => c.id === "us-senate" || c.label === "U.S. Senate");
+  assert.equal(matches.length, 1, "Expected one Senate contest");
+  const [race] = matches;
+  assert(race.id === "us-senate" && race.label === "U.S. Senate", "Wrong contest");
+  const source = artifact.sources.filter(s => s.url === canvassUrl + "#page=7");
+  assert.equal(source.length, 1);
+  assert.equal(source[0].sha256, pins["canvass.pdf"]);
+  assert.deepEqual(race.sources, [source[0].file]);
+  assert.deepEqual(race.candidates.map(c => c.id).sort(), choices.map(c => c.id).sort());
+  const totals = new Map();
+  for (const c of race.candidates) {
+    const choice = choices.find(item => item.id === c.id);
+    assert.equal(c.name, choice.id === "senate-write-in" ? "Write-in" : choice.label);
+    assert.equal(c.party, choice.party);
+    const printed = [...signed.values()].map(row => row.get(c.id).votes).filter(n => n !== null);
+    const total = printed.reduce((sum, n) => sum + n, 0);
+    assert.equal(total, c.votes, "Signed column total mismatch: " + c.name);
+    totals.set(c.id, c.votes);
+  }
+  const seen = new Set();
+  for (const county of race.counties) {
+    assert.equal(roster.get(county.name), county.geoid, "Staged county mismatch");
+    assert(!seen.has(county.geoid), "Duplicate staged county");
+    seen.add(county.geoid);
+    const values = race.candidates.map(c => signed.get(county.geoid).get(c.id).votes);
+    assert.deepEqual(county.votes, values.map(n => n ?? 0), "Staging mismatch: " + county.name);
+    assert.equal(county.total, values.filter(n => n !== null).reduce((sum, n) => sum + n, 0));
+  }
+  assert.equal(seen.size, roster.size, "Incomplete staged counties");
+  assert.equal([...totals.values()].reduce((sum, n) => sum + n, 0), race.total);
+  return totals;
+}
+
+// Separate control from the bold Total row on physical page 7, read
+// independently of the county grid in Wess, Moore, write-in order.
+export function verifyPrintedTotals(controls) {
+  const printed = choices.map(c => controls.get(c.id)).join("|");
+  assert.equal(digest(printed), "596a2eeac9134445692bbeddf544ef842e1ee3d4b1b7ddf94006d7426f27a5cf",
+    "Statewide choices disagree with the signed Total row");
+}

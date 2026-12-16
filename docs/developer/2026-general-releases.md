@@ -172,6 +172,43 @@ npm.cmd run review:va:2026:arlington -- --workspace="<audited workspace>" --repl
   review. No automatic certification, public release or 2024 import.
   CI uses synthetic fixtures; it does not contact Virginia.
 
+## Alabama U.S. Senate: county workbook to signed canvass
+
+This offline review covers only the November 3, 2026 general election,
+contest `00100900` (United States Senator), across all 67 counties.
+
+```text
+npm.cmd run review:al:2026:senate -- --workspace="<staging checkout>" --batch="<retained November 5 batch 2 directory>"
+```
+
+- The earlier inputs are `manifest.json` and `al-sos-election-export.xlsx`
+  in that batch. The [Secretary of State](https://www.sos.alabama.gov/newsroom/secretary-state-wes-allen-announces-unofficial-general-election-results-are-available)
+  identifies the [export](https://www2.alabamavotes.gov/electionNight/statewideResultsByContest.aspx?ecode=1001305)
+  as unofficial. November 5 is a local file observation, not an audited
+  retrieval or publication time. The reader uses literal `AllResults` vote
+  cells. Preserve leading zeros; county codes are not FIPS. Match exact
+  names to `data/al-counties.geojson` after checking code/name pairs.
+- Keep the [signed packet](https://www.sos.alabama.gov/sites/default/files/election-2026/2026StateCertificationofGeneralElectionResults-Canvassing.pdf)
+  as `canvass.pdf` with `visual-expanded.tsv` and `normalized-four-v1.json`
+  in `<workspace>/.etl/al-2026-signed/`. Physical pages 7–8 contain the
+  Senate table beside the Attorney General race. The signature is on
+  physical page 211, dated November 23. See the [state election index](https://www.sos.alabama.gov/alabama-votes/voter/election-information/2026).
+  This scan requires a reviewed transcription. The command checks the
+  original and derivative hashes, the independent Senate grid digest,
+  county identities, choice columns, staged rows and statewide controls.
+  A different edition requires another visual review.
+- The signed Bullock write-in cell is unprinted. The earlier workbook has
+  an explicit zero. The legacy staging zero is an arithmetic placeholder
+  only. Preserve the signed value and delta as null in `unprinted`; compare
+  the other 200 cells, including both Bullock candidates. Statewide change
+  compares statewide choice totals, not a sum of county changes or ballots.
+- Keep the JSON report private. The two observations need not be consecutive
+  or corrections. Exit 0 means the scoped review passed with the documented
+  blank. It does not create a complete county snapshot or approve publication.
+  No presidential indicators, database or promotion steps apply.
+  Run `node --experimental-strip-types tests/api/al-2026-senate.test.mjs`
+  for synthetic, offline regression tests.
+
 ## North Carolina Senate: county submissions to state canvass
 
 Run the offline review from a product checkout after installing the locked
