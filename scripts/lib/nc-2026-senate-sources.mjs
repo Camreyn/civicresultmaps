@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { PDFParse } from "pdf-parse";
+import { readRow, submissionVector } from "./nc-2026-common.mjs";
 
 // Reviewed identities, not a ranking or a position in either file.
 export const choices = [
@@ -8,34 +8,6 @@ export const choices = [
   { id: "3", name: "Roy Cooper", party: "DEM" },
   { id: "4", name: "Shannon W. Bray", party: "LIB" },
 ];
-export const columns = ["total", "electionDay", "earlyVoting", "absenteeByMail", "provisional"];
-
-export function checkVector(values) {
-  assert(values.length === columns.length && values.every(n => Number.isSafeInteger(n) && n >= 0),
-    "Missing or invalid vote count");
-  assert.equal(values[0], values.slice(1).reduce((a, b) => a + b, 0), "Voting methods disagree");
-  return values;
-}
-
-// pdf-parse reads the five numeric cells right-to-left in BOTH pinned
-// abstracts. The county file prints the name first; the contest file last.
-function readRow(line, statewide) {
-  const cells = line.split("\t");
-  if (statewide) cells.unshift(cells.pop());
-  else {
-    const split = cells[0].lastIndexOf(" ");
-    cells.splice(0, 1, cells[0].slice(0, split), cells[0].slice(split + 1));
-  }
-  const name = cells.shift();
-  const party = cells.pop();
-  const choice = choices.find(c => c.name === name && c.party === party);
-  assert(choice, "Unexpected Senate candidate or party: " + name);
-  const values = cells.reverse().map(cell => {
-    assert.match(cell, /^(?:0|[1-9]\d{0,2}(?:,\d{3})*)$/, "Invalid printed count");
-    return Number(cell.replaceAll(",", ""));
-  });
-  return [choice.id, checkVector(values)];
-}
 
 export function parseAbstract(pages, kind) {
   const statewide = kind === "Contest";
@@ -60,24 +32,16 @@ export function parseAbstract(pages, kind) {
         continue;
       }
       const data = !start ? line : statewide ? line.slice(0, -"\tUS SENATE".length) : line.split(" US SENATE ")[1];
-      const [id, values] = readRow(data, statewide);
+      const { name, party, values } = readRow(data, statewide);
+      const choice = choices.find(c => c.name === name && c.party === party);
+      assert(choice, "Unexpected Senate candidate or party: " + name);
+      const { id } = choice;
       assert(!rows.has(id), "Duplicate Senate row: " + key);
       rows.set(id, { values, page: num });
     }
   }
   for (const rows of results.values()) assert.equal(rows.size, choices.length, "Missing Senate choice");
   return results;
-}
-
-export async function readAbstract(bytes, kind) {
-  const pdf = new PDFParse({ data: bytes });
-  try {
-    const { pages } = await pdf.getText();
-    assert.equal(pages.length, kind === "County" ? 105 : 18, "Unexpected page count");
-    return parseAbstract(pages, kind);
-  } finally {
-    await pdf.destroy();
-  }
 }
 
 export function parseSubmission(rows, county) {
@@ -90,11 +54,7 @@ export function parseSubmission(rows, county) {
       row.prt === county.ptl && row.ptl === county.ptl, "Unexpected Senate submission: " + county.cnm);
     const choice = choices.find(c => c.name === row.bnm && c.party === row.pty);
     assert(choice && !result.has(choice.id), "Unexpected or duplicate Senate choice");
-    const counts = [row.vct, row.evc, row.ovc, row.avc, row.pvc].map(cell => {
-      assert.match(cell, /^(0|[1-9]\d*)$/, "Invalid submission count");
-      return Number(cell);
-    });
-    result.set(choice.id, { values: checkVector(counts), row: index });
+    result.set(choice.id, { values: submissionVector(row), row: index });
   }
   assert.equal(result.size, choices.length, "Missing Senate choice");
   return result;
