@@ -171,3 +171,51 @@ npm.cmd run review:va:2026:arlington -- --workspace="<audited workspace>" --repl
   additional rounds, new source shapes or a lower tally require separate
   review. No automatic certification, public release or 2024 import.
   CI uses synthetic fixtures; it does not contact Virginia.
+
+## North Carolina Senate: county submissions to state canvass
+
+Run the offline review from a product checkout after installing the locked
+dependencies. Keep the output private; it includes vote changes and source
+locations. This command does not fetch files, write to a database, or append
+to the public release catalog.
+
+```text
+npm.cmd run review:nc:2026:senate -- --workspace="<staging checkout>" --dashboard="<retained NC dashboard folder>"
+```
+
+The reader is specific to November 3, 2026, U.S. Senate (office `1383`),
+and all 100 counties. It verifies the SHA-256 of each input before parsing.
+Do not refresh the dashboard in place or substitute the current download.
+
+- **November 21, unofficial statewide.** Supply the directory containing
+  `retrieval.json`, [county.txt](https://er.ncsbe.gov/enr/20261103/data/county.txt)
+  and the 100 `results_<cid>.txt` files identified by that manifest.
+  The state header, not the individual county labels, gives the statewide
+  status. This edition's statewide counts sum the county submissions.
+  Dashboard IDs are not GEOIDs. Join by the exact uppercased county name
+  against Census county properties in `data/nc-counties.geojson` and
+  check the source URL on every staged row. No precinct data are required.
+- **November 24, state-certified.** Under `<workspace>/.etl/nc-2026-certified/`
+  retain [County.pdf](https://s3.amazonaws.com/dl.ncsbe.gov/State_Board_Meeting_Docs/2026-11-24/Canvass/State_Composite_Abstract_Report-County-redacted_NCH62_DA21_w.pdf),
+  [Contest.pdf](https://s3.amazonaws.com/dl.ncsbe.gov/State_Board_Meeting_Docs/2026-11-24/Canvass/State_Composite_Abstract_Report-Contest-redacted_NCH62_DA21_w.pdf)
+  and [certification-press.html](https://www.ncsbe.gov/news/press-releases/2026/11/24/state-board-unanimously-certifies-midterm-elections).
+  The State Board's vote covered the Senate race. The two recount
+  exceptions were N.C. House District 62 and District Attorney District 21.
+  The PDFs are two views of the same canvass, not two revisions.
+- **Private comparison inputs.** The retained staging outputs are
+  `.etl/nc-2026-edition/normalized-v1.json` and
+  `.etl/nc-2026-certified/normalized-certified-v1.json`. The
+  [reader](../../scripts/lib/nc-2026-senate-sources.mjs) independently
+  reads the original results. Check all four choices per county, each total
+  against its four voting methods and the canvassed county sums against
+  the statewide abstract by candidate and method. Choice sums are not
+  ballots cast. Changes identify a zero-based submission row and a
+  one-based page in the county abstract. These observations need not be
+  consecutive; a difference alone is not a correction.
+
+A failed check stops the command. Exit 0 verifies this comparison only.
+The canvass files lack audited retrieval timestamps. Do not use their dates
+or local file times as substitutes. Publication still requires separate
+evidence and approval. No presidential staging, indicators or production
+promotion apply. Run `node --experimental-strip-types tests/api/nc-2026-senate.test.mjs`
+for synthetic, offline regressions.
