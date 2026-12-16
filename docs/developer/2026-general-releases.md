@@ -172,6 +172,29 @@ npm.cmd run review:va:2026:arlington -- --workspace="<audited workspace>" --repl
   review. No automatic certification, public release or 2024 import.
   CI uses synthetic fixtures; it does not contact Virginia.
 
+## Alabama Governor: county workbook to signed canvass
+
+For the November 3, 2026 general election, run the private review with
+the same retained Alabama batch and signed packet described below:
+
+```text
+npm.cmd run review:al:2026:governor -- --workspace="<staging checkout>" --batch="<retained November 5 batch 2 directory>"
+```
+
+- Select contest `00100880` and title `GOVERNOR` together. The workbook is
+  unofficial. The [signed Governor table](https://www.sos.alabama.gov/sites/default/files/election-2026/2026StateCertificationofGeneralElectionResults-Canvassing.pdf#page=5)
+  is on physical pages 5–6, beside Lieutenant Governor; certification is on
+  physical page 211. Check the three Governor columns against the independent
+  transcription digest and the printed statewide Total row on page 5.
+- Both editions must reconcile all 67 counties and all 201 choice counts
+  (Doug Jones, Tommy Tuberville, write-in). The Senate exception below
+  does not apply. Keep offsetting changes even when county totals agree.
+- The JSON report is private and compares votes, not ballots. Neither the
+  local file date nor the certification date establishes a publication time.
+  Passing this review does not publish data or authorize promotion.
+  Run `node --experimental-strip-types tests/api/al-2026-governor.test.mjs`
+  for synthetic, offline regressions.
+
 ## Alabama U.S. Senate: county workbook to signed canvass
 
 This offline review covers only the November 3, 2026 general election,

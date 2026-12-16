@@ -3,10 +3,11 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { checkStaging, choices, countyRoster, parseSigned, parseUnofficial, pins, retained, verifyPrintedTotals }
-  from "../../scripts/lib/al-2026-senate-sources.mjs";
+import { checkStaging, senate, countyRoster, parseSigned, parseUnofficial, pins, retained, verifyPrintedTotals }
+  from "../../scripts/lib/al-2026-statewide-sources.mjs";
 import { compareSenate } from "../../scripts/review-al-2026-senate.mjs";
 
+const { choices } = senate;
 const columns = ["Election Code", "Election Title", "County Code", "County Name", "Contest Code",
   "Contest Title", "Candidate Number", "Candidate Name", "Votes", "Party Code"];
 
@@ -62,9 +63,9 @@ async function fixture() {
 
 test("all 67 county identities reconcile; preserve a blank and changes even with a zero statewide delta", async () => {
   const { roster, sheet, lines, staged } = await fixture();
-  const earlier = parseUnofficial(sheet, roster);
-  const signed = parseSigned(lines.join("\r\n"), roster);
-  const report = compareSenate(earlier, signed, roster, checkStaging(staged, signed, roster));
+  const earlier = parseUnofficial(senate, sheet, roster);
+  const signed = parseSigned(senate, lines.join("\r\n"), roster);
+  const report = compareSenate(earlier, signed, roster, checkStaging(senate, staged, signed, roster));
   assert.equal(report.comparableCells, 200);
   assert.equal(report.voteDelta, 0);
   assert.equal(report.changedCounties, 1);
@@ -79,9 +80,9 @@ test("all 67 county identities reconcile; preserve a blank and changes even with
 
 test("internal agreement alone cannot replace the signed statewide controls", async () => {
   const { roster, lines, staged } = await fixture();
-  const signed = parseSigned(lines.join("\n"), roster);
-  const synthetic = checkStaging(staged, signed, roster);
-  assert.throws(() => verifyPrintedTotals(synthetic), /signed Total row/);
+  const signed = parseSigned(senate, lines.join("\n"), roster);
+  const synthetic = checkStaging(senate, staged, signed, roster);
+  assert.throws(() => verifyPrintedTotals(senate, synthetic), /signed Total row/);
 });
 
 test("reject swapped county codes, wrong contest, omitted zero, nonliteral counts and duplicate choices", async () => {
@@ -90,10 +91,10 @@ test("reject swapped county codes, wrong contest, omitted zero, nonliteral count
     [6, "002"], [7, "Barry Moore"], [8, null], [8, "0"], [8, -1], [8, 0.5], [9, "REP"]]) {
     const bad = structuredClone(sheet);
     bad[2][column] = invalid;
-    assert.throws(() => parseUnofficial(bad, roster));
+    assert.throws(() => parseUnofficial(senate, bad, roster));
   }
-  assert.throws(() => parseUnofficial([...sheet, sheet[2]], roster), /Duplicate/);
-  assert.throws(() => parseUnofficial(sheet.filter((_, i) => i !== 2), roster), /Missing workbook choice/);
+  assert.throws(() => parseUnofficial(senate, [...sheet, sheet[2]], roster), /Duplicate/);
+  assert.throws(() => parseUnofficial(senate, sheet.filter((_, i) => i !== 2), roster), /Missing workbook choice/);
 });
 
 test("a blank is allowed only in Bullock's signed Senate write-in, never silently filled", async () => {
@@ -104,14 +105,14 @@ test("a blank is allowed only in Bullock's signed Senate write-in, never silentl
     const cells = copy[line].split("\t");
     cells[column] = bad;
     copy[line] = cells.join("\t");
-    assert.throws(() => parseSigned(copy.join("\n"), roster));
+    assert.throws(() => parseSigned(senate, copy.join("\n"), roster));
   }
-  assert.throws(() => parseSigned(lines.slice(0, -1).join("\n"), roster), /Incomplete/);
+  assert.throws(() => parseSigned(senate, lines.slice(0, -1).join("\n"), roster), /Incomplete/);
 });
 
 test("stage replay verifies source binding, all choices and county figures, not only statewide sums", async () => {
   const { roster, lines, staged } = await fixture();
-  const signed = parseSigned(lines.join("\n"), roster);
+  const signed = parseSigned(senate, lines.join("\n"), roster);
   for (const change of [
     a => { a.status = "unofficial"; },
     a => { a.sources[0].url = "other"; },
@@ -123,6 +124,6 @@ test("stage replay verifies source binding, all choices and county figures, not 
   ]) {
     const copy = structuredClone(staged);
     change(copy);
-    assert.throws(() => checkStaging(copy, signed, roster));
+    assert.throws(() => checkStaging(senate, copy, signed, roster));
   }
 });

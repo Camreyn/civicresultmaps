@@ -4,12 +4,28 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import XLSX from "xlsx";
 
-export const contest = { id: "00100900", name: "UNITED STATES SENATOR" };
-export const choices = [
-  { id: "wess", number: "001", label: "Everett Wess", party: "D", sourceParty: "DEM" },
-  { id: "moore", number: "002", label: "Barry Moore", party: "R", sourceParty: "REP" },
-  { id: "senate-write-in", number: "003", label: "Write-In", party: "", sourceParty: "NON" },
-];
+export const governor = {
+  id: "00100880", name: "GOVERNOR", slug: "governor", label: "Governor", firstPage: 5,
+  choices: [
+    { id: "jones", number: "001", label: "Doug Jones", party: "D", sourceParty: "DEM" },
+    { id: "tuberville", number: "002", label: "Tommy Tuberville", party: "R", sourceParty: "REP" },
+    { id: "governor-write-in", number: "003", label: "Write-In", party: "", sourceParty: "NON" },
+  ],
+  gridSha256: "40114d5d4b52031941233b8c63e800928ceed186d5da81e3c96bbfcc0495652e",
+  totalsSha256: "ab3dd531f6f4e1f2c6f8b195d462997f2c24145e4a3b2a5b4fbc8bc2724a2083",
+};
+
+export const senate = {
+  id: "00100900", name: "UNITED STATES SENATOR", slug: "us-senate", label: "U.S. Senate", firstPage: 7,
+  choices: [
+    { id: "wess", number: "001", label: "Everett Wess", party: "D", sourceParty: "DEM" },
+    { id: "moore", number: "002", label: "Barry Moore", party: "R", sourceParty: "REP" },
+    { id: "senate-write-in", number: "003", label: "Write-In", party: "", sourceParty: "NON" },
+  ],
+  gridSha256: "ad9cd83792f00a91e0f3060ae29225be1b36de81e66eb717e79874891b2941c2",
+  totalsSha256: "596a2eeac9134445692bbeddf544ef842e1ee3d4b1b7ddf94006d7426f27a5cf",
+};
+
 export const canvassUrl = "https://www.sos.alabama.gov/sites/default/files/election-2026/2026StateCertificationofGeneralElectionResults-Canvassing.pdf";
 export const workbookUrl = "https://www2.alabamavotes.gov/electionNight/statewideResultsByContest.aspx?ecode=1001305";
 export const pins = {
@@ -50,7 +66,8 @@ export function workbookRows(bytes) {
 
 // The reviewed export numbers the three large counties first, then the
 // remaining counties alphabetically. These two-digit codes are NOT FIPS.
-export function parseUnofficial(rows, roster) {
+export function parseUnofficial(contest, rows, roster) {
+  const { choices } = contest;
   assert.deepEqual(rows[0], headers, "Wrong results columns");
   const first = ["Jefferson", "Mobile", "Montgomery"];
   const codes = [...first, ...[...roster.keys()].filter(n => !first.includes(n)).sort()];
@@ -63,7 +80,7 @@ export function parseUnofficial(rows, roster) {
     const id = roster.get(name);
     assert(id && code === String(codes.indexOf(name) + 1).padStart(2, "0"), "County code/name mismatch");
     const choice = choices.find(c => c.number === number && c.label === candidate && c.sourceParty === party);
-    assert(choice, "Unexpected Senate choice");
+    assert(choice, "Unexpected " + contest.label + " choice");
     assert(Number.isSafeInteger(votes) && votes >= 0, "Missing or invalid workbook votes");
     if (!units.has(id)) units.set(id, new Map());
     const group = units.get(id);
@@ -77,10 +94,11 @@ export function parseUnofficial(rows, roster) {
 
 // This is a scan. Read the retained, independently checked transcription,
 // never coerce a blank in the original into a reported zero.
-export function parseSigned(text, roster) {
+export function parseSigned(contest, text, roster) {
   const [header, ...lines] = text.trimEnd().split(/\r?\n/);
   assert.equal(header, "county\tjones\ttuberville\tgovernor-write-in\twess\tmoore\tsenate-write-in" +
     "\tensler\twahl\tltg-write-in\tmclaughlin\trobertson\tag-write-in");
+  const columns = header.split("\t");
   const names = [...roster.keys()].sort();
   assert.equal(lines.length, names.length, "Incomplete canvass roster");
   const units = new Map();
@@ -90,31 +108,32 @@ export function parseSigned(text, roster) {
     const name = fields[0];
     assert.equal(name, names[index], "Unexpected canvass county or page order");
     const row = new Map();
-    for (const [i, choice] of choices.entries()) {
-      const raw = fields[4 + i];
-      const blank = name === "Bullock" && choice.id === "senate-write-in";
+    for (const choice of contest.choices) {
+      const raw = fields[columns.indexOf(choice.id)];
+      const blank = contest === senate && name === "Bullock" && choice.id === "senate-write-in";
       if (blank) assert.equal(raw, "-", "Expected unprinted Bullock write-in");
       else assert.match(raw, /^(0|[1-9]\d*)$/, "Invalid canvass count or misplaced blank");
       const votes = blank ? null : Number(raw);
       assert(blank || Number.isSafeInteger(votes));
-      row.set(choice.id, { votes, page: index < 33 ? 7 : 8, transcriptionLine: index + 2 });
+      row.set(choice.id, { votes, page: contest.firstPage + (index < 33 ? 0 : 1), transcriptionLine: index + 2 });
     }
     units.set(roster.get(name), row);
   }
   return units;
 }
 
-// The old four-office staging file encodes the single blank arithmetically.
+// The old four-office staging file encodes the Senate blank arithmetically.
 // Check its representation but never use that placeholder as a source count.
-export function checkStaging(artifact, signed, roster) {
+export function checkStaging(contest, artifact, signed, roster) {
+  const { choices } = contest;
   assert(artifact.version === 1 && artifact.state === "AL" && artifact.electionDate === "2026-11-03" &&
     artifact.authority === "Alabama State Canvassing Board" && artifact.status === "signed_state_canvass" &&
     artifact.edition === "Nov. 23, 2026 certified state canvass", "Wrong Alabama canvass edition");
-  const matches = artifact.contests.filter(c => c.id === "us-senate" || c.label === "U.S. Senate");
-  assert.equal(matches.length, 1, "Expected one Senate contest");
+  const matches = artifact.contests.filter(c => c.id === contest.slug || c.label === contest.label);
+  assert.equal(matches.length, 1, "Expected one " + contest.label + " contest");
   const [race] = matches;
-  assert(race.id === "us-senate" && race.label === "U.S. Senate", "Wrong contest");
-  const source = artifact.sources.filter(s => s.url === canvassUrl + "#page=7");
+  assert(race.id === contest.slug && race.label === contest.label, "Wrong contest");
+  const source = artifact.sources.filter(s => s.url === canvassUrl + "#page=" + contest.firstPage);
   assert.equal(source.length, 1);
   assert.equal(source[0].sha256, pins["canvass.pdf"]);
   assert.deepEqual(race.sources, [source[0].file]);
@@ -122,7 +141,7 @@ export function checkStaging(artifact, signed, roster) {
   const totals = new Map();
   for (const c of race.candidates) {
     const choice = choices.find(item => item.id === c.id);
-    assert.equal(c.name, choice.id === "senate-write-in" ? "Write-in" : choice.label);
+    assert.equal(c.name, choice.label === "Write-In" ? "Write-in" : choice.label);
     assert.equal(c.party, choice.party);
     const printed = [...signed.values()].map(row => row.get(c.id).votes).filter(n => n !== null);
     const total = printed.reduce((sum, n) => sum + n, 0);
@@ -143,10 +162,10 @@ export function checkStaging(artifact, signed, roster) {
   return totals;
 }
 
-// Separate control from the bold Total row on physical page 7, read
-// independently of the county grid in Wess, Moore, write-in order.
-export function verifyPrintedTotals(controls) {
-  const printed = choices.map(c => controls.get(c.id)).join("|");
-  assert.equal(digest(printed), "596a2eeac9134445692bbeddf544ef842e1ee3d4b1b7ddf94006d7426f27a5cf",
+// The bold Total row on the first physical page of each table was read
+// independently of the county grid, in printed choice order.
+export function verifyPrintedTotals(contest, controls) {
+  const printed = contest.choices.map(c => controls.get(c.id)).join("|");
+  assert.equal(digest(printed), contest.totalsSha256,
     "Statewide choices disagree with the signed Total row");
 }
