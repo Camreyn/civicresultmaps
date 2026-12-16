@@ -129,3 +129,45 @@ real data, use `node --experimental-strip-types tests/api/va-2026-senate.test.mj
   approval before any separate release review. The legacy presidential
   indicator model is not applicable; do not pass these artifacts to native
   staging, promotion, advisory or presidential workflows.
+
+## Arlington County Board: supplemental ranked-choice review
+
+Use the most recent audited Virginia export with the **same** publication as
+the [Arlington results page](https://enr.elections.virginia.gov/results/public/arlington-county/elections/2026-November-General).
+This checks the single seat in [Arlington’s November 3 election](https://vote.arlingtonva.gov/Elections).
+The export marks `cc381` as ranked choice but has a null rounds field. Option
+totals alone do not establish the round or identify an elected candidate.
+
+From a product checkout with Playwright Chromium installed, use the two run
+IDs for **one** revision, in retrieval, normalization order:
+
+```text
+npm.cmd run review:va:2026:arlington -- --workspace="<audited workspace>" --capture <retrieve-id> <normalize-id>
+npm.cmd run review:va:2026:arlington -- --workspace="<audited workspace>" --replay=<evidenceSha256> <retrieve-id> <normalize-id>
+```
+
+- Capture reads Virginia ENR's state and county metadata, rendered Round 1
+  table and the state Election Winners CSV. It checks the live media export's
+  SHA-256 against the retained bytes, requires stable publication metadata
+  before and after, and saves the supporting texts and displayed table in
+  `.etl/midterms/2026/va/va-2026-november-enr/reviews/arlington/<evidenceSha256>.json`.
+  Keep the printed report and digest privately. Replay is offline and checks
+  the exact evidence, source, parser and normalization artifacts again.
+- The Arlington rows remain distinct from ordinary contests. The review
+  requires all four labeled choices, including write-ins, and checks each
+  option against its five voting methods and the displayed votes. The
+  reported winner must match a named choice by source ID and label.
+  The combined check matches every aggregate/locality option once by source
+  pointer, ID and count; it does not add statewide and locality votes.
+- Under [1VAC20-100-10](https://law.lis.virginia.gov/admincode/title1/agency20/chapter100/section10/)
+  and [1VAC20-100-50 A](https://law.lis.virginia.gov/admincode/title1/agency20/chapter100/section50/),
+  a single seat can be settled at the first-choice tally. Countywide ballots
+  bound ballots cast for the office from above, so require the reported
+  winner to reach at least `floor(county ballots / 2) + 1`. This is a
+  sufficient check, not the actual office threshold. Never substitute the
+  choice sum for ballots or infer transfers, inactive ballots or undervotes.
+- Exit 0 means **only this supplemental check** reconciled. The original
+  whole-file audit and Senate command keep their original status. Failure,
+  additional rounds, new source shapes or a lower tally require separate
+  review. No automatic certification, public release or 2024 import.
+  CI uses synthetic fixtures; it does not contact Virginia.
