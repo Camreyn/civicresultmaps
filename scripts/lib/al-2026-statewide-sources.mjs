@@ -6,6 +6,7 @@ import XLSX from "xlsx";
 
 export const governor = {
   id: "00100880", name: "GOVERNOR", slug: "governor", label: "Governor", firstPage: 5,
+  parser: "al-2026-governor-v1",
   choices: [
     { id: "jones", number: "001", label: "Doug Jones", party: "D", sourceParty: "DEM" },
     { id: "tuberville", number: "002", label: "Tommy Tuberville", party: "R", sourceParty: "REP" },
@@ -15,8 +16,21 @@ export const governor = {
   totalsSha256: "ab3dd531f6f4e1f2c6f8b195d462997f2c24145e4a3b2a5b4fbc8bc2724a2083",
 };
 
+export const lieutenantGovernor = {
+  id: "00100890", name: "LIEUTENANT GOVERNOR", slug: "lieutenant-governor",
+  label: "Lieutenant Governor", firstPage: 5, parser: "al-2026-lieutenant-governor-v1",
+  choices: [
+    { id: "ensler", number: "001", label: "Phillip Ensler", party: "D", sourceParty: "DEM" },
+    { id: "wahl", number: "002", label: "John Wahl", party: "R", sourceParty: "REP" },
+    { id: "ltg-write-in", number: "003", label: "Write-In", party: "", sourceParty: "NON" },
+  ],
+  gridSha256: "7205f46cecf379dff52f1742ad5bb717d3b6f935735bdf67f21276c71f1eed5c",
+  totalsSha256: "66bcd1a091d2d3d77b5033c15d6e5257899acf41b1cb0ffdb66a14e7bced54fd",
+};
+
 export const senate = {
   id: "00100900", name: "UNITED STATES SENATOR", slug: "us-senate", label: "U.S. Senate", firstPage: 7,
+  parser: "al-2026-senate-v1",
   choices: [
     { id: "wess", number: "001", label: "Everett Wess", party: "D", sourceParty: "DEM" },
     { id: "moore", number: "002", label: "Barry Moore", party: "R", sourceParty: "REP" },

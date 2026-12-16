@@ -172,6 +172,29 @@ npm.cmd run review:va:2026:arlington -- --workspace="<audited workspace>" --repl
   review. No automatic certification, public release or 2024 import.
   CI uses synthetic fixtures; it does not contact Virginia.
 
+## Alabama Lieutenant Governor: county workbook to signed canvass
+
+Run this private November 3, 2026 general election comparison with the
+retained Alabama files described in the U.S. Senate section below:
+
+```text
+npm.cmd run review:al:2026:lieutenant-governor -- --workspace="<staging checkout>" --batch="<retained November 5 batch 2 directory>"
+```
+
+- Match both `00100890` and `LIEUTENANT GOVERNOR` in the unofficial
+  workbook. The [signed canvass](https://www.sos.alabama.gov/sites/default/files/election-2026/2026StateCertificationofGeneralElectionResults-Canvassing.pdf#page=5)
+  places this contest to the right of Governor on physical pages 5–6.
+  Verify Phillip Ensler, John Wahl and write-ins against their own
+  transcription digest and printed statewide totals on page 5. The signed
+  certification is on physical page 211.
+- Require three explicit counts for each of 67 counties in both editions.
+  No blank exception applies. Preserve county changes even when statewide
+  choice totals agree. These are votes, not ballots.
+- The command only prints a private comparison. It neither establishes
+  publication times nor adds a public release. Run
+  `node --experimental-strip-types tests/api/al-2026-lieutenant-governor.test.mjs`
+  for the synthetic regression tests.
+
 ## Alabama Governor: county workbook to signed canvass
 
 For the November 3, 2026 general election, run the private review with

@@ -75,8 +75,8 @@ export async function reviewStatewide(contest, workspace, batch) {
     entry.authority === "Alabama Secretary of State", "Wrong general-election source");
   const earlier = parseUnofficial(contest, workbookRows(await retained(batch, entry.file)), roster);
 
-  // Physical pp. 5–6 (Governor), 7–8 (Senate) and signature p. 211 of this exact scanned edition
-  // were reviewed manually. A new file requires a fresh visual review.
+  // Physical pp. 5–6 (Governor and Lieutenant Governor), 7–8 (Senate) and
+  // signature p. 211 were reviewed manually. A new edition needs a fresh review.
   await retained(dir, "canvass.pdf");
   const signed = parseSigned(contest, (await retained(dir, "visual-expanded.tsv")).toString("utf8"), roster);
   const cells = [...signed.values()].map(row => choices.map(c => row.get(c.id).votes ?? "-").join(" "));
@@ -90,7 +90,7 @@ export async function reviewStatewide(contest, workspace, batch) {
     event: midtermEvent.id, state: "AL", contestId: contest.id, contestName: contest.name,
     reportingGrain: "county", publicationEligible: false,
     reviewStatus: comparison.unprinted.length ? "reconciled_with_unprinted_cell" : "reconciled",
-    parser: contest === senate ? "al-2026-senate-v1" : "al-2026-governor-v1",
+    parser: contest.parser,
     parserSha256: digest(await readFile(new URL("./al-2026-statewide-sources.mjs", import.meta.url))),
     ...comparison,
     prior: {
