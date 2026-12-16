@@ -172,6 +172,31 @@ npm.cmd run review:va:2026:arlington -- --workspace="<audited workspace>" --repl
   review. No automatic certification, public release or 2024 import.
   CI uses synthetic fixtures; it does not contact Virginia.
 
+## Alabama Attorney General: county workbook to signed canvass
+
+For the November 3, 2026 general election, use the retained Alabama files
+described in the U.S. Senate section below:
+
+```text
+npm.cmd run review:al:2026:attorney-general -- --workspace="<staging checkout>" --batch="<retained November 5 batch 2 directory>"
+```
+
+- Select both `00101200` and `ATTORNEY GENERAL` in the unofficial workbook.
+  The [signed canvass](https://www.sos.alabama.gov/sites/default/files/election-2026/2026StateCertificationofGeneralElectionResults-Canvassing.pdf#page=7)
+  lists Jeff McLaughlin, Katherine Robertson and write-ins to the right
+  of U.S. Senate on physical pages 7–8. Certification is on page 211.
+- Check all 67 counties. The workbook shows zero write-ins in Sumter,
+  but the signed table leaves that cell unprinted on page 8. Preserve
+  the signed value and change as null. The legacy staging zero is only
+  a placeholder. Compare the other 200 entries, including both Sumter
+  candidates and Bullock's printed Attorney General write-in.
+- Use the independently checked statewide choice totals on page 7 for
+  statewide change, not the sum of county changes. These are votes,
+  not ballots. The private report does not create a complete county
+  snapshot, establish publication times or authorize a release.
+  Run `node --experimental-strip-types tests/api/al-2026-attorney-general.test.mjs`
+  for synthetic regressions.
+
 ## Alabama Lieutenant Governor: county workbook to signed canvass
 
 Run this private November 3, 2026 general election comparison with the

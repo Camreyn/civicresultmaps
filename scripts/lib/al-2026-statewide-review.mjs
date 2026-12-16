@@ -5,8 +5,8 @@ import { parseArgs } from "node:util";
 import { midtermEvent } from "../../src/lib/midterm-releases.ts";
 import { contestCounts, reconcileSnapshot } from "../../src/lib/midterm-results.ts";
 import {
-  canvassUrl, checkStaging, countyRoster, digest, parseSigned,
-  parseUnofficial, pins, retained, senate, verifyPrintedTotals, workbookRows, workbookUrl,
+  canvassUrl, checkStaging, countyRoster, digest, isUnprinted, parseSigned,
+  parseUnofficial, pins, retained, verifyPrintedTotals, workbookRows, workbookUrl,
 } from "./al-2026-statewide-sources.mjs";
 
 const sum = counts => counts.reduce((n, c) => n + c.votes, 0);
@@ -33,7 +33,7 @@ export function compareStatewide(contest, earlier, signed, roster, controls) {
         canvassPage: current.page, transcriptionLine: current.transcriptionLine,
       };
       if (after === null) {
-        assert(contest === senate && id === "01011" && choiceId === "senate-write-in", "Unexpected unprinted choice");
+        assert(isUnprinted(contest, label, id, choiceId), "Unexpected unprinted choice");
         unprinted.push({ ...entry, delta: null });
       } else if (before !== after) {
         changes.push({ ...entry, delta: after - before });
@@ -42,7 +42,7 @@ export function compareStatewide(contest, earlier, signed, roster, controls) {
     });
     return { id, label, counts, totalVotes: sum(counts) };
   });
-  assert.equal(unprinted.length, contest === senate ? 1 : 0, "Unexpected unprinted choice count");
+  assert.equal(unprinted.length, contest.unprinted ? 1 : 0, "Unexpected unprinted choice count");
   const prior = summarize(choices, totals);
   reconcileSnapshot(contestCounts.parse({ ...prior, expectedUnits: roster.size, units }));
   const current = summarize(choices, controls);
@@ -75,8 +75,8 @@ export async function reviewStatewide(contest, workspace, batch) {
     entry.authority === "Alabama Secretary of State", "Wrong general-election source");
   const earlier = parseUnofficial(contest, workbookRows(await retained(batch, entry.file)), roster);
 
-  // Physical pp. 5–6 (Governor and Lieutenant Governor), 7–8 (Senate) and
-  // signature p. 211 were reviewed manually. A new edition needs a fresh review.
+  // Physical pp. 5–6 (Governor and Lieutenant Governor), 7–8 (Senate and Attorney General)
+  // and signature p. 211 were reviewed manually. A new edition needs a fresh review.
   await retained(dir, "canvass.pdf");
   const signed = parseSigned(contest, (await retained(dir, "visual-expanded.tsv")).toString("utf8"), roster);
   const cells = [...signed.values()].map(row => choices.map(c => row.get(c.id).votes ?? "-").join(" "));
@@ -107,7 +107,9 @@ export async function reviewStatewide(contest, workspace, batch) {
     },
     caveats: [
       "Two retained observations, not necessarily consecutive releases or corrections. Choice totals are not ballots.",
-      ...(comparison.unprinted.length ? ["Bullock's Senate write-in is unprinted, not a reported zero. No comparison for that cell."] : []),
+      ...comparison.unprinted.map(({ label }) =>
+        label + "'s " + contest.label.replace(/^U\.S\. /, "") +
+        " write-in is unprinted, not a reported zero. No comparison for that cell."),
       "File times are not publication or audited retrieval timestamps. No public snapshot is produced.",
     ],
   };

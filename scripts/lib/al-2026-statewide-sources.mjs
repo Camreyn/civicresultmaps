@@ -31,6 +31,7 @@ export const lieutenantGovernor = {
 export const senate = {
   id: "00100900", name: "UNITED STATES SENATOR", slug: "us-senate", label: "U.S. Senate", firstPage: 7,
   parser: "al-2026-senate-v1",
+  unprinted: { county: "Bullock", geoid: "01011", choiceId: "senate-write-in" },
   choices: [
     { id: "wess", number: "001", label: "Everett Wess", party: "D", sourceParty: "DEM" },
     { id: "moore", number: "002", label: "Barry Moore", party: "R", sourceParty: "REP" },
@@ -39,6 +40,24 @@ export const senate = {
   gridSha256: "ad9cd83792f00a91e0f3060ae29225be1b36de81e66eb717e79874891b2941c2",
   totalsSha256: "596a2eeac9134445692bbeddf544ef842e1ee3d4b1b7ddf94006d7426f27a5cf",
 };
+
+export const attorneyGeneral = {
+  id: "00101200", name: "ATTORNEY GENERAL", slug: "attorney-general",
+  label: "Attorney General", firstPage: 7, parser: "al-2026-attorney-general-v1",
+  unprinted: { county: "Sumter", geoid: "01119", choiceId: "ag-write-in" },
+  choices: [
+    { id: "mclaughlin", number: "001", label: "Jeff McLaughlin", party: "D", sourceParty: "DEM" },
+    { id: "robertson", number: "002", label: "Katherine Robertson", party: "R", sourceParty: "REP" },
+    { id: "ag-write-in", number: "003", label: "Write-In", party: "", sourceParty: "NON" },
+  ],
+  gridSha256: "8d4635c7b0b8ac9f0985a3869206b25af7f359e7a9acdff1d4028a899fd7f3bd",
+  totalsSha256: "d76778b6d89803fa6ddad3bc7a2aaca3ca22575537a9871f614e4482528b4570",
+};
+
+export function isUnprinted(contest, county, geoid, choiceId) {
+  const gap = contest.unprinted;
+  return gap !== undefined && gap.county === county && gap.geoid === geoid && gap.choiceId === choiceId;
+}
 
 export const canvassUrl = "https://www.sos.alabama.gov/sites/default/files/election-2026/2026StateCertificationofGeneralElectionResults-Canvassing.pdf";
 export const workbookUrl = "https://www2.alabamavotes.gov/electionNight/statewideResultsByContest.aspx?ecode=1001305";
@@ -124,8 +143,8 @@ export function parseSigned(contest, text, roster) {
     const row = new Map();
     for (const choice of contest.choices) {
       const raw = fields[columns.indexOf(choice.id)];
-      const blank = contest === senate && name === "Bullock" && choice.id === "senate-write-in";
-      if (blank) assert.equal(raw, "-", "Expected unprinted Bullock write-in");
+      const blank = isUnprinted(contest, name, roster.get(name), choice.id);
+      if (blank) assert.equal(raw, "-", "Expected unprinted " + name + " write-in");
       else assert.match(raw, /^(0|[1-9]\d*)$/, "Invalid canvass count or misplaced blank");
       const votes = blank ? null : Number(raw);
       assert(blank || Number.isSafeInteger(votes));
@@ -136,8 +155,8 @@ export function parseSigned(contest, text, roster) {
   return units;
 }
 
-// The old four-office staging file encodes the Senate blank arithmetically.
-// Check its representation but never use that placeholder as a source count.
+// The old four-office staging file encodes the two unprinted write-ins as zeros.
+// Check that representation but never use a placeholder as a source count.
 export function checkStaging(contest, artifact, signed, roster) {
   const { choices } = contest;
   assert(artifact.version === 1 && artifact.state === "AL" && artifact.electionDate === "2026-11-03" &&
