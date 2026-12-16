@@ -15,7 +15,18 @@ const summarize = (choices, totals) => {
   return { totalVotes: sum(rows), choices: rows };
 };
 
-export function compareStatewide(contest, earlier, signed, roster, controls) {
+export async function loadWorkbook(batch) {
+  const manifest = JSON.parse(await retained(batch, "manifest.json"));
+  const entries = manifest.artifacts.filter(a => a.state === "AL");
+  assert.equal(entries.length, 1);
+  const [entry] = entries;
+  assert(entry.file === "al-sos-election-export.xlsx" && entry.sourceUrl === workbookUrl &&
+    entry.sha256 === pins[entry.file] && entry.electionDate === midtermEvent.date &&
+    entry.authority === "Alabama Secretary of State", "Wrong general-election source");
+  return { entry, rows: workbookRows(await retained(batch, entry.file)) };
+}
+
+export function compareCountyChoices(contest, earlier, signed, roster, controls) {
   const { choices } = contest;
   assert.equal(earlier.size, roster.size);
   assert.equal(signed.size, roster.size);
@@ -30,7 +41,8 @@ export function compareStatewide(contest, earlier, signed, roster, controls) {
       totals.set(choiceId, totals.get(choiceId) + before);
       const entry = {
         unitId: id, label, choiceId, from: before, to: after, workbookCell: previous.cell,
-        canvassPage: current.page, transcriptionLine: current.transcriptionLine,
+        canvassPage: current.page,
+        ...(current.pointer ? { transcriptionPointer: current.pointer } : { transcriptionLine: current.transcriptionLine }),
       };
       if (after === null) {
         assert(isUnprinted(contest, label, id, choiceId), "Unexpected unprinted choice");
@@ -42,7 +54,7 @@ export function compareStatewide(contest, earlier, signed, roster, controls) {
     });
     return { id, label, counts, totalVotes: sum(counts) };
   });
-  assert.equal(unprinted.length, contest.unprinted ? 1 : 0, "Unexpected unprinted choice count");
+  assert.equal(unprinted.length, contest.unprinted?.length ?? 0, "Unexpected unprinted choice count");
   const prior = summarize(choices, totals);
   reconcileSnapshot(contestCounts.parse({ ...prior, expectedUnits: roster.size, units }));
   const current = summarize(choices, controls);
@@ -62,18 +74,14 @@ export function compareStatewide(contest, earlier, signed, roster, controls) {
   };
 }
 
+export { compareCountyChoices as compareStatewide };
+
 export async function reviewStatewide(contest, workspace, batch) {
   const { choices, firstPage } = contest;
   const dir = path.join(workspace, ".etl", "al-2026-signed");
   const roster = await countyRoster();
-  const manifest = JSON.parse(await retained(batch, "manifest.json"));
-  const entries = manifest.artifacts.filter(a => a.state === "AL");
-  assert.equal(entries.length, 1);
-  const [entry] = entries;
-  assert(entry.file === "al-sos-election-export.xlsx" && entry.sourceUrl === workbookUrl &&
-    entry.sha256 === pins[entry.file] && entry.electionDate === midtermEvent.date &&
-    entry.authority === "Alabama Secretary of State", "Wrong general-election source");
-  const earlier = parseUnofficial(contest, workbookRows(await retained(batch, entry.file)), roster);
+  const { entry, rows } = await loadWorkbook(batch);
+  const earlier = parseUnofficial(contest, rows, roster);
 
   // Physical pp. 5–6 (Governor and Lieutenant Governor), 7–8 (Senate and Attorney General)
   // and signature p. 211 were reviewed manually. A new edition needs a fresh review.
@@ -85,7 +93,7 @@ export async function reviewStatewide(contest, workspace, batch) {
   const staged = JSON.parse(await retained(dir, "normalized-four-v1.json"));
   const controls = checkStaging(contest, staged, signed, roster);
   verifyPrintedTotals(contest, controls);
-  const comparison = compareStatewide(contest, earlier, signed, roster, controls);
+  const comparison = compareCountyChoices(contest, earlier, signed, roster, controls);
   return {
     event: midtermEvent.id, state: "AL", contestId: contest.id, contestName: contest.name,
     reportingGrain: "county", publicationEligible: false,

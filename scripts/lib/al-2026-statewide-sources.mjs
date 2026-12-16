@@ -31,7 +31,7 @@ export const lieutenantGovernor = {
 export const senate = {
   id: "00100900", name: "UNITED STATES SENATOR", slug: "us-senate", label: "U.S. Senate", firstPage: 7,
   parser: "al-2026-senate-v1",
-  unprinted: { county: "Bullock", geoid: "01011", choiceId: "senate-write-in" },
+  unprinted: [{ county: "Bullock", geoid: "01011", choiceId: "senate-write-in" }],
   choices: [
     { id: "wess", number: "001", label: "Everett Wess", party: "D", sourceParty: "DEM" },
     { id: "moore", number: "002", label: "Barry Moore", party: "R", sourceParty: "REP" },
@@ -44,7 +44,7 @@ export const senate = {
 export const attorneyGeneral = {
   id: "00101200", name: "ATTORNEY GENERAL", slug: "attorney-general",
   label: "Attorney General", firstPage: 7, parser: "al-2026-attorney-general-v1",
-  unprinted: { county: "Sumter", geoid: "01119", choiceId: "ag-write-in" },
+  unprinted: [{ county: "Sumter", geoid: "01119", choiceId: "ag-write-in" }],
   choices: [
     { id: "mclaughlin", number: "001", label: "Jeff McLaughlin", party: "D", sourceParty: "DEM" },
     { id: "robertson", number: "002", label: "Katherine Robertson", party: "R", sourceParty: "REP" },
@@ -55,8 +55,8 @@ export const attorneyGeneral = {
 };
 
 export function isUnprinted(contest, county, geoid, choiceId) {
-  const gap = contest.unprinted;
-  return gap !== undefined && gap.county === county && gap.geoid === geoid && gap.choiceId === choiceId;
+  return (contest.unprinted ?? []).some(gap =>
+    gap.county === county && gap.geoid === geoid && gap.choiceId === choiceId);
 }
 
 export const canvassUrl = "https://www.sos.alabama.gov/sites/default/files/election-2026/2026StateCertificationofGeneralElectionResults-Canvassing.pdf";
@@ -99,7 +99,7 @@ export function workbookRows(bytes) {
 
 // The reviewed export numbers the three large counties first, then the
 // remaining counties alphabetically. These two-digit codes are NOT FIPS.
-export function parseUnofficial(contest, rows, roster) {
+export function parseUnofficial(contest, rows, roster, parts = roster) {
   const { choices } = contest;
   assert.deepEqual(rows[0], headers, "Wrong results columns");
   const first = ["Jefferson", "Mobile", "Montgomery"];
@@ -110,8 +110,8 @@ export function parseUnofficial(contest, rows, roster) {
     const [election, title, code, name, office, label, number, candidate, votes, party] = row;
     assert(election === 1001305 && title === "2026 GENERAL ELECTION" &&
       office === contest.id && label === contest.name, "Wrong election or office");
-    const id = roster.get(name);
-    assert(id && code === String(codes.indexOf(name) + 1).padStart(2, "0"), "County code/name mismatch");
+    const id = parts.get(name);
+    assert(id && roster.get(name) === id && code === String(codes.indexOf(name) + 1).padStart(2, "0"), "County code/name mismatch");
     const choice = choices.find(c => c.number === number && c.label === candidate && c.sourceParty === party);
     assert(choice, "Unexpected " + contest.label + " choice");
     assert(Number.isSafeInteger(votes) && votes >= 0, "Missing or invalid workbook votes");
@@ -120,7 +120,7 @@ export function parseUnofficial(contest, rows, roster) {
     assert(!group.has(choice.id), "Duplicate workbook choice");
     group.set(choice.id, { votes, cell: "AllResults!I" + (index + 1) });
   }
-  assert.equal(units.size, roster.size, "Incomplete workbook roster");
+  assert.equal(units.size, parts.size, "Incomplete workbook roster");
   for (const group of units.values()) assert.equal(group.size, choices.length, "Missing workbook choice");
   return units;
 }

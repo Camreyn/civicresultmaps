@@ -1,5 +1,14 @@
 # Precinct GIS Implementation Program
 
+### 2026-12-16 - Alabama congressional county parts
+
+- The [offline House review](2026-general-releases.md#alabama-us-house-all-seven-districts)
+  compares 73 county parts against the Census 120th Congress roster. Covington,
+  Elmore, Jefferson, Lauderdale, Talladega and Tuscaloosa each report in two
+  districts. Keep each district and county GEOID together in both editions.
+- Match only reported parts. Do not allocate votes by block, geometry or
+  centroid. This check does not change precinct assignments or public maps.
+
 ### 2026-12-16 - North Carolina congressional county parts
 
 - The [offline House review](2026-general-releases.md#north-carolina-us-house-all-14-districts)

@@ -172,6 +172,39 @@ npm.cmd run review:va:2026:arlington -- --workspace="<audited workspace>" --repl
   review. No automatic certification, public release or 2024 import.
   CI uses synthetic fixtures; it does not contact Virginia.
 
+## Alabama U.S. House: all seven districts
+
+Use the same November 3, 2026 general election workbook, manifest and
+scanned canvass as the Alabama Senate review below. The four-office
+statewide transcription does not cover Congress.
+
+```text
+npm.cmd run review:al:2026:house -- --workspace="<staging checkout>" --batch="<retained November 5 batch 2 directory>" --roster="<review packet>/census-cd120.json" --transcription=".etl/midterms/2026/al/house-canvass-v1.json"
+```
+
+- Compare exact contest codes, titles, candidate names, numbers, parties
+  and county codes. Use Alabama (state 01) in the same retained
+  [Census 120th Congress roster](https://www.census.gov/programs-surveys/decennial-census/about/rdo/congressional-districts.html)
+  as North Carolina. Check both editions against the identical set of
+  county GEOIDs per district: 73 parts, 67 counties. Do not allocate
+  votes or collapse repeated counties across districts.
+- The private JSON transcribes the
+  [signed House tables](https://www.sos.alabama.gov/sites/default/files/election-2026/2026StateCertificationofGeneralElectionResults-Canvassing.pdf#page=21)
+  (physical pages 21–34, printed pages 17–30; signatures on page 211).
+  Two independent readings agreed on all printed counts and blanks.
+  Retain the PDF digest, district, total page, ordered choice labels,
+  printed totals and each reporting county's name, page and counts.
+  Check every choice column against its printed total. A revised input
+  requires fresh review and new hashes.
+- Ignore empty out-of-district rows. Of 219 workbook entries, compare 215:
+  preserve unprinted write-ins as null for Coosa and Talladega in AL-06
+  and Conecuh and Perry in AL-07. Use the printed district totals, not
+  the sum of comparable changes, for district and combined vote deltas.
+- Reports are private and source dates are not audited retrieval times.
+  No public catalog, database, advisory or geometry changes. Run
+  `node --experimental-strip-types tests/api/al-2026-house.test.mjs`
+  for synthetic regressions.
+
 ## Alabama Attorney General: county workbook to signed canvass
 
 For the November 3, 2026 general election, use the retained Alabama files
