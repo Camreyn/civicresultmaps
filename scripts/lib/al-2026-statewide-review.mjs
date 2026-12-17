@@ -6,7 +6,7 @@ import { midtermEvent } from "../../src/lib/midterm-releases.ts";
 import { contestCounts, reconcileSnapshot } from "../../src/lib/midterm-results.ts";
 import {
   canvassUrl, checkStaging, countyRoster, digest, isUnprinted, parseSigned,
-  parseUnofficial, pins, retained, verifyPrintedTotals, workbookRows, workbookUrl,
+  parseUnofficial, pins, readSecretaryTable, retained, secretaryOfState, verifyPrintedTotals, workbookRows, workbookUrl,
 } from "./al-2026-statewide-sources.mjs";
 
 const sum = counts => counts.reduce((n, c) => n + c.votes, 0);
@@ -76,22 +76,47 @@ export function compareCountyChoices(contest, earlier, signed, roster, controls)
 
 export { compareCountyChoices as compareStatewide };
 
-export async function reviewStatewide(contest, workspace, batch) {
-  const { choices, firstPage } = contest;
-  const dir = path.join(workspace, ".etl", "al-2026-signed");
-  const roster = await countyRoster();
-  const { entry, rows } = await loadWorkbook(batch);
-  const earlier = parseUnofficial(contest, rows, roster);
-
-  // Physical pp. 5–6 (Governor and Lieutenant Governor), 7–8 (Senate and Attorney General)
-  // and signature p. 211 were reviewed manually. A new edition needs a fresh review.
-  await retained(dir, "canvass.pdf");
+async function readFourOfficeCanvass(contest, dir, roster) {
+  const { choices } = contest;
   const signed = parseSigned(contest, (await retained(dir, "visual-expanded.tsv")).toString("utf8"), roster);
   const cells = [...signed.values()].map(row => choices.map(c => row.get(c.id).votes ?? "-").join(" "));
   assert.equal(digest(cells.join(";")), contest.gridSha256,
     "Independent " + contest.label + " transcription mismatch");
   const staged = JSON.parse(await retained(dir, "normalized-four-v1.json"));
   const controls = checkStaging(contest, staged, signed, roster);
+  return {
+    signed, controls, authority: staged.authority,
+    evidence: { transcriptionSha256: pins["visual-expanded.tsv"], artifactSha256: pins["normalized-four-v1.json"] },
+  };
+}
+
+// The original four-office staging artifact does not contain this contest.
+async function readSecretaryCanvass(transcription, roster) {
+  assert(transcription, "Supply --transcription for Secretary of State");
+  const bytes = await readFile(transcription);
+  const transcriptionSha256 = digest(bytes);
+  assert.equal(transcriptionSha256, secretaryOfState.transcriptionSha256, "Unreviewed Secretary of State transcription");
+  const scan = JSON.parse(bytes);
+  return {
+    ...readSecretaryTable(scan, roster), authority: scan.authority,
+    evidence: { transcriptionSha256 },
+  };
+}
+
+export async function reviewStatewide(contest, workspace, batch, transcription) {
+  const { firstPage } = contest;
+  const dir = path.join(workspace, ".etl", "al-2026-signed");
+  const roster = await countyRoster();
+  const { entry, rows } = await loadWorkbook(batch);
+  const earlier = parseUnofficial(contest, rows, roster);
+
+  // Physical pp. 5–6 (Governor and Lieutenant Governor), 7–8 (Senate and Attorney General),
+  // 11–12 (Secretary of State) and signature p. 211 were reviewed manually.
+  // A new edition needs a fresh review.
+  await retained(dir, "canvass.pdf");
+  const { signed, controls, authority, evidence } = contest === secretaryOfState
+    ? await readSecretaryCanvass(transcription, roster)
+    : await readFourOfficeCanvass(contest, dir, roster);
   verifyPrintedTotals(contest, controls);
   const comparison = compareCountyChoices(contest, earlier, signed, roster, controls);
   return {
@@ -100,6 +125,7 @@ export async function reviewStatewide(contest, workspace, batch) {
     reviewStatus: comparison.unprinted.length ? "reconciled_with_unprinted_cell" : "reconciled",
     parser: contest.parser,
     parserSha256: digest(await readFile(new URL("./al-2026-statewide-sources.mjs", import.meta.url))),
+    comparisonSha256: digest(await readFile(new URL(import.meta.url))),
     ...comparison,
     prior: {
       ...comparison.prior, status: "unofficial", authority: entry.authority, sourceUrl: workbookUrl,
@@ -108,10 +134,10 @@ export async function reviewStatewide(contest, workspace, batch) {
       totalsBasis: "Sum of all 67 workbook county submissions by choice.",
     },
     current: {
-      ...comparison.current, status: "certified", authority: staged.authority, certifiedOn: "2026-11-23",
+      ...comparison.current, status: "certified", authority, certifiedOn: "2026-11-23",
       sourceUrl: canvassUrl, sourceSha256: pins["canvass.pdf"], tablePages: [firstPage, firstPage + 1], signaturePage: 211,
       totalsBasis: "Sum of the three statewide choice controls printed in the Total row on physical page " + firstPage + ".",
-      transcriptionSha256: pins["visual-expanded.tsv"], artifactSha256: pins["normalized-four-v1.json"],
+      ...evidence,
     },
     caveats: [
       "Two retained observations, not necessarily consecutive releases or corrections. Choice totals are not ballots.",
@@ -123,8 +149,10 @@ export async function reviewStatewide(contest, workspace, batch) {
   };
 }
 
-export async function runReview(review) {
-  const { values } = parseArgs({ options: { workspace: { type: "string" }, batch: { type: "string" } } });
+export async function runReview(review, { withTranscription = false } = {}) {
+  const options = { workspace: { type: "string" }, batch: { type: "string" } };
+  if (withTranscription) options.transcription = { type: "string" };
+  const { values } = parseArgs({ options });
   assert(values.workspace && values.batch, "Supply --workspace and --batch for offline review");
-  console.log(JSON.stringify(await review(values.workspace, values.batch), null, 2));
+  console.log(JSON.stringify(await review(values.workspace, values.batch, values.transcription), null, 2));
 }

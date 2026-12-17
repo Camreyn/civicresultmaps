@@ -54,6 +54,19 @@ export const attorneyGeneral = {
   totalsSha256: "d76778b6d89803fa6ddad3bc7a2aaca3ca22575537a9871f614e4482528b4570",
 };
 
+export const secretaryOfState = {
+  id: "00101500", name: "SECRETARY OF STATE", label: "Secretary of State", firstPage: 11,
+  parser: "al-2026-secretary-of-state-v1",
+  unprinted: [{ county: "Perry", geoid: "01105", choiceId: "sos-write-in" }],
+  choices: [
+    { id: "rogers", number: "001", label: "Wayne Rogers", sourceParty: "DEM" },
+    { id: "dobson", number: "002", label: "Caroleene Dobson", sourceParty: "REP" },
+    { id: "sos-write-in", number: "003", label: "Write-In", sourceParty: "NON" },
+  ],
+  transcriptionSha256: "af27c78a4e1bc06f779ea9127ea611c406689b3a7293fe5995cb52d620cf89ce",
+  totalsSha256: "6a39d80387b42ca0b23d257497dce06e9ecd45a80023d755f0ea1f269297b930",
+};
+
 export function isUnprinted(contest, county, geoid, choiceId) {
   return (contest.unprinted ?? []).some(gap =>
     gap.county === county && gap.geoid === geoid && gap.choiceId === choiceId);
@@ -201,4 +214,49 @@ export function verifyPrintedTotals(contest, controls) {
   const printed = contest.choices.map(c => controls.get(c.id)).join("|");
   assert.equal(digest(printed), contest.totalsSha256,
     "Statewide choices disagree with the signed Total row");
+}
+
+const validCount = n => Number.isSafeInteger(n) && n >= 0;
+
+// Shared layout of the two-page statewide and congressional tables.
+export function readCanvassTable(office, table, parts, pageByCounty, prefix = "") {
+  assert.equal(table.totalPage, office.firstPage, "Wrong canvass total page");
+  assert.deepEqual(table.columns, office.choices.map(c => c.label), "Wrong signed choices");
+  assert.equal(table.totals.length, 3);
+  assert(table.totals.every(validCount), "Invalid printed total");
+  assert.deepEqual(table.parts.map(p => p.name), [...parts.keys()].sort(), "Wrong signed county parts");
+  const signed = new Map();
+  const sums = [0, 0, 0];
+  for (const [i, { name, counts, page }] of table.parts.entries()) {
+    const id = parts.get(name);
+    assert.equal(page, office.firstPage + pageByCounty.get(name), "Wrong county page: " + name);
+    assert(Array.isArray(counts) && counts.length === 3, "Expected three counts");
+    const row = new Map();
+    for (const [j, choice] of office.choices.entries()) {
+      const votes = counts[j];
+      if (isUnprinted(office, name, id, choice.id)) {
+        assert.equal(votes, null, "Expected unprinted write-in: " + name);
+      } else {
+        assert(validCount(votes), "Missing or invalid signed count: " + name);
+        sums[j] += votes;
+      }
+      const pointer = prefix + "/parts/" + i + "/counts/" + j;
+      row.set(choice.id, { votes, page, pointer });
+    }
+    signed.set(id, row);
+  }
+  assert.deepEqual(sums, table.totals, "Printed county choices disagree with printed totals");
+  const controls = new Map(office.choices.map((c, i) => [c.id, table.totals[i]]));
+  return { signed, controls };
+}
+
+export function readSecretaryTable(scan, roster) {
+  const office = secretaryOfState;
+  assert(scan.version === 1 && scan.state === "AL" && scan.electionDate === "2026-11-03" &&
+    scan.authority === "Alabama State Canvassing Board" && scan.certifiedOn === "2026-11-23" &&
+    scan.signaturePage === 211 && scan.sourceUrl === canvassUrl && scan.sourceSha256 === pins["canvass.pdf"] &&
+    scan.contestId === office.id && scan.contestName === "Secretary Of State", "Wrong Secretary of State canvass");
+  const names = [...roster.keys()].sort();
+  const pageByCounty = new Map(names.map((name, i) => [name, i < 33 ? 0 : 1]));
+  return readCanvassTable(office, scan, roster, pageByCounty);
 }

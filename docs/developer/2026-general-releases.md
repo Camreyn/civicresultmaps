@@ -172,6 +172,35 @@ npm.cmd run review:va:2026:arlington -- --workspace="<audited workspace>" --repl
   review. No automatic certification, public release or 2024 import.
   CI uses synthetic fixtures; it does not contact Virginia.
 
+## Alabama Secretary of State: county workbook to signed canvass
+
+For the November 3, 2026 general election use the workbook, manifest and
+PDF from the Alabama Senate review below. The four-office transcription
+does not include Secretary of State. Supply the separately reviewed JSON:
+
+```text
+npm.cmd run review:al:2026:secretary-of-state -- --workspace="<staging checkout>" --batch="<retained November 5 batch 2 directory>" --transcription=".etl/midterms/2026/al/secretary-of-state-canvass-v1.json"
+```
+
+- Match both `00101500` and `SECRETARY OF STATE` on AllResults. In the
+  [signed canvass](https://www.sos.alabama.gov/sites/default/files/election-2026/2026StateCertificationofGeneralElectionResults-Canvassing.pdf#page=11),
+  read Wayne Rogers, Caroleene Dobson and write-ins on the left of
+  physical pages 11–12 (printed 7–8), not State Treasurer on the right.
+  Certification is on page 211. Two independent readings agreed.
+- Keep the PDF hash, source and contest identity, choice labels, page 11
+  totals and each county's name, page and ordered counts in the private
+  transcription. Check all 67 counties against each printed column total.
+  A different source or transcription needs fresh review. The report
+  records separate hashes for the source reader and comparison code.
+- Compare 200 of 201 entries. The workbook has an explicit zero for
+  Perry's write-in, but page 12 leaves it blank. Preserve that count and
+  change as null. Compare both Perry candidates. Use printed totals for
+  the statewide change, not a sum of comparable changes.
+- This is a private comparison of votes, not ballots. It neither establishes
+  publication times nor authorizes release. Run
+  `node --experimental-strip-types tests/api/al-2026-secretary-of-state.test.mjs`
+  for synthetic regressions.
+
 ## Alabama U.S. House: all seven districts
 
 Use the same November 3, 2026 general election workbook, manifest and
