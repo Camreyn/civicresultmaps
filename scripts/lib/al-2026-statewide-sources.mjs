@@ -104,6 +104,20 @@ export const stateAuditor = {
   totalsSha256: "352f9ea1acd3113b2affac339d24f6b1f61731788306089943a3de764c1ccbc2",
 };
 
+export const agriculture = {
+  id: "00102300", name: "COMMISSIONER OF AGRICULTURE AND INDUSTRIES", firstPage: 13,
+  label: "Commissioner of Agriculture and Industries", parser: "al-2026-agriculture-v1",
+  canvassTitle: "Commissioner Of Agriculture And Industries",
+  unprinted: [{ county: "Conecuh", geoid: "01035", choiceId: "agriculture-write-in" }],
+  choices: [
+    { id: "sparks", number: "001", label: "Ron Sparks", sourceParty: "DEM" },
+    { id: "hill", number: "002", label: "Corey Hill", sourceParty: "REP" },
+    { id: "agriculture-write-in", number: "003", label: "Write-In", sourceParty: "NON" },
+  ],
+  transcriptionSha256: "0d29484b7aee49e4c15d664dc28e5801e19de7838fac8f113b2716217728e4ef",
+  totalsSha256: "634f580f890b9bf9642ad13a77a1d1765a3f72a7cfd95f4c37188b3717f55a61",
+};
+
 export function isUnprinted(contest, county, geoid, choiceId) {
   return (contest.unprinted ?? []).some(gap =>
     gap.county === county && gap.geoid === geoid && gap.choiceId === choiceId);

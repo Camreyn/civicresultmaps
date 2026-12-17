@@ -111,8 +111,8 @@ export async function reviewStatewide(contest, workspace, batch, transcription) 
   const earlier = parseUnofficial(contest, rows, roster);
 
   // Physical pp. 5–6 (Governor and Lieutenant Governor), 7–8 (Senate and Attorney General),
-  // 11–12 (Secretary of State and State Treasurer), 13–14 (State Auditor) and signature p. 211
-  // were reviewed manually.
+  // 11–12 (Secretary of State and State Treasurer), 13–14 (State Auditor and Commissioner
+  // of Agriculture and Industries) and signature p. 211 were reviewed manually.
   // A new edition needs a fresh review.
   await retained(dir, "canvass.pdf");
   const { signed, controls, authority, evidence } = contest.transcriptionSha256

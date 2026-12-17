@@ -172,6 +172,30 @@ npm.cmd run review:va:2026:arlington -- --workspace="<audited workspace>" --repl
   review. No automatic certification, public release or 2024 import.
   CI uses synthetic fixtures; it does not contact Virginia.
 
+## Alabama Commissioner of Agriculture and Industries: county workbook to signed canvass
+
+Use the retained November 3, 2026 general election workbook, manifest and
+signed PDF, with a separate Agriculture transcription:
+
+```text
+npm.cmd run review:al:2026:agriculture -- --workspace="<staging checkout>" --batch="<retained November 5 batch 2 directory>" --transcription=".etl/midterms/2026/al/agriculture-canvass-v1.json"
+```
+
+- Require both `00102300` and `COMMISSIONER OF AGRICULTURE AND INDUSTRIES`
+  in the [unofficial workbook](https://www.sos.alabama.gov/newsroom/secretary-state-wes-allen-announces-unofficial-general-election-results-are-available)
+  on AllResults. Compare Ron Sparks, Corey Hill and write-ins with the
+  **right** table on [physical pages 13–14](https://www.sos.alabama.gov/sites/default/files/election-2026/2026StateCertificationofGeneralElectionResults-Canvassing.pdf#page=13)
+  (printed 9–10). The State Canvassing Board signed on November 23 (page 211).
+- Two independent readings agreed on the 67 county rows and the three
+  page 13 totals. Compare 200 entries. Only Conecuh has an unprinted
+  write-in. Its workbook zero is explicit, but the signed value and change
+  remain null. Bullock, Lowndes, Perry and Sumter have printed Agriculture
+  write-ins even though the adjacent State Auditor cells are blank.
+- Use the printed controls for statewide changes in votes, not ballots.
+  Keep the transcription and report private. Review any new edition separately.
+  Run `node --experimental-strip-types tests/api/al-2026-agriculture.test.mjs`
+  for the synthetic regression tests.
+
 ## Alabama State Auditor: county workbook to signed canvass
 
 Use the retained November 3, 2026 general election workbook, manifest and
