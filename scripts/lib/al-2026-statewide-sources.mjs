@@ -56,7 +56,7 @@ export const attorneyGeneral = {
 
 export const secretaryOfState = {
   id: "00101500", name: "SECRETARY OF STATE", label: "Secretary of State", firstPage: 11,
-  parser: "al-2026-secretary-of-state-v1",
+  canvassTitle: "Secretary Of State", parser: "al-2026-secretary-of-state-v1",
   unprinted: [{ county: "Perry", geoid: "01105", choiceId: "sos-write-in" }],
   choices: [
     { id: "rogers", number: "001", label: "Wayne Rogers", sourceParty: "DEM" },
@@ -65,6 +65,57 @@ export const secretaryOfState = {
   ],
   transcriptionSha256: "af27c78a4e1bc06f779ea9127ea611c406689b3a7293fe5995cb52d620cf89ce",
   totalsSha256: "6a39d80387b42ca0b23d257497dce06e9ecd45a80023d755f0ea1f269297b930",
+};
+
+export const stateTreasurer = {
+  id: "00101600", name: "STATE TREASURER", label: "State Treasurer", firstPage: 11,
+  canvassTitle: "State Treasurer", parser: "al-2026-state-treasurer-v1",
+  unprinted: [
+    { county: "Bullock", geoid: "01011", choiceId: "treasurer-write-in" },
+    { county: "Conecuh", geoid: "01035", choiceId: "treasurer-write-in" },
+    { county: "Coosa", geoid: "01037", choiceId: "treasurer-write-in" },
+    { county: "Lowndes", geoid: "01085", choiceId: "treasurer-write-in" },
+  ],
+  choices: [
+    { id: "houston", number: "001", label: "Rosilyn Houston", sourceParty: "DEM" },
+    { id: "boozer", number: "002", label: "Young Boozer", sourceParty: "REP" },
+    { id: "treasurer-write-in", number: "003", label: "Write-In", sourceParty: "NON" },
+  ],
+  transcriptionSha256: "3c2bd7a92d1f0533c2fc8376bfcf19a47584e48db533f0973c32365b59167a06",
+  totalsSha256: "5fc56cea50a593a8c171533e58289e01d4a84524c23c0a813b0a57432202e70d",
+};
+
+export const stateAuditor = {
+  id: "00101700", name: "STATE AUDITOR", label: "State Auditor", firstPage: 13,
+  canvassTitle: "State Auditor", parser: "al-2026-state-auditor-v1",
+  unprinted: [
+    { county: "Bullock", geoid: "01011", choiceId: "auditor-write-in" },
+    { county: "Conecuh", geoid: "01035", choiceId: "auditor-write-in" },
+    { county: "Lowndes", geoid: "01085", choiceId: "auditor-write-in" },
+    { county: "Perry", geoid: "01105", choiceId: "auditor-write-in" },
+    { county: "Sumter", geoid: "01119", choiceId: "auditor-write-in" },
+  ],
+  choices: [
+    { id: "edwards", number: "001", label: "Violet Edwards", sourceParty: "DEM" },
+    { id: "sorrell", number: "002", label: "Andrew Sorrell", sourceParty: "REP" },
+    { id: "auditor-write-in", number: "003", label: "Write-In", sourceParty: "NON" },
+  ],
+  transcriptionSha256: "4560351e2303a62f43e3a2ca6b16223c79615121bbc817d6afb4cf0f776f7448",
+  totalsSha256: "352f9ea1acd3113b2affac339d24f6b1f61731788306089943a3de764c1ccbc2",
+};
+
+export const agriculture = {
+  id: "00102300", name: "COMMISSIONER OF AGRICULTURE AND INDUSTRIES", firstPage: 13,
+  label: "Commissioner of Agriculture and Industries", parser: "al-2026-agriculture-v1",
+  canvassTitle: "Commissioner Of Agriculture And Industries",
+  unprinted: [{ county: "Conecuh", geoid: "01035", choiceId: "agriculture-write-in" }],
+  choices: [
+    { id: "sparks", number: "001", label: "Ron Sparks", sourceParty: "DEM" },
+    { id: "hill", number: "002", label: "Corey Hill", sourceParty: "REP" },
+    { id: "agriculture-write-in", number: "003", label: "Write-In", sourceParty: "NON" },
+  ],
+  transcriptionSha256: "0d29484b7aee49e4c15d664dc28e5801e19de7838fac8f113b2716217728e4ef",
+  totalsSha256: "634f580f890b9bf9642ad13a77a1d1765a3f72a7cfd95f4c37188b3717f55a61",
 };
 
 export function isUnprinted(contest, county, geoid, choiceId) {
@@ -250,13 +301,14 @@ export function readCanvassTable(office, table, parts, pageByCounty, prefix = ""
   return { signed, controls };
 }
 
-export function readSecretaryTable(scan, roster) {
-  const office = secretaryOfState;
+export function readStatewideTable(office, scan, roster) {
   assert(scan.version === 1 && scan.state === "AL" && scan.electionDate === "2026-11-03" &&
     scan.authority === "Alabama State Canvassing Board" && scan.certifiedOn === "2026-11-23" &&
     scan.signaturePage === 211 && scan.sourceUrl === canvassUrl && scan.sourceSha256 === pins["canvass.pdf"] &&
-    scan.contestId === office.id && scan.contestName === "Secretary Of State", "Wrong Secretary of State canvass");
+    scan.contestId === office.id && scan.contestName === office.canvassTitle, "Wrong " + office.label + " canvass");
   const names = [...roster.keys()].sort();
   const pageByCounty = new Map(names.map((name, i) => [name, i < 33 ? 0 : 1]));
   return readCanvassTable(office, scan, roster, pageByCounty);
 }
+
+export const readSecretaryTable = readStatewideTable.bind(null, secretaryOfState);

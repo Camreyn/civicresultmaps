@@ -6,7 +6,7 @@ import { midtermEvent } from "../../src/lib/midterm-releases.ts";
 import { contestCounts, reconcileSnapshot } from "../../src/lib/midterm-results.ts";
 import {
   canvassUrl, checkStaging, countyRoster, digest, isUnprinted, parseSigned,
-  parseUnofficial, pins, readSecretaryTable, retained, secretaryOfState, verifyPrintedTotals, workbookRows, workbookUrl,
+  parseUnofficial, pins, readStatewideTable, retained, verifyPrintedTotals, workbookRows, workbookUrl,
 } from "./al-2026-statewide-sources.mjs";
 
 const sum = counts => counts.reduce((n, c) => n + c.votes, 0);
@@ -90,15 +90,15 @@ async function readFourOfficeCanvass(contest, dir, roster) {
   };
 }
 
-// The original four-office staging artifact does not contain this contest.
-async function readSecretaryCanvass(transcription, roster) {
-  assert(transcription, "Supply --transcription for Secretary of State");
+// Later offices use separate, individually reviewed transcriptions.
+async function readSingleOfficeCanvass(contest, transcription, roster) {
+  assert(transcription, "Supply --transcription for " + contest.label);
   const bytes = await readFile(transcription);
   const transcriptionSha256 = digest(bytes);
-  assert.equal(transcriptionSha256, secretaryOfState.transcriptionSha256, "Unreviewed Secretary of State transcription");
+  assert.equal(transcriptionSha256, contest.transcriptionSha256, "Unreviewed " + contest.label + " transcription");
   const scan = JSON.parse(bytes);
   return {
-    ...readSecretaryTable(scan, roster), authority: scan.authority,
+    ...readStatewideTable(contest, scan, roster), authority: scan.authority,
     evidence: { transcriptionSha256 },
   };
 }
@@ -111,18 +111,20 @@ export async function reviewStatewide(contest, workspace, batch, transcription) 
   const earlier = parseUnofficial(contest, rows, roster);
 
   // Physical pp. 5–6 (Governor and Lieutenant Governor), 7–8 (Senate and Attorney General),
-  // 11–12 (Secretary of State) and signature p. 211 were reviewed manually.
+  // 11–12 (Secretary of State and State Treasurer), 13–14 (State Auditor and Commissioner
+  // of Agriculture and Industries) and signature p. 211 were reviewed manually.
   // A new edition needs a fresh review.
   await retained(dir, "canvass.pdf");
-  const { signed, controls, authority, evidence } = contest === secretaryOfState
-    ? await readSecretaryCanvass(transcription, roster)
+  const { signed, controls, authority, evidence } = contest.transcriptionSha256
+    ? await readSingleOfficeCanvass(contest, transcription, roster)
     : await readFourOfficeCanvass(contest, dir, roster);
   verifyPrintedTotals(contest, controls);
   const comparison = compareCountyChoices(contest, earlier, signed, roster, controls);
   return {
     event: midtermEvent.id, state: "AL", contestId: contest.id, contestName: contest.name,
     reportingGrain: "county", publicationEligible: false,
-    reviewStatus: comparison.unprinted.length ? "reconciled_with_unprinted_cell" : "reconciled",
+    reviewStatus: comparison.unprinted.length > 1 ? "reconciled_with_unprinted_cells" :
+      comparison.unprinted.length === 1 ? "reconciled_with_unprinted_cell" : "reconciled",
     parser: contest.parser,
     parserSha256: digest(await readFile(new URL("./al-2026-statewide-sources.mjs", import.meta.url))),
     comparisonSha256: digest(await readFile(new URL(import.meta.url))),

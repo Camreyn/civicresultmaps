@@ -172,6 +172,80 @@ npm.cmd run review:va:2026:arlington -- --workspace="<audited workspace>" --repl
   review. No automatic certification, public release or 2024 import.
   CI uses synthetic fixtures; it does not contact Virginia.
 
+## Alabama Commissioner of Agriculture and Industries: county workbook to signed canvass
+
+Use the retained November 3, 2026 general election workbook, manifest and
+signed PDF, with a separate Agriculture transcription:
+
+```text
+npm.cmd run review:al:2026:agriculture -- --workspace="<staging checkout>" --batch="<retained November 5 batch 2 directory>" --transcription=".etl/midterms/2026/al/agriculture-canvass-v1.json"
+```
+
+- Require both `00102300` and `COMMISSIONER OF AGRICULTURE AND INDUSTRIES`
+  in the [unofficial workbook](https://www.sos.alabama.gov/newsroom/secretary-state-wes-allen-announces-unofficial-general-election-results-are-available)
+  on AllResults. Compare Ron Sparks, Corey Hill and write-ins with the
+  **right** table on [physical pages 13–14](https://www.sos.alabama.gov/sites/default/files/election-2026/2026StateCertificationofGeneralElectionResults-Canvassing.pdf#page=13)
+  (printed 9–10). The State Canvassing Board signed on November 23 (page 211).
+- Two independent readings agreed on the 67 county rows and the three
+  page 13 totals. Compare 200 entries. Only Conecuh has an unprinted
+  write-in. Its workbook zero is explicit, but the signed value and change
+  remain null. Bullock, Lowndes, Perry and Sumter have printed Agriculture
+  write-ins even though the adjacent State Auditor cells are blank.
+- Use the printed controls for statewide changes in votes, not ballots.
+  Keep the transcription and report private. Review any new edition separately.
+  Run `node --experimental-strip-types tests/api/al-2026-agriculture.test.mjs`
+  for the synthetic regression tests.
+
+## Alabama State Auditor: county workbook to signed canvass
+
+Use the retained November 3, 2026 general election workbook, manifest and
+signed PDF, plus the private Auditor transcription:
+
+```text
+npm.cmd run review:al:2026:state-auditor -- --workspace="<staging checkout>" --batch="<retained November 5 batch 2 directory>" --transcription=".etl/midterms/2026/al/state-auditor-canvass-v1.json"
+```
+
+- Select both `00101700` and `STATE AUDITOR` in the
+  [unofficial export](https://www.sos.alabama.gov/newsroom/secretary-state-wes-allen-announces-unofficial-general-election-results-are-available)
+  on AllResults. Compare Violet Edwards, Andrew Sorrell and write-ins to the
+  **left** table on [physical pages 13–14](https://www.sos.alabama.gov/sites/default/files/election-2026/2026StateCertificationofGeneralElectionResults-Canvassing.pdf#page=13)
+  (printed 9–10). The right table is a separate Agriculture contest.
+  The State Canvassing Board signed on November 23 (page 211).
+- Check all 67 county rows and each column against the independently read
+  page 13 totals. Use the printed totals for statewide change in votes,
+  not ballots. A different source edition needs a new review.
+- Bullock, Conecuh, Lowndes, Perry and Sumter have workbook zeroes but
+  unprinted signed write-ins. Keep the signed values and changes null.
+  Compare 196 entries, including both candidates in all five counties.
+  Keep the transcription and report private. Run
+  `node --experimental-strip-types tests/api/al-2026-state-auditor.test.mjs`
+  for the synthetic regression tests.
+
+## Alabama State Treasurer: county workbook to signed canvass
+
+Use the same November 3, 2026 general election workbook, manifest and
+signed PDF as Secretary of State, but supply a separate Treasurer transcription:
+
+```text
+npm.cmd run review:al:2026:state-treasurer -- --workspace="<staging checkout>" --batch="<retained November 5 batch 2 directory>" --transcription=".etl/midterms/2026/al/state-treasurer-canvass-v1.json"
+```
+
+- Require both `00101600` and `STATE TREASURER` on AllResults. Read
+  Rosilyn Houston, Young Boozer and write-ins from the **right** side of
+  [physical pages 11–12](https://www.sos.alabama.gov/sites/default/files/election-2026/2026StateCertificationofGeneralElectionResults-Canvassing.pdf#page=11)
+  (printed 7–8). The board signed on page 211. Two independent readings
+  agreed on all 67 county rows and the page 11 totals.
+- The workbook reports zero write-ins for Bullock, Conecuh, Coosa and
+  Lowndes. The canvass leaves these cells unprinted. Keep each signed
+  value and change null. Compare the other 197 entries, including both
+  candidates in those counties and the printed Perry write-in.
+- Check each column against its printed statewide total. Use the totals
+  for statewide change, not the sum of comparable changes. These are
+  votes, not ballots. Keep the JSON report private. A new edition needs
+  separate review. Run
+  `node --experimental-strip-types tests/api/al-2026-state-treasurer.test.mjs`
+  for the offline regression tests.
+
 ## Alabama Secretary of State: county workbook to signed canvass
 
 For the November 3, 2026 general election use the workbook, manifest and
