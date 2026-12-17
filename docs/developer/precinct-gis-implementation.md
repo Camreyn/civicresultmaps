@@ -1,5 +1,18 @@
 # Precinct GIS Implementation Program
 
+### 2026-12-17 - Florida registration controls
+
+- Compare October 5 general-election book-closing registration with Election
+  Watch's November 3 county turnout denominators as separate observations.
+  Use county-qualified precinct registration only as a check on county
+  registration. District reports are separate statewide cross-checks.
+- Do not infer turnout or results by precinct, allocate votes, join historical
+  boundaries or change public geography. This is an offline review only.
+- The [Florida review](2026-general-releases.md#florida-2026-turnout-registration-and-statewide-results)
+  checks 5,626 county-qualified registration rows against 67 county party
+  totals. State legislative district differences remain separate; they do
+  not change eligibility, establish missing precincts or authorize a join.
+
 ### 2026-12-16 - Alabama congressional county parts
 
 - The [offline House review](2026-general-releases.md#alabama-us-house-all-seven-districts)

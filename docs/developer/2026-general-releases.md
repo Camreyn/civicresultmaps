@@ -172,6 +172,44 @@ npm.cmd run review:va:2026:arlington -- --workspace="<audited workspace>" --repl
   review. No automatic certification, public release or 2024 import.
   CI uses synthetic fixtures; it does not contact Virginia.
 
+## Florida: 2026 turnout, registration and statewide results
+
+Run the offline comparison for November 3 from the repository root:
+
+```text
+npm.cmd run review:fl:2026:statewide -- --sources=".etl/midterms/2026/fl" --previous="<December 1 copy of 20261103_ElecResultsFL.txt>"
+```
+
+Add `--details` for the private county report, including export line numbers
+and counts in labeled choice order. The command reads local files only
+and writes JSON to stdout. Retain the source editions and reports outside
+Git. [Source pins](../../scripts/lib/fl-2026-sources.mjs) list the required
+filenames, Division of Elections URLs, retrieval times and SHA-256 hashes.
+A changed download needs a new review, even if the visible totals agree.
+
+- **Registration:** use the October 5 [book-closing reports](https://dos.fl.gov/elections/data-statistics/voter-registration-statistics/bookclosing/)
+  in numbered order as `reg1.xlsx` through `reg8.xlsx`. Check county party
+  and race totals against the party-by-race breakdown, then check precinct,
+  congressional and circuit rollups. Report state Senate and House rollups
+  separately: both are below the county register in Broward, Miami-Dade
+  and Pasco. Preserve the differences (district minus county); do not add
+  them together, allocate them, or infer a cause.
+- **Turnout:** compare all 67 active-registration denominators and voter
+  counts in [County Reporting Status](https://floridaelectionwatch.gov/CountyReportingStatus)
+  (`reporting.html`) to their printed totals. Check each displayed rate.
+  Use total turnout, not Election Day only, precincts reporting or contest votes.
+- **Votes:** compare the full [state download](https://floridaelectionwatch.gov/Downloads/EN/)
+  (`votes.txt`) byte-for-byte with the retained December 1 export. Match
+  28 choices across nine statewide contests to the nine Election Watch
+  `<contest-id>.html` county tables and four summary pages (`federal.html`,
+  `state.html`, `judicial.html`, `amendments.html`). Keep each governor ticket,
+  named write-in, retention question and amendment distinct. No inference
+  about undervotes or overvotes follows from turnout minus contest votes.
+- This checks agreement among the state's publications, not independent
+  certification or county submissions. District and local results, precinct
+  mapping, native staging, public release and production remain out of scope.
+  Run `node --experimental-strip-types --test tests/api/fl-2026-statewide.test.mjs` for synthetic checks.
+
 ## Alabama Commissioner of Agriculture and Industries: county workbook to signed canvass
 
 Use the retained November 3, 2026 general election workbook, manifest and
