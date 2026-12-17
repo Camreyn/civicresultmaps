@@ -172,6 +172,147 @@ npm.cmd run review:va:2026:arlington -- --workspace="<audited workspace>" --repl
   review. No automatic certification, public release or 2024 import.
   CI uses synthetic fixtures; it does not contact Virginia.
 
+## Alabama U.S. House: all seven districts
+
+Use the same November 3, 2026 general election workbook, manifest and
+scanned canvass as the Alabama Senate review below. The four-office
+statewide transcription does not cover Congress.
+
+```text
+npm.cmd run review:al:2026:house -- --workspace="<staging checkout>" --batch="<retained November 5 batch 2 directory>" --roster="<review packet>/census-cd120.json" --transcription=".etl/midterms/2026/al/house-canvass-v1.json"
+```
+
+- Compare exact contest codes, titles, candidate names, numbers, parties
+  and county codes. Use Alabama (state 01) in the same retained
+  [Census 120th Congress roster](https://www.census.gov/programs-surveys/decennial-census/about/rdo/congressional-districts.html)
+  as North Carolina. Check both editions against the identical set of
+  county GEOIDs per district: 73 parts, 67 counties. Do not allocate
+  votes or collapse repeated counties across districts.
+- The private JSON transcribes the
+  [signed House tables](https://www.sos.alabama.gov/sites/default/files/election-2026/2026StateCertificationofGeneralElectionResults-Canvassing.pdf#page=21)
+  (physical pages 21–34, printed pages 17–30; signatures on page 211).
+  Two independent readings agreed on all printed counts and blanks.
+  Retain the PDF digest, district, total page, ordered choice labels,
+  printed totals and each reporting county's name, page and counts.
+  Check every choice column against its printed total. A revised input
+  requires fresh review and new hashes.
+- Ignore empty out-of-district rows. Of 219 workbook entries, compare 215:
+  preserve unprinted write-ins as null for Coosa and Talladega in AL-06
+  and Conecuh and Perry in AL-07. Use the printed district totals, not
+  the sum of comparable changes, for district and combined vote deltas.
+- Reports are private and source dates are not audited retrieval times.
+  No public catalog, database, advisory or geometry changes. Run
+  `node --experimental-strip-types tests/api/al-2026-house.test.mjs`
+  for synthetic regressions.
+
+## Alabama Attorney General: county workbook to signed canvass
+
+For the November 3, 2026 general election, use the retained Alabama files
+described in the U.S. Senate section below:
+
+```text
+npm.cmd run review:al:2026:attorney-general -- --workspace="<staging checkout>" --batch="<retained November 5 batch 2 directory>"
+```
+
+- Select both `00101200` and `ATTORNEY GENERAL` in the unofficial workbook.
+  The [signed canvass](https://www.sos.alabama.gov/sites/default/files/election-2026/2026StateCertificationofGeneralElectionResults-Canvassing.pdf#page=7)
+  lists Jeff McLaughlin, Katherine Robertson and write-ins to the right
+  of U.S. Senate on physical pages 7–8. Certification is on page 211.
+- Check all 67 counties. The workbook shows zero write-ins in Sumter,
+  but the signed table leaves that cell unprinted on page 8. Preserve
+  the signed value and change as null. The legacy staging zero is only
+  a placeholder. Compare the other 200 entries, including both Sumter
+  candidates and Bullock's printed Attorney General write-in.
+- Use the independently checked statewide choice totals on page 7 for
+  statewide change, not the sum of county changes. These are votes,
+  not ballots. The private report does not create a complete county
+  snapshot, establish publication times or authorize a release.
+  Run `node --experimental-strip-types tests/api/al-2026-attorney-general.test.mjs`
+  for synthetic regressions.
+
+## Alabama Lieutenant Governor: county workbook to signed canvass
+
+Run this private November 3, 2026 general election comparison with the
+retained Alabama files described in the U.S. Senate section below:
+
+```text
+npm.cmd run review:al:2026:lieutenant-governor -- --workspace="<staging checkout>" --batch="<retained November 5 batch 2 directory>"
+```
+
+- Match both `00100890` and `LIEUTENANT GOVERNOR` in the unofficial
+  workbook. The [signed canvass](https://www.sos.alabama.gov/sites/default/files/election-2026/2026StateCertificationofGeneralElectionResults-Canvassing.pdf#page=5)
+  places this contest to the right of Governor on physical pages 5–6.
+  Verify Phillip Ensler, John Wahl and write-ins against their own
+  transcription digest and printed statewide totals on page 5. The signed
+  certification is on physical page 211.
+- Require three explicit counts for each of 67 counties in both editions.
+  No blank exception applies. Preserve county changes even when statewide
+  choice totals agree. These are votes, not ballots.
+- The command only prints a private comparison. It neither establishes
+  publication times nor adds a public release. Run
+  `node --experimental-strip-types tests/api/al-2026-lieutenant-governor.test.mjs`
+  for the synthetic regression tests.
+
+## Alabama Governor: county workbook to signed canvass
+
+For the November 3, 2026 general election, run the private review with
+the same retained Alabama batch and signed packet described below:
+
+```text
+npm.cmd run review:al:2026:governor -- --workspace="<staging checkout>" --batch="<retained November 5 batch 2 directory>"
+```
+
+- Select contest `00100880` and title `GOVERNOR` together. The workbook is
+  unofficial. The [signed Governor table](https://www.sos.alabama.gov/sites/default/files/election-2026/2026StateCertificationofGeneralElectionResults-Canvassing.pdf#page=5)
+  is on physical pages 5–6, beside Lieutenant Governor; certification is on
+  physical page 211. Check the three Governor columns against the independent
+  transcription digest and the printed statewide Total row on page 5.
+- Both editions must reconcile all 67 counties and all 201 choice counts
+  (Doug Jones, Tommy Tuberville, write-in). The Senate exception below
+  does not apply. Keep offsetting changes even when county totals agree.
+- The JSON report is private and compares votes, not ballots. Neither the
+  local file date nor the certification date establishes a publication time.
+  Passing this review does not publish data or authorize promotion.
+  Run `node --experimental-strip-types tests/api/al-2026-governor.test.mjs`
+  for synthetic, offline regressions.
+
+## Alabama U.S. Senate: county workbook to signed canvass
+
+This offline review covers only the November 3, 2026 general election,
+contest `00100900` (United States Senator), across all 67 counties.
+
+```text
+npm.cmd run review:al:2026:senate -- --workspace="<staging checkout>" --batch="<retained November 5 batch 2 directory>"
+```
+
+- The earlier inputs are `manifest.json` and `al-sos-election-export.xlsx`
+  in that batch. The [Secretary of State](https://www.sos.alabama.gov/newsroom/secretary-state-wes-allen-announces-unofficial-general-election-results-are-available)
+  identifies the [export](https://www2.alabamavotes.gov/electionNight/statewideResultsByContest.aspx?ecode=1001305)
+  as unofficial. November 5 is a local file observation, not an audited
+  retrieval or publication time. The reader uses literal `AllResults` vote
+  cells. Preserve leading zeros; county codes are not FIPS. Match exact
+  names to `data/al-counties.geojson` after checking code/name pairs.
+- Keep the [signed packet](https://www.sos.alabama.gov/sites/default/files/election-2026/2026StateCertificationofGeneralElectionResults-Canvassing.pdf)
+  as `canvass.pdf` with `visual-expanded.tsv` and `normalized-four-v1.json`
+  in `<workspace>/.etl/al-2026-signed/`. Physical pages 7–8 contain the
+  Senate table beside the Attorney General race. The signature is on
+  physical page 211, dated November 23. See the [state election index](https://www.sos.alabama.gov/alabama-votes/voter/election-information/2026).
+  This scan requires a reviewed transcription. The command checks the
+  original and derivative hashes, the independent Senate grid digest,
+  county identities, choice columns, staged rows and statewide controls.
+  A different edition requires another visual review.
+- The signed Bullock write-in cell is unprinted. The earlier workbook has
+  an explicit zero. The legacy staging zero is an arithmetic placeholder
+  only. Preserve the signed value and delta as null in `unprinted`; compare
+  the other 200 cells, including both Bullock candidates. Statewide change
+  compares statewide choice totals, not a sum of county changes or ballots.
+- Keep the JSON report private. The two observations need not be consecutive
+  or corrections. Exit 0 means the scoped review passed with the documented
+  blank. It does not create a complete county snapshot or approve publication.
+  No presidential indicators, database or promotion steps apply.
+  Run `node --experimental-strip-types tests/api/al-2026-senate.test.mjs`
+  for synthetic, offline regression tests.
+
 ## North Carolina Senate: county submissions to state canvass
 
 Run the offline review from a product checkout after installing the locked
