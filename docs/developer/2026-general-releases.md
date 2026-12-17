@@ -172,6 +172,31 @@ npm.cmd run review:va:2026:arlington -- --workspace="<audited workspace>" --repl
   review. No automatic certification, public release or 2024 import.
   CI uses synthetic fixtures; it does not contact Virginia.
 
+## Alabama State Auditor: county workbook to signed canvass
+
+Use the retained November 3, 2026 general election workbook, manifest and
+signed PDF, plus the private Auditor transcription:
+
+```text
+npm.cmd run review:al:2026:state-auditor -- --workspace="<staging checkout>" --batch="<retained November 5 batch 2 directory>" --transcription=".etl/midterms/2026/al/state-auditor-canvass-v1.json"
+```
+
+- Select both `00101700` and `STATE AUDITOR` in the
+  [unofficial export](https://www.sos.alabama.gov/newsroom/secretary-state-wes-allen-announces-unofficial-general-election-results-are-available)
+  on AllResults. Compare Violet Edwards, Andrew Sorrell and write-ins to the
+  **left** table on [physical pages 13–14](https://www.sos.alabama.gov/sites/default/files/election-2026/2026StateCertificationofGeneralElectionResults-Canvassing.pdf#page=13)
+  (printed 9–10). The right table is a separate Agriculture contest.
+  The State Canvassing Board signed on November 23 (page 211).
+- Check all 67 county rows and each column against the independently read
+  page 13 totals. Use the printed totals for statewide change in votes,
+  not ballots. A different source edition needs a new review.
+- Bullock, Conecuh, Lowndes, Perry and Sumter have workbook zeroes but
+  unprinted signed write-ins. Keep the signed values and changes null.
+  Compare 196 entries, including both candidates in all five counties.
+  Keep the transcription and report private. Run
+  `node --experimental-strip-types tests/api/al-2026-state-auditor.test.mjs`
+  for the synthetic regression tests.
+
 ## Alabama State Treasurer: county workbook to signed canvass
 
 Use the same November 3, 2026 general election workbook, manifest and

@@ -85,6 +85,25 @@ export const stateTreasurer = {
   totalsSha256: "5fc56cea50a593a8c171533e58289e01d4a84524c23c0a813b0a57432202e70d",
 };
 
+export const stateAuditor = {
+  id: "00101700", name: "STATE AUDITOR", label: "State Auditor", firstPage: 13,
+  canvassTitle: "State Auditor", parser: "al-2026-state-auditor-v1",
+  unprinted: [
+    { county: "Bullock", geoid: "01011", choiceId: "auditor-write-in" },
+    { county: "Conecuh", geoid: "01035", choiceId: "auditor-write-in" },
+    { county: "Lowndes", geoid: "01085", choiceId: "auditor-write-in" },
+    { county: "Perry", geoid: "01105", choiceId: "auditor-write-in" },
+    { county: "Sumter", geoid: "01119", choiceId: "auditor-write-in" },
+  ],
+  choices: [
+    { id: "edwards", number: "001", label: "Violet Edwards", sourceParty: "DEM" },
+    { id: "sorrell", number: "002", label: "Andrew Sorrell", sourceParty: "REP" },
+    { id: "auditor-write-in", number: "003", label: "Write-In", sourceParty: "NON" },
+  ],
+  transcriptionSha256: "4560351e2303a62f43e3a2ca6b16223c79615121bbc817d6afb4cf0f776f7448",
+  totalsSha256: "352f9ea1acd3113b2affac339d24f6b1f61731788306089943a3de764c1ccbc2",
+};
+
 export function isUnprinted(contest, county, geoid, choiceId) {
   return (contest.unprinted ?? []).some(gap =>
     gap.county === county && gap.geoid === geoid && gap.choiceId === choiceId);
