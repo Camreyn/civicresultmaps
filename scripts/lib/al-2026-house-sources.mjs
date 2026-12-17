@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { midtermEvent } from "../../src/lib/midterm-releases.ts";
-import { canvassUrl, digest, isUnprinted, pins } from "./al-2026-statewide-sources.mjs";
+import { canvassUrl, digest, pins, readCanvassTable } from "./al-2026-statewide-sources.mjs";
 
 export const censusSha = "292b0f517f4cb8bc158579a07a03f2a662b0fc6b07ed17f81fa49f9e9ab10fd2";
 export const transcriptionSha = "504b5060912d78a6d15a944cb91314d7880093ad0ba9bcb21ba695e252a9f84a";
@@ -50,37 +50,9 @@ export function checkEdition(scan) {
     "House district totals disagree with the signed Total rows");
 }
 
-const validCount = n => Number.isSafeInteger(n) && n >= 0;
-
-// Each pair of tables lists all 67 counties. Only the printed reporting
-// rows belong in the transcription; verify their identities against CD120.
+// Only the printed reporting rows belong in the transcription; verify them against CD120.
 export function readTable(office, table, parts, pageByCounty) {
-  assert(table.district === office.district && table.totalPage === office.firstPage, "Wrong district or page");
-  assert.deepEqual(table.columns, office.choices.map(c => c.label), "Wrong signed choices");
-  assert.equal(table.totals.length, 3);
-  assert(table.totals.every(validCount), "Invalid printed total");
-  assert.deepEqual(table.parts.map(p => p.name), [...parts.keys()].sort(), "Wrong signed county parts");
-  const signed = new Map();
-  const sums = [0, 0, 0];
-  for (const [i, { name, counts, page }] of table.parts.entries()) {
-    const id = parts.get(name);
-    assert.equal(page, office.firstPage + pageByCounty.get(name), "Wrong county page: " + name);
-    assert.equal(counts.length, 3);
-    const row = new Map();
-    for (const [j, choice] of office.choices.entries()) {
-      const votes = counts[j];
-      if (isUnprinted(office, name, id, choice.id)) {
-        assert.equal(votes, null, "Expected unprinted write-in: " + name);
-      } else {
-        assert(validCount(votes), "Missing or invalid signed count: " + name);
-        sums[j] += votes;
-      }
-      const pointer = "/districts/" + (Number(office.district) - 1) + "/parts/" + i + "/counts/" + j;
-      row.set(choice.id, { votes, page, pointer });
-    }
-    signed.set(id, row);
-  }
-  assert.deepEqual(sums, table.totals, "Printed county choices disagree with district controls");
-  const controls = new Map(office.choices.map((c, i) => [c.id, table.totals[i]]));
-  return { signed, controls };
+  assert.equal(table.district, office.district, "Wrong district");
+  const prefix = "/districts/" + (Number(office.district) - 1);
+  return readCanvassTable(office, table, parts, pageByCounty, prefix);
 }
