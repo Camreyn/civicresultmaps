@@ -172,6 +172,56 @@ npm.cmd run review:va:2026:arlington -- --workspace="<audited workspace>" --repl
   review. No automatic certification, public release or 2024 import.
   CI uses synthetic fixtures; it does not contact Virginia.
 
+## Florida: U.S. House and legislative registration checks
+
+Use the November 3 edition described below. These offline commands check
+different questions and neither creates a public release:
+
+```text
+npm.cmd run review:fl:2026:house -- --sources="<local directory>" --previous="<December 1 export>" --details
+npm.cmd run review:fl:2026:registration -- --sources="<local directory>"
+```
+
+### U.S. House
+
+- Read the 99 county/district pairs in `reg5.xlsx`, not a historical map
+  or the list of counties that happened to report votes. Match the November
+  export to [Federal Offices](https://floridaelectionwatch.gov/FederalOffices/)
+  and the corresponding 27 Election Watch county tables (`14xxx0.html`,
+  with a three-digit district). Require 98 voted parts across 27 districts,
+  82 choices and 282 reported counts, including printed zeros. Bound the
+  sum across split districts by county turnout; never apportion it.
+- For FL-10 the [official general candidate list](https://dos.elections.myflorida.com/candidates/CanList.asp?OfficeCode=USR&elecid=20261103-GEN)
+  (`candidates.html`) records Maxwell Alejandro Frost elected unopposed.
+  For contested seats match every general candidate and party, including
+  named write-ins, and verify the listed winners against the vote totals.
+  Keep Orange's FL-10 part on the roster, without a vote total. Neither
+  the absence of a contest nor a zero can establish this status.
+- The export omits the suffixes on Salomon Hernandez Sr. (FL-14) and
+  Oliver G. Gilbert III (FL-24). Match only those specific names and
+  parties. Retain the FL-27 machine recount completion note, not a
+  presumed change from an earlier result.
+
+### Registration investigation
+
+- Independently re-sum party columns and county totals in reports 1, 5, 6
+  and 7 from the [state book-closing archive](https://dos.fl.gov/elections/data-statistics/voter-registration-statistics/bookclosing/).
+  Use `primaryN.xlsx` for July 20 and `regN.xlsx` for October 5. Within each
+  date the congressional workbook matches the county workbook. State
+  House and Senate show the same differences by county and party; do not
+  add their differences together. Miami-Dade recurs; the other counties
+  are different in the two reports.
+- Separately, the [Miami-Dade October report](https://www.miamidade.gov/elections/stats/2026/2026-10-voter-registration-statistics-districts.pdf)
+  (`miami-october.pdf`) is dated November 2. Compare the total and four
+  party columns on p. 1 to Congress pp. 43–47, state House pp. 154–169
+  and state Senate pp. 226–231. Exclude old districts. This is not an
+  October 5 snapshot and the report does not identify a cause.
+- The [county's overseas voting guidance](https://www.miamidade.gov/global/faq.page?Mduid_faq=faq159743623608487)
+  describes a federal ballot option. None of the aggregate reports
+  attributes the observed differences to that group. Seek a dated aggregate
+  breakdown from the Division of Elections before assigning a reason.
+  Do not infer missing votes, individual eligibility, or a revised denominator.
+
 ## Florida: 2026 turnout, registration and statewide results
 
 Run the offline comparison for November 3 from the repository root:

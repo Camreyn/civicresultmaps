@@ -1,5 +1,17 @@
 # Precinct GIS Implementation Program
 
+### 2026-12-17 - Florida congressional and legislative registration review
+
+- Use the October 5 congressional registration workbook as a county-part
+  roster for U.S. House. Check precinct registration only as an aggregate
+  diagnostic for the separate legislative differences. Never move votes,
+  infer individual eligibility, or use historical precinct geometries.
+- [House review](2026-general-releases.md#us-house): 98 voted county parts
+  plus Orange in unopposed FL-10. The July and October registration
+  comparisons and separate Miami-Dade report confirm a recurring difference
+  between legislative and congressional rollups, not its cause. No changes
+  to precinct joins, supported years, ballots or public snapshots.
+
 ### 2026-12-17 - Florida registration controls
 
 - Compare October 5 general-election book-closing registration with Election

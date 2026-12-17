@@ -61,20 +61,27 @@ const otherCodes = new Set(["USR", "STS", "STR", "DCA", "CTJ", "ECW", "PLB", "SE
 const countyName = name => name === "Desoto" ? "DeSoto" : name;
 const sum = values => values.reduce((a, b) => a + b, 0);
 
-export function parseVotes(text, counties, races = contests) {
+export function exportRows(text) {
   const [header, ...lines] = text.replace(/\r?\n$/, "").split(/\r?\n/);
   assert.equal(header, exportHeader.replaceAll(" ", "\t"));
-  const results = new Map(races.map(({ id }) => [id, new Map()]));
-  for (const [index, line] of lines.entries()) {
+  return lines.map((line, index) => {
     const fields = line.split("\t").map(value => value.trim());
     const where = "votes.txt line " + (index + 2);
     assert.equal(fields.length, 15, where);
     const [date, party, , code, title, countyCode, raw, district, group, , , last, first, middle, value] = fields;
     assert.equal(date, "11/03/2026", where);
+    return { where, line: index + 2, party, code, title, countyCode, name: countyName(raw), district, group,
+      last, first, middle, value };
+  });
+}
+
+export function parseVotes(text, counties, races = contests) {
+  const lines = exportRows(text);
+  const results = new Map(races.map(({ id }) => [id, new Map()]));
+  for (const { where, line, code, title, party, countyCode, name, district, group, last, first, middle, value } of lines) {
     if (otherCodes.has(code)) continue;
     const race = races.find(item => item.code === code && item.title === title);
     assert(race && !district && group === (code === "SCJ" ? "1" : ""), where + ": contest");
-    const name = countyName(raw);
     assert.equal(counties.get(name)?.code, countyCode, where + ": county");
     const choice = race.choices.findIndex(c =>
       c.party === party && c.last === last && c.first === first && c.middle === middle);
@@ -83,7 +90,7 @@ export function parseVotes(text, counties, races = contests) {
     const rows = results.get(race.id);
     if (!rows.has(name)) rows.set(name, new Map());
     assert(!rows.get(name).has(choice), where + ": duplicate choice");
-    rows.get(name).set(choice, { votes: Number(value), line: index + 2 });
+    rows.get(name).set(choice, { votes: Number(value), line });
   }
   for (const race of races) {
     const rows = results.get(race.id);
@@ -97,7 +104,7 @@ export function parseVotes(text, counties, races = contests) {
 // Only for the fingerprinted Election Watch tables, not arbitrary HTML.
 function plain(html) {
   return html.replace(/<[^>]*>/g, " ").replaceAll("&nbsp;", " ").replaceAll("&quot;", '"')
-    .replaceAll("&#241;", "ñ").replace(/\s+/g, " ").trim();
+    .replaceAll("&#39;", "'").replaceAll("&#241;", "ñ").replace(/\s+/g, " ").trim();
 }
 
 function officialPage(bytes) {
@@ -107,7 +114,7 @@ function officialPage(bytes) {
   return html;
 }
 
-function tableRows(html) {
+export function tableRows(html) {
   return [...html.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map(([, row]) =>
     [...row.matchAll(/<t[dh]\b[^>]*>([\s\S]*?)<\/t[dh]>/gi)].map(([, cell]) => plain(cell)));
 }
@@ -170,10 +177,10 @@ function checkSummary(html, race, totals) {
     const [name, affiliation, value] = rows[i];
     assert.equal(name, label);
     assert.equal(affiliation, party === "NOP" ? "" : party);
-    assert.equal(integer(value), totals[i], label + " statewide");
+    assert.equal(integer(value), totals[i], label + " summary");
   }
   assert.equal(rows.length, totals.length + 2);
-  assert.equal(rows.at(-2)[0], "");
+  assert.equal(rows.at(-2)[0], race.sourceNote ?? "", race.title + " status note");
   assert.equal(rows.at(-1)[0], "Total " + sum(totals).toLocaleString("en-US"), race.title);
 }
 
@@ -193,7 +200,10 @@ export function compareContest(data, race, votes, counties, turnout) {
     counts.forEach((count, i) => { totals[i] += count; });
     const total = sum(counts);
     assert(total <= voted, title + " exceeds turnout in " + name);
-    return { name, counts, exportLines: entries.map(entry => entry.line), total, turnoutLessVotes: voted - total };
+    const row = { name, counts, exportLines: entries.map(entry => entry.line), total };
+    // Whole-county turnout is only an upper bound for a congressional county part.
+    if (code !== "USR") row.turnoutLessVotes = voted - total;
+    return row;
   });
   assert.deepEqual(totals, footer.map(integer), title + " column totals");
   checkSummary(officialPage(data[race.page + ".html"]), race, totals);

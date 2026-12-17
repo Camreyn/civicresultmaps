@@ -12,16 +12,17 @@ const layouts = [
   ["Circuit", "Judicial Circuit", 67, 20],
 ];
 
-function readTable(bytes, [suffix, title, expected]) {
+function readTable(bytes, [suffix, title, expected], primary = false) {
   const book = XLSX.read(bytes, { type: "buffer" });
   const sheet = "RegistrationBy" + suffix;
   assert.deepEqual(book.SheetNames, [sheet]);
   const rows = XLSX.utils.sheet_to_json(book.Sheets[sheet], {
     header: 1, raw: true, blankrows: true, defval: null,
   }).map(row => row.map(value => typeof value === "string" ? value.trim() : value));
-  assert.equal(rows[3][0], "2026 General Election");
+  assert.equal(rows[3][0], primary ? "2026 Primary Election" : "2026 General Election");
   assert.equal(rows[4][0], "Active Registered Voters by " + title);
-  assert.equal(rows[5][0], "Book Closing: October 5, 2026");
+  assert.equal(rows[5][0], primary ? "Book Closing: July 20, 2026" : "Book Closing: October 5, 2026");
+  assert.equal(rows[6][0], primary ? "Statistics Generated: July 29, 2026" : "Statistics Generated: October 14, 2026");
   const entries = rows.slice(9).filter(row => row.some(cell => cell !== null && cell !== ""));
   const total = suffix === "PartyRace" ? null : entries.pop();
   if (total) assert.equal(total[0], "Total");
@@ -155,5 +156,33 @@ export function registration(data, roster) {
   assert.equal(circuits.size, 20);
   assert.equal(new Set([...counties.values()].map(row => row.code)).size, roster.size);
   assert.equal(count(circuit.total[4]), byParty.total[19]);
-  return { counties, rollups, registered: circuit.total[4] };
+  const parts = tables[4].entries.map((row, index) => ({
+    name: row[0], district: row[1], registered: row[20], sourceRow: index + 10,
+  }));
+  return { counties, rollups, registered: circuit.total[4], parts };
+}
+
+// Scope this comparison to within each reporting date. County and district
+// sheets are aggregates, not a way to identify individual registrations.
+export function districtSnapshot(data, roster, primary) {
+  const prefix = primary ? "primary" : "reg";
+  const [base, ...districts] = [1, 5, 6, 7].map(i =>
+    readTable(data[prefix + i + ".xlsx"], layouts[i - 1], primary));
+  const parties = labels(base.header, 18);
+  const party = countyVectors(base, parties.length, roster);
+  const [congress, senate, house] = districts.map((table, i) =>
+    compareRollup(table, layouts[i + 4], parties, party));
+  assert.deepEqual(senate.differences, house.differences, "legislative differences diverge");
+  const registered = base.total[19];
+  const difference = senate.total - registered;
+  assert.equal(house.total - registered, difference);
+  assert.equal(senate.differences.reduce((n, row) => n + row.difference, 0), difference);
+  return {
+    bookClosing: primary ? "2026-07-20" : "2026-10-05", registered, congress: congress.total,
+    senate: senate.total, house: house.total, difference,
+    differences: senate.differences.map(row => ({
+      ...row, registered: party.get(row.county).at(-1),
+      legislative: party.get(row.county).at(-1) + row.difference,
+    })),
+  };
 }
