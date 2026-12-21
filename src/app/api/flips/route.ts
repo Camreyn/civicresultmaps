@@ -2,12 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { apiEnvelope, apiErrorEnvelope, publicApiErrorHeaders, publicDataCacheHeaders } from "@/lib/api";
 import { publicApiSchemaVersion } from "@/lib/api-version";
+import { countyPins } from "@/lib/county-pins";
+import { publicSnapshotResponse } from "@/lib/public-data-page-response";
 import { queryNationalCountyComparisons } from "@/lib/national-county-comparison-data";
 import {
   nationalComparisonYears,
   nationalCountyComparisonsToCsv,
   type NationalComparisonYear,
-  type NationalCountyComparisonRow,
+  compactComparisonPage,
 } from "@/lib/national-county-comparison";
 
 const optionalText = (maximum: number) => z.preprocess(
@@ -33,6 +35,8 @@ const flipsQuery = z.object({
   from: comparisonYear.default(2020),
   limit: z.coerce.number().int().min(1).max(5000).default(250),
   offset: z.coerce.number().int().min(0).default(0),
+  pins: z.string().min(1).max(23).refine(value => countyPins(value).join(",") === value,
+    "Use up to four distinct five-digit county IDs separated by commas.").transform(countyPins).optional(),
   q: optionalText(100),
   state: z.preprocess(
     (value) => typeof value === "string" && value.trim() ? value.trim().toUpperCase() : undefined,
@@ -40,6 +44,8 @@ const flipsQuery = z.object({
   ),
   view: z.enum(["full", "compact"]).default("full"),
   to: comparisonYear.default(2024),
+}).refine(value => !value.pins || (value.view === "compact" && value.format === "json"), {
+  message: "Pinned counties require compact JSON.", path: ["pins"],
 }).refine((value) => value.from !== value.to, {
   message: "The comparison years must be different.",
   path: ["to"],
@@ -62,43 +68,6 @@ function invalidQuery(error: z.ZodError) {
   );
 }
 
-function compactSnapshot(snapshot: NationalCountyComparisonRow["from"]) {
-  return {
-    confidence: snapshot.confidence,
-    demCandidate: snapshot.demCandidate,
-    demMarginPct: snapshot.demMarginPct,
-    demMarginVotes: snapshot.demMarginVotes,
-    demSharePct: snapshot.demSharePct,
-    demVotes: snapshot.demVotes,
-    otherVotes: snapshot.otherVotes,
-    repCandidate: snapshot.repCandidate,
-    repSharePct: snapshot.repSharePct,
-    repVotes: snapshot.repVotes,
-    sourceId: snapshot.sourceId,
-    totalVotes: snapshot.totalVotes,
-    turnout: snapshot.turnout,
-    winner: snapshot.winner,
-    year: snapshot.year,
-  };
-}
-
-function compactComparisonRow(row: NationalCountyComparisonRow) {
-  return {
-    caveat: row.caveat,
-    confidence: row.confidence,
-    county: row.county,
-    direction: row.direction,
-    fips: row.fips,
-    from: compactSnapshot(row.from),
-    jurisdictionTag: row.jurisdictionTag,
-    marginSwingPct: row.marginSwingPct,
-    state: row.state,
-    to: compactSnapshot(row.to),
-    totalVoteChange: row.totalVoteChange,
-    totalVoteChangePct: row.totalVoteChangePct,
-  };
-}
-
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const parsed = flipsQuery.safeParse({
@@ -108,6 +77,7 @@ export async function GET(request: NextRequest) {
     from: params.get("from") ?? undefined,
     limit: params.get("limit") ?? undefined,
     offset: params.get("offset") ?? undefined,
+    pins: params.has("pins") ? params.getAll("pins").join(",") : undefined,
     q: params.get("q") ?? undefined,
     state: params.get("state") ?? undefined,
     to: params.get("to") ?? undefined,
@@ -117,23 +87,28 @@ export async function GET(request: NextRequest) {
     return invalidQuery(parsed.error);
   }
 
+  return publicSnapshotResponse(revision => comparisonResponse(parsed.data, revision));
+}
+
+async function comparisonResponse(query: z.infer<typeof flipsQuery>, dataRevision: string) {
   const result = await queryNationalCountyComparisons({
-    direction: parsed.data.direction,
-    fips: parsed.data.fips,
-    from: parsed.data.from as NationalComparisonYear,
-    limit: parsed.data.limit,
-    offset: parsed.data.offset,
-    query: parsed.data.q,
-    state: parsed.data.state,
-    to: parsed.data.to as NationalComparisonYear,
+    direction: query.direction,
+    fips: query.fips,
+    from: query.from as NationalComparisonYear,
+    limit: query.limit,
+    offset: query.offset,
+    pins: query.pins,
+    query: query.q,
+    state: query.state,
+    to: query.to as NationalComparisonYear,
   });
 
-  if (parsed.data.format === "csv") {
-    const scope = parsed.data.state ? `-${parsed.data.state.toLowerCase()}` : "";
+  if (query.format === "csv") {
+    const scope = query.state ? `-${query.state.toLowerCase()}` : "";
     return new NextResponse(nationalCountyComparisonsToCsv(result.rows), {
       headers: {
         ...publicDataCacheHeaders,
-        "Content-Disposition": `attachment; filename="county-comparison-${parsed.data.from}-${parsed.data.to}${scope}.csv"`,
+        "Content-Disposition": `attachment; filename="county-comparison-${query.from}-${query.to}${scope}.csv"`,
         "Content-Type": "text/csv; charset=utf-8",
         "X-Pagination-Limit": String(result.pagination.limit),
         "X-Pagination-Offset": String(result.pagination.offset),
@@ -142,20 +117,26 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  const responseRows = parsed.data.view === "compact" ? result.rows.map(compactComparisonRow) : result.rows;
+  // One source index and revision for both the filtered page and the pinned rows.
+  const compact = query.view === "compact"
+    ? compactComparisonPage(result.pins ? [...result.rows, ...result.pins.rows] : result.rows) : null;
+  const responseRows = compact?.data.slice(0, result.rows.length) ?? result.rows;
 
   return NextResponse.json(
     apiEnvelope(responseRows, {
       apiVersion: publicApiSchemaVersion,
       coverage: result.coverage,
+      dataRevision,
+      sources: compact?.sources,
+      pins: result.pins && compact ? { rows: compact.data.slice(result.rows.length), gaps: result.pins.gaps } : undefined,
       filters: {
-        direction: parsed.data.direction,
-        fips: parsed.data.fips ?? null,
-        from: parsed.data.from,
-        q: parsed.data.q ?? null,
-        state: parsed.data.state ?? null,
-        to: parsed.data.to,
-        view: parsed.data.view,
+        direction: query.direction,
+        fips: query.fips ?? null,
+        from: query.from,
+        q: query.q ?? null,
+        state: query.state ?? null,
+        to: query.to,
+        view: query.view,
       },
       pagination: result.pagination,
       summary: result.summary,

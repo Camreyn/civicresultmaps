@@ -3,7 +3,7 @@
 import { ChevronLeft, ChevronRight, HelpCircle, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { consumePendingTourStart, tourStartEventName } from "./tour-launch-button";
+import { consumePendingTourStart, tourSessionKey, tourStartEventName } from "./tour-launch-button";
 
 export type TourTabKey =
   | "map"
@@ -169,7 +169,7 @@ export function GuidedTour({
   const previousFocusRef = useRef<HTMLElement | null>(null);
   const activeStep = steps[stepIndex];
   const safeTourId = tourId.replace(/[^a-z0-9_-]/gi, "-");
-  const sessionKey = `civicresultmaps:guided-tour:${safeTourId}:v2`;
+  const sessionKey = tourSessionKey(safeTourId);
   const titleId = `${safeTourId}-tour-title`;
   const descriptionId = `${safeTourId}-tour-description`;
   const arrowMarkerId = `${safeTourId}-tour-arrow-head`;

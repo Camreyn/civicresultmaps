@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+const crmNotes = readFileSync("src/app/workspace/data-notes.ts", "utf8");
+
 function readJson(path) {
   return JSON.parse(readFileSync(path, "utf8"));
 }
@@ -95,11 +97,10 @@ test("Nebraska registries expose source coverage caveats and request paths", () 
 });
 
 test("Nebraska display notes explain county review and turnout reconciliation limits", () => {
-  const tabs = readFileSync("src/app/workspace-tabs.tsx", "utf8");
 
-  assert.match(tabs, /Nebraska review rows use official county-level President-versus-U\.S\. Senate two-year special election/);
-  assert.match(tabs, /county context only/);
-  assert.match(tabs, /91-vote canvass-minus-EAC difference across 34 county rows/);
-  assert.match(tabs, /EAC fallback remains active until replacement semantics are reviewed/);
-  assert.match(tabs, /request official Nebraska SOS or county equipment records/);
+  assert.match(crmNotes, /Nebraska review rows use official county-level President-versus-U\.S\. Senate two-year special election/);
+  assert.match(crmNotes, /county context only/);
+  assert.match(crmNotes, /91-vote canvass-minus-EAC difference across 34 county rows/);
+  assert.match(crmNotes, /EAC fallback remains active until replacement semantics are reviewed/);
+  assert.match(crmNotes, /request official Nebraska SOS or county equipment records/);
 });

@@ -29,6 +29,7 @@ import type { ResultRow } from "@/lib/types";
 import { guardedLocalGeographyLevel } from "@/lib/precinct-result-publication";
 import {
   ALASKA_HOUSE_DISTRICT_PARENT_IDS,
+  localDetailElectionDates,
   localGeographyParentDisplayName,
   localGeographyParentScope,
 } from "@/lib/local-geography-parent";
@@ -80,13 +81,6 @@ type Position = [number, number];
 const precinctMapWidth = 960;
 const precinctMapHeight = 520;
 const precinctMapPadding = 22;
-const electionDates: Record<PrecinctDetailMapProps["electionYear"], string> = {
-  2012: "2012-11-06",
-  2016: "2016-11-08",
-  2020: "2020-11-03",
-  2024: "2024-11-05",
-};
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
@@ -282,7 +276,7 @@ export function PrecinctDetailMap({
   parentName,
   selectedState,
 }: PrecinctDetailMapProps) {
-  const electionDate = electionDates[electionYear];
+  const electionDate = localDetailElectionDates[electionYear];
   const requestedGeographyLevel = guardedLocalGeographyLevel(
     selectedState,
     electionYear,
@@ -311,6 +305,10 @@ export function PrecinctDetailMap({
 
     void (async () => {
       try {
+        // A mount can be discarded immediately (including React's development
+        // replay). Don't start discovery for an already cancelled selection.
+        await Promise.resolve();
+        if (controller.signal.aborted) return;
         const data = await fetchApiData(
           geographyManifestApiPath({
             state: selectedState,

@@ -527,6 +527,10 @@
   min-width: 0;
 }
 
+.workspace-map-jump {
+  display: none;
+}
+
 .workspace-context-summary > svg {
   color: var(--accent);
   flex: 0 0 auto;
@@ -617,23 +621,54 @@
   }
 }
 
+@media (min-width: 761px) and (max-width: 1180px) {
+  .workspace-context-controls {
+    grid-template-columns: 1.15fr 0.9fr 0.85fr 1.35fr 1fr;
+  }
+
+  .workspace-context-control select {
+    min-width: 0;
+    padding-inline: 6px;
+  }
+}
+
 @media (max-width: 760px) {
   .workspace-context-controls {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .workspace-context-control.is-wide {
-    grid-column: 1 / -1;
+  .workspace-map-jump {
+    align-items: center;
+    color: var(--accent);
+    display: flex;
+    flex: 0 0 auto;
+    font-size: 12px;
+    font-weight: 700;
+    margin-inline-start: auto;
+    min-height: 40px;
+    text-decoration: underline;
   }
-}
 
-@media (max-width: 520px) {
-  .workspace-context-controls {
-    grid-template-columns: minmax(0, 1fr);
+  .workspace-context-bar {
+    gap: 8px;
+    padding: 10px;
   }
 
-  .workspace-context-control.is-wide {
-    grid-column: auto;
+  /* The heading already states the contest for the flat presidential map. */
+  .workspace-context-control[data-fixed-contest="true"],
+  .workspace-context-summary > div > span {
+    display: none;
+  }
+
+  .workspace-context-summary h1 {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .workspace-context-control select {
+    min-width: 0;
+    padding-inline: 6px;
+    font-size: 13px;
   }
 }
 .workspace-tabs .tab-bar {
@@ -652,6 +687,7 @@
 .workspace-primary-tabs {
   align-items: center;
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
   min-width: 0;
 }
@@ -834,6 +870,45 @@
   display: grid;
   gap: 10px;
   padding: 12px;
+}
+
+.workspace-guided-links > button {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .workspace-guided-links {
+    padding: 0 10px;
+    gap: 0;
+  }
+
+  .workspace-guided-links > span,
+  .workspace-guided-links > button[aria-expanded="false"] + div {
+    display: none;
+  }
+
+  .workspace-guided-links > button {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    color: var(--accent);
+    cursor: pointer;
+    display: flex;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    justify-content: space-between;
+    min-height: 44px;
+    padding: 0;
+  }
+
+  .workspace-guided-links > button[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+
+  .workspace-guided-links > div {
+    padding-bottom: 10px;
+  }
 }
 
 .workspace-guided-links > span {

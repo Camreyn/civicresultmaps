@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 
+const crmIssues = readFileSync("src/app/workspace/issues.ts", "utf8");
+const crmTour = readFileSync("src/app/workspace/tour.ts", "utf8");
+
 function test(name, fn) {
   fn();
   console.log(`ok - ${name}`);
@@ -210,11 +213,11 @@ test("electronic records request tour exposes response submission", () => {
   const tour = readFileSync("src/app/guided-tour.tsx", "utf8");
   const responseTemplate = readFileSync(".github/ISSUE_TEMPLATE/records-response.yml", "utf8");
 
-  assert.match(component, /githubRecordsResponseTemplate/);
-  assert.match(component, /records-response\.yml/);
+  assert.match(crmIssues, /githubRecordsResponseTemplate/);
+  assert.match(crmIssues, /records-response\.yml/);
   assert.match(component, /buildRecordsResponseUrl/);
-  assert.match(component, /Open the electronic records workflow/);
-  assert.match(component, /Copy the request email text/);
+  assert.match(crmTour, /Open the electronic records workflow/);
+  assert.match(crmTour, /Copy the request email text/);
   assert.match(component, /Submit received records/);
   assert.match(component, /request-guide-button/);
   assert.match(component, /request-copy-email/);

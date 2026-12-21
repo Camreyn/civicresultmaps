@@ -1,8 +1,14 @@
-import { readFile } from "node:fs/promises";
-import path from "node:path";
+import { isSupportedPresidentialYear } from "@/lib/api-version";
+import { candidateNamesForYear } from "@/lib/state-year-results";
+import { readThumbnailPaths, type ThumbnailShape } from "@/lib/social-map-assets";
+import { mapViewBox } from "@/lib/social-map-geometry";
 import { ImageResponse } from "next/og";
 import { NextRequest } from "next/server";
-import { listCompletenessReport, listIndicators, listResults } from "@/lib/api";
+import { workspaceMapPreview } from "@/lib/workspace-map-preview-data";
+import { renderWorkspaceMapCard } from "./workspace-map-card";
+import { listIndicators } from "@/lib/api";
+import type { ResultRow } from "@/lib/types";
+import { publicSnapshotResponse } from "@/lib/public-data-page-response";
 import { securityIncidentMetricText } from "@/lib/security-incident-summary";
 import { getNationalSecurityIncidentReport } from "@/lib/security-incidents";
 import {
@@ -18,8 +24,6 @@ const size = {
   height: 630,
 };
 
-const mapViewBox = { width: 700, height: 420 };
-const rawGeoBaseUrl = "https://raw.githubusercontent.com/Camreyn/civicresultmaps/main/data";
 const nationalTileOrder = [
   "WA", "ID", "MT", "ND", "MN", "WI", "MI", "NY", "VT", "ME",
   "OR", "NV", "WY", "SD", "IA", "IL", "IN", "OH", "PA", "NH",
@@ -28,33 +32,6 @@ const nationalTileOrder = [
   "HI", "OK", "TX", "LA", "MS", "AL", "GA", "FL", "NJ", "CT",
 ];
 
-type GeoFeature = {
-  geometry: {
-    coordinates: unknown;
-    type: "Polygon" | "MultiPolygon";
-  };
-  properties: {
-    BASENAME?: string;
-    GEOID?: string;
-    NAME?: string;
-    county_name?: string;
-    jurisdictionName?: string;
-    [key: string]: unknown;
-  };
-};
-
-type FeatureCollection = {
-  features: GeoFeature[];
-  type: "FeatureCollection";
-};
-
-type MapBounds = {
-  maxX: number;
-  maxY: number;
-  minX: number;
-  minY: number;
-  referenceLatitude: number;
-};
 
 type MapFeaturePath = {
   flagged: boolean;
@@ -82,7 +59,7 @@ function normalizeName(name: string) {
     .toUpperCase();
 }
 
-function featureName(feature: GeoFeature) {
+function featureName(feature: ThumbnailShape) {
   return feature.properties.jurisdictionName ?? feature.properties.NAME ?? feature.properties.county_name ?? feature.properties.BASENAME ?? "";
 }
 
@@ -94,172 +71,32 @@ function resultNameForFeature(state: string, name: string) {
   return name;
 }
 
-function flattenPositions(coordinates: unknown): number[][] {
-  if (!Array.isArray(coordinates)) {
-    return [];
-  }
 
-  if (coordinates.length >= 2 && typeof coordinates[0] === "number" && typeof coordinates[1] === "number") {
-    return [coordinates as number[]];
-  }
-
-  return coordinates.flatMap((item) => flattenPositions(item));
-}
-
-function polygonRings(feature: GeoFeature): number[][][] {
-  if (feature.geometry.type === "Polygon") {
-    return feature.geometry.coordinates as number[][][];
-  }
-
-  return (feature.geometry.coordinates as number[][][][]).flat();
-}
-
-function mapCoordinate(state: string, [lon, lat]: number[]) {
-  if (state === "AK" && lon > 0) {
-    return [lon - 360, lat];
-  }
-
-  return [lon, lat];
-}
-
-function average(values: number[]) {
-  const finite = values.filter(Number.isFinite);
-  return finite.length ? finite.reduce((sum, value) => sum + value, 0) / finite.length : 0;
-}
-
-function longitudeScale(referenceLatitude: number) {
-  const scale = Math.cos((referenceLatitude * Math.PI) / 180);
-  return Number.isFinite(scale) && scale > 0.1 ? scale : 1;
-}
-
-function coordinateBounds(points: number[][]): MapBounds {
-  if (!points.length) {
-    return { maxX: 1, maxY: 1, minX: 0, minY: 0, referenceLatitude: 0 };
-  }
-
-  const referenceLatitude = average(points.map(([, lat]) => lat));
-  const scale = longitudeScale(referenceLatitude);
-
-  return points.reduce(
-    (bounds, [lon, lat]) => {
-      const projectedX = lon * scale;
-      return {
-        ...bounds,
-        maxX: Math.max(bounds.maxX, projectedX),
-        maxY: Math.max(bounds.maxY, lat),
-        minX: Math.min(bounds.minX, projectedX),
-        minY: Math.min(bounds.minY, lat),
-      };
-    },
-    {
-      maxX: Number.NEGATIVE_INFINITY,
-      maxY: Number.NEGATIVE_INFINITY,
-      minX: Number.POSITIVE_INFINITY,
-      minY: Number.POSITIVE_INFINITY,
-      referenceLatitude,
-    },
-  );
-}
-
-function mapFit(bounds: MapBounds) {
-  const width = bounds.maxX - bounds.minX || 1;
-  const height = bounds.maxY - bounds.minY || 1;
-  const scale = Math.min((mapViewBox.width - 40) / width, (mapViewBox.height - 34) / height);
-  return {
-    offsetX: (mapViewBox.width - width * scale) / 2,
-    offsetY: (mapViewBox.height - height * scale) / 2,
-    scale,
-  };
-}
-
-function projectedLongitude(lon: number, bounds: MapBounds) {
-  return lon * longitudeScale(bounds.referenceLatitude);
-}
-
-function simplifyRing(ring: number[][], maxPoints = 130) {
-  if (ring.length <= maxPoints) {
-    return ring;
-  }
-
-  const stride = Math.ceil(ring.length / maxPoints);
-  const sampled = ring.filter((_, index) => index % stride === 0);
-  const last = ring[ring.length - 1];
-  if (last && sampled[sampled.length - 1] !== last) {
-    sampled.push(last);
-  }
-  return sampled;
-}
-
-function makePath(state: string, rings: number[][][], bounds: MapBounds) {
-  const { offsetX, offsetY, scale } = mapFit(bounds);
-
-  return rings
-    .map((ring) =>
-      simplifyRing(ring)
-        .map((coordinate, index) => {
-          const [lon, lat] = mapCoordinate(state, coordinate);
-          const projectedX = projectedLongitude(lon, bounds);
-          const x = offsetX + (projectedX - bounds.minX) * scale;
-          const y = offsetY + (bounds.maxY - lat) * scale;
-          return `${index === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(1)}`;
-        })
-        .join(" ")
-        .concat(" Z"),
-    )
-    .join(" ");
-}
-
-function countyFill(winner: string) {
-  if (/harris|dem/i.test(winner)) {
+function countyFill(winner: string, candidates: { dem: string; rep: string }) {
+  if (winner === candidates.dem) {
     return "#82b8ff";
   }
 
-  if (/trump|rep/i.test(winner)) {
+  if (winner === candidates.rep) {
     return "#ff8f7e";
   }
 
   return "#2c302e";
 }
 
-async function loadMapPaths(state: string, year: number): Promise<MapFeaturePath[]> {
+async function loadMapPaths(state: string, year: number, results: ResultRow[]): Promise<MapFeaturePath[]> {
   if (!state || state === "US") {
     return [];
   }
 
-  let collection: FeatureCollection;
-  try {
-    const geoJsonPath = path.join(process.cwd(), "data", `${state.toLowerCase()}-counties.geojson`);
-    collection = JSON.parse(await readFile(geoJsonPath, "utf8")) as FeatureCollection;
-  } catch {
-    try {
-      const response = await fetch(`${rawGeoBaseUrl}/${state.toLowerCase()}-counties.geojson`, {
-        next: { revalidate: 60 * 60 * 24 },
-      });
-      if (!response.ok) {
-        return [];
-      }
-      collection = (await response.json()) as FeatureCollection;
-    } catch {
-      return [];
-    }
-  }
-
-  const [countyResults, cityResults, cityTownResults, townResults, stateResults, indicators] = await Promise.all([
-    listResults({ state, year, level: "county" }),
-    listResults({ state, year, level: "city" }),
-    listResults({ state, year, level: "city_town" }),
-    listResults({ state, year, level: "town" }),
-    listResults({ state, year, level: "state" }),
+  const [{ counties }, indicators] = await Promise.all([
+    readThumbnailPaths(state),
     listIndicators({ state, year }),
   ]);
-  const results = countyResults.length ? countyResults : cityResults.length ? cityResults : cityTownResults.length ? cityTownResults : townResults.length ? townResults : stateResults;
   const resultsByName = new Map(results.map((row) => [normalizeName(row.jurisdictionName), row]));
   const indicatorNames = new Set(indicators.map((indicator) => normalizeName(indicator.jurisdictionName)));
   const indicatorCodes = new Set(indicators.map((indicator) => indicator.jurisdictionCode));
-  const points = collection.features.flatMap((feature) => flattenPositions(feature.geometry.coordinates).map((coordinate) => mapCoordinate(state, coordinate)));
-  const bounds = coordinateBounds(points);
-
-  return collection.features.map((feature, index) => {
+  return counties.map((feature, index) => {
     const name = resultNameForFeature(state, featureName(feature));
     const normalized = normalizeName(name);
     const row = resultsByName.get(normalized);
@@ -269,13 +106,13 @@ async function loadMapPaths(state: string, year: number): Promise<MapFeaturePath
     return {
       flagged,
       key: `${state}-${geoId || normalized || index}`,
-      path: makePath(state, polygonRings(feature), bounds),
+      path: feature.path,
       winner: row?.winner ?? "",
     };
   });
 }
 
-type CompletenessReport = Awaited<ReturnType<typeof listCompletenessReport>>;
+type CompletenessReport = Awaited<ReturnType<typeof buildStateSocialPreview>>["nationalReport"];
 
 function readinessColor(status: string) {
   if (status === "complete") {
@@ -528,16 +365,27 @@ export async function GET(request: NextRequest) {
   if (params.get("view") === "security") {
     return buildSecuritySocialCard();
   }
+  if (params.has("mode")) {
+    return publicSnapshotResponse(async () => {
+      const map = await workspaceMapPreview(Object.fromEntries(params), true);
+      if (!map) return new Response("Unsupported map preview", { status: 400 });
+      return setSocialCardCache(await renderWorkspaceMapCard(map));
+    });
+  }
 
+  return publicSnapshotResponse(() => electionCard(params));
+}
+
+async function electionCard(params: URLSearchParams) {
   const preview = await buildStateSocialPreview({
     state: params.get("state") ?? undefined,
     year: parseYear(params.get("year")),
   });
+  const candidates = isSupportedPresidentialYear(preview.year)
+    ? candidateNamesForYear(preview.year) : { dem: "Democratic", rep: "Republican" };
   const isNational = preview.stateCode === "US";
-  const [paths, nationalReport] = await Promise.all([
-    loadMapPaths(preview.stateCode, preview.year),
-    isNational ? listCompletenessReport({ year: preview.year }) : Promise.resolve([] as CompletenessReport),
-  ]);
+  const paths = await loadMapPaths(preview.stateCode, preview.year, preview.mapRows);
+  const nationalReport = preview.nationalReport;
   const hasMap = paths.length > 0;
   const flaggedCount = paths.filter((item) => item.flagged).length;
 
@@ -623,8 +471,8 @@ export async function GET(request: NextRequest) {
                 </>
               ) : (
                 <>
-                  <span style={{ display: "flex", alignItems: "center", gap: 6 }}><i style={{ width: 18, height: 12, background: "#82b8ff" }} />Harris</span>
-                  <span style={{ display: "flex", alignItems: "center", gap: 6 }}><i style={{ width: 18, height: 12, background: "#ff8f7e" }} />Trump</span>
+                  <span style={{ display: "flex", alignItems: "center", gap: 6 }}><i style={{ width: 18, height: 12, background: "#82b8ff" }} />{candidates.dem}</span>
+                  <span style={{ display: "flex", alignItems: "center", gap: 6 }}><i style={{ width: 18, height: 12, background: "#ff8f7e" }} />{candidates.rep}</span>
                   <span style={{ display: "flex", alignItems: "center", gap: 6 }}><i style={{ width: 18, height: 12, background: "transparent", border: "2px solid #f0c36a" }} />Advisory outline</span>
                 </>
               )}
@@ -640,7 +488,7 @@ export async function GET(request: NextRequest) {
                 <path
                   key={feature.key}
                   d={feature.path}
-                  fill={countyFill(feature.winner)}
+                  fill={countyFill(feature.winner, candidates)}
                   stroke="#101112"
                   strokeWidth={0.85}
                 />

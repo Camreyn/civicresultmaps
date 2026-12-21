@@ -61,6 +61,7 @@ function voteMethodPath(state: string, year: number) {
 }
 
 export async function listVoteMethodRows(input: {
+  complete?: boolean;
   limit?: number;
   method?: string;
   state: string;
@@ -80,7 +81,7 @@ export async function listVoteMethodRows(input: {
   }
 
   const columns = Object.fromEntries(header.map((name, index) => [name, index]));
-  const limit = Math.min(Math.max(input.limit ?? 500, 1), 20000);
+  const limit = input.complete ? Infinity : Math.min(Math.max(input.limit ?? 500, 1), 20000);
   const methodFilter = input.method?.trim();
   const output: VoteMethodRowSummary[] = [];
 

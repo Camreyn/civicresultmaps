@@ -1,12 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
-import { apiEnvelope, listSources, publicDataCacheHeaders, stateQuery, yearQuery } from "@/lib/api";
+import { z } from "zod";
+import { apiEnvelope, listSources, publicDataCacheHeaders, yearQuery } from "@/lib/api";
+import { invalidPublicQuery, publicStateQuery } from "@/lib/public-api-query";
+import { publicSnapshotResponse } from "@/lib/public-data-page-response";
+
+const sourcesQuery = z.object({ state: publicStateQuery, year: yearQuery.default(2024) });
 
 export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
-  const state = stateQuery.parse(params.get("state") ?? "");
-  const year = yearQuery.parse(params.get("year") ?? "2024");
-
-  return NextResponse.json(apiEnvelope(await listSources({ state, year })), {
-    headers: publicDataCacheHeaders,
+  const parsed = sourcesQuery.safeParse({
+    state: params.get("state") ?? undefined,
+    year: params.get("year") ?? undefined,
   });
+  if (!parsed.success) return invalidPublicQuery(parsed.error);
+  return publicSnapshotResponse(async dataRevision => NextResponse.json(
+    apiEnvelope(await listSources(parsed.data), { dataRevision }), { headers: publicDataCacheHeaders },
+  ));
 }

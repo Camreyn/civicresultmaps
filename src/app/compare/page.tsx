@@ -7,7 +7,7 @@ import styles from "./compare.module.css";
 export const metadata: Metadata = pageMetadata({
   title: "National County Swing & Flip Explorer",
   description:
-    "Compare certified presidential results across 2016, 2020, and 2024 for every available U.S. county and county equivalent.",
+    "Compare available county presidential results for 2012, 2016, 2020 and 2024, with sources and coverage limits.",
   path: "/compare",
 });
 
@@ -22,6 +22,7 @@ function first(value: string | string[] | undefined) {
 function initialState(params: Record<string, string | string[] | undefined>): CompareInitialState {
   return {
     fips: first(params.fips),
+    pins: first(params.pins),
     direction: first(params.direction),
     from: first(params.from),
     order: first(params.order),

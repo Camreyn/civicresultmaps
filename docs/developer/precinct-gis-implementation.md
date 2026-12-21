@@ -1,5 +1,85 @@
 # Precinct GIS Implementation Program
 
+### 2026-12-17 - Florida congressional and legislative registration review
+
+- Use the October 5 congressional registration workbook as a county-part
+  roster for U.S. House. Check precinct registration only as an aggregate
+  diagnostic for the separate legislative differences. Never move votes,
+  infer individual eligibility, or use historical precinct geometries.
+- [House review](2026-general-releases.md#us-house): 98 voted county parts
+  plus Orange in unopposed FL-10. The July and October registration
+  comparisons and separate Miami-Dade report confirm a recurring difference
+  between legislative and congressional rollups, not its cause. No changes
+  to precinct joins, supported years, ballots or public snapshots.
+
+### 2026-12-17 - Florida registration controls
+
+- Compare October 5 general-election book-closing registration with Election
+  Watch's November 3 county turnout denominators as separate observations.
+  Use county-qualified precinct registration only as a check on county
+  registration. District reports are separate statewide cross-checks.
+- Do not infer turnout or results by precinct, allocate votes, join historical
+  boundaries or change public geography. This is an offline review only.
+- The [Florida review](2026-general-releases.md#florida-2026-turnout-registration-and-statewide-results)
+  checks 5,626 county-qualified registration rows against 67 county party
+  totals. State legislative district differences remain separate; they do
+  not change eligibility, establish missing precincts or authorize a join.
+
+### 2026-12-16 - Alabama congressional county parts
+
+- The [offline House review](2026-general-releases.md#alabama-us-house-all-seven-districts)
+  compares 73 county parts against the Census 120th Congress roster. Covington,
+  Elmore, Jefferson, Lauderdale, Talladega and Tuscaloosa each report in two
+  districts. Keep each district and county GEOID together in both editions.
+- Match only reported parts. Do not allocate votes by block, geometry or
+  centroid. This check does not change precinct assignments or public maps.
+
+### 2026-12-16 - North Carolina congressional county parts
+
+- The [offline House review](2026-general-releases.md#north-carolina-us-house-all-14-districts)
+  checks county membership against the 120th Congress roster, not the 2024
+  district layer. Nine counties span two districts; Guilford, Mecklenburg
+  and Wake span three. Preserve both identifiers on a county part.
+- The roster is not a precinct crosswalk or evidence of display-ready
+  boundaries. No geometry, precinct assignment or public layer changes here.
+
+### 2026-12-14 - County readiness links by year
+
+- County coverage surfaces reuse the existing county detail check for each
+  election. A link means a reviewed event layer can be checked in the workspace,
+  not that a county join, local turnout, or all underlying results are verified.
+  Keep the boundary vintage and reasons for unavailability visible.
+- On a state coverage request, share publication checks only for the same
+  manifest within that request. Never reuse another year's boundaries, infer
+  a county total from local rows, or treat a failed check as a published layer.
+  No geometry, publication or source data changes.
+
+### 2026-12-14 - Historical county map coverage
+
+- County profiles check each presidential election from 2012 through 2024
+  independently. Use only the reviewed event's geography level (for example,
+  North Carolina's 2012 VTDs, not a later precinct layer), exact date, county
+  parent, eligible manifest and confirmed publication. Show boundary vintage.
+- Report missing, ambiguous or unverified years without suppressing verified
+  links for other years. A link is not evidence of a successful parent join;
+  the workspace still checks delivery and local results. No geometry, result
+  rows, release gates or publication state changed.
+
+### 2026-12-14 - County profile navigation
+
+- County profiles may link to the existing pinned workspace detail only for a
+  matching county and election with a single eligible, published county-parent
+  layer. Exclude rehearsals, ambiguous events and House District parents.
+- The profile does not fetch polygons or infer local results. The workspace
+  still verifies parent delivery and joins after selection. A state layer does
+  not guarantee a result for every reporting unit. No release gate changes.
+
+### 2026-12-13 - North Carolina local 2026 review reader
+
+- Keep the 2026 precinct rehearsal local and opt-in. The reader and route do
+  not publish precinct data, assert a boundary match, or authorize release.
+  Hosted and production builds deny access. No private inputs ship with the code.
+
 ### 2026-08-24 - South Dakota certified-local publication and geometry audit
 
 - The four county-canvass bundles linked from the South Dakota Secretary of
@@ -8764,3 +8844,11 @@ evidence against its verified top-level package.
 - Extended the guarded synthetic chart regression to exercise actual turnout
   and the participation proxy with both appearance modes. No source artifact,
   ETL parser, production data, or geography relationship was changed by this resolution.
+
+### 2026-12-13 - Workspace evidence and result selection
+
+- Complete the paged state reads before rendering or exporting. Preserve
+  reporting-unit identities for the selected-election History charts.
+- Batch only the fixed presidential display grains. Local result requests
+  still use the parent, publication and candidate-suppression checks.
+  No boundary, release decision, source package or production data changes.

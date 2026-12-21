@@ -5,6 +5,6 @@ const description = "Browse source-linked election result collections by electio
 export const metadata = pageMetadata({ title, description, path: "/elections" });
 export default function ElectionsPage() {
   return <Landing title={title} description={description} breadcrumbs={[{ name: "Home", path: "/" }, { name: "Elections", path: "/elections" }]}>
-    <LinkDirectory items={[{ name: "2024 presidential election results", path: "/elections/2024/president" }, { name: "Historical county comparisons", path: "/compare" }]} />
+    <LinkDirectory items={[{ name: "2026 general election releases", path: "/elections/2026" }, { name: "2024 presidential election results", path: "/elections/2024/president" }, { name: "Historical county comparisons", path: "/compare" }]} />
   </Landing>;
 }

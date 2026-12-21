@@ -48,11 +48,13 @@ assert.match(guidedTour, /role="dialog"/);
 assert.match(guidedTour, /aria-modal="true"/);
 assert.match(guidedTour, /event\.key === "Escape"/);
 assert.match(guidedTour, /prefers-reduced-motion/);
-assert.match(guidedTour, /civicresultmaps:guided-tour:/);
+assert.match(await readFile("src/app/tour-launch-button.tsx", "utf8"), /civicresultmaps:guided-tour:/);
+assert.match(guidedTour, /tourSessionKey\(safeTourId\)/);
 assert.match(guidedTour, /tourStartEventName/);
 assert.match(guidedTour, /previousFocusRef/);
 assert.match(workspace, /launcher={false}/);
-assert.match(workspace, /tourChapterLabels/);
+assert.match(workspace, /buildWorkspaceTourSteps\(/);
+assert.match(workspace, /steps=\{workspaceTourSteps\}/);
 
 for (const target of [
   "equipment-index-hero",

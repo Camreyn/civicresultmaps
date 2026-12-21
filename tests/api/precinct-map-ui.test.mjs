@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { resultCountyFips } from "../../src/lib/county-navigation.ts";
+import { localDetailElectionDates } from "../../src/lib/local-geography-parent.ts";
 
 test("precinct detail stays county-gated and eligible-manifest-only", () => {
   const component = readFileSync(
@@ -9,11 +11,11 @@ test("precinct detail stays county-gated and eligible-manifest-only", () => {
   );
   assert.match(component, /geographyManifestApiPath/);
   assert.doesNotMatch(component, /includeBlocked/);
-  assert.match(component, /if \(!manifestId \|\| !manifestOffice \|\| !parentGeoid\)/);
+  assert.match(component, /if \(!manifestId \|\| !manifestOffice \|\| !effectiveParentGeoid\)/);
   assert.match(component, /parentScopedPrecinctDeliveryApiPath/);
   assert.match(component, /Promise\.all/);
   assert.match(component, /office: manifestOffice/);
-  assert.match(component, /parentGeoid,/);
+  assert.equal(component.match(/parentGeoid: effectiveParentGeoid,/g)?.length, 2);
   assert.match(component, /row\.office\.toLowerCase\(\) === manifestOffice\.toLowerCase\(\)/);
   assert.match(component, /level: manifestLevel/);
   assert.match(component, /guardedLocalGeographyLevel/);
@@ -24,7 +26,8 @@ test("precinct detail stays county-gated and eligible-manifest-only", () => {
   assert.match(component, /Candidate detail suppressed/);
   assert.match(component, /does not estimate the hidden/);
   assert.match(component, /source\.licenseOrTerms/);
-  assert.match(component, /2012: "2012-11-06"/);
+  assert.match(component, /localDetailElectionDates\[electionYear\]/);
+  assert.equal(localDetailElectionDates[2012], "2012-11-06");
   assert.doesNotMatch(component, /manifest\.delivery\.url/);
   assert.match(component, /parent_scoped_geojson/);
 });
@@ -76,10 +79,12 @@ test("results explorer opens precinct detail from a canonical county tag", () =>
   );
   const styles = readFileSync("src/app/globals.css", "utf8");
   assert.match(explorer, /pinnedCountyGeoid/);
-  assert.equal(
-    explorer.includes("match(/^county:(\\d{5})$/)"),
-    true,
-  );
+  assert.match(explorer, /pinnedCountyGeoid = resultCountyFips\(pinnedMapResult\)/);
+  const row = { state: "WI", level: "county", jurisdictionTag: "county:55025", jurisdictionCode: "WI-DANE" };
+  assert.equal(resultCountyFips(row), "55025");
+  assert.equal(resultCountyFips({ ...row, level: "precinct" }), undefined);
+  assert.equal(resultCountyFips({ ...row, jurisdictionTag: "district:55025", jurisdictionCode: "55025" }), undefined);
+  assert.equal(resultCountyFips({ ...row, jurisdictionTag: "county:550250" }), undefined);
   assert.match(explorer, /<PrecinctDetailMap/);
   assert.match(explorer, /parentGeoid=\{pinnedCountyGeoid\}/);
   assert.match(styles, /precinct-detail-map/);

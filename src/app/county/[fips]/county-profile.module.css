@@ -4,6 +4,7 @@
 
 .content {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 22px;
   margin: 0 auto;
   max-width: 1500px;
@@ -210,6 +211,42 @@
   overflow-x: auto;
 }
 
+.coverageTable {
+  border-collapse: collapse;
+  font-size: 13px;
+  line-height: 1.5;
+  min-width: 600px;
+  width: 100%;
+}
+
+.coverageTable :is(th, td) {
+  border-bottom: 1px solid var(--line);
+  padding: 10px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.coverageTable th:first-child {
+  background: var(--panel-strong);
+  left: 0;
+  position: sticky;
+}
+
+.coverageTable a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.coverageTable small {
+  color: var(--muted);
+  display: block;
+}
+
+.panelHead h2,
+.turnoutGrid article {
+  scroll-margin-block-start: 90px;
+}
+
 .resultsTable,
 .compactTable {
   border-collapse: collapse;
@@ -233,6 +270,19 @@
   font-size: 10px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+.resultsTable tr:target {
+  background: var(--panel-strong);
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+  scroll-margin-block: 90px;
+}
+
+.resultSource {
+  min-width: 180px;
+  max-width: 300px;
+  white-space: normal;
 }
 
 .resultsTable tbody th {
@@ -349,10 +399,63 @@
   margin: 14px 0 0;
 }
 
-.twoColumn {
+.changes,
+.turnoutGrid {
   display: grid;
-  gap: 22px;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+}
+
+.changes a,
+.turnoutGrid article {
+  background: var(--panel-strong);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.changes a,
+.turnoutGrid header {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.changes a {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.changes a:hover,
+.changes a:focus-visible {
+  border-color: var(--accent);
+}
+
+.changes span,
+.turnoutChange {
+  font-variant-numeric: tabular-nums;
+}
+
+.turnoutGrid article {
+  overflow-wrap: anywhere;
+}
+
+.turnoutGrid header {
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.turnoutGrid .sourceLink,
+.turnoutChange {
+  font-size: 13px;
+  margin: 12px 0 0;
+}
+
+.turnoutChange {
+  color: var(--accent);
+  font-weight: 700;
 }
 
 .metricGrid {
@@ -380,7 +483,7 @@
 }
 
 .metricGrid dd {
-  font-size: 20px;
+  font-size: clamp(15px, 1.5vw, 20px);
   font-weight: 850;
   margin: 0;
 }
@@ -563,8 +666,7 @@
 }
 
 @media (max-width: 1050px) {
-  .hero,
-  .twoColumn {
+  .hero {
     grid-template-columns: 1fr;
   }
 
@@ -584,7 +686,6 @@
     padding: 18px;
   }
 
-  .metricGrid,
   .contextList,
   .advisoryGrid,
   .provenanceGrid {

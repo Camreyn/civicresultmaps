@@ -1,5 +1,7 @@
-import { currentNationalReleaseId, equipmentCatalogApiSchemaVersion, publicApiSchemaVersion } from "./api-version";
+import { supportedPresidentialYears, currentNationalReleaseId, equipmentCatalogApiSchemaVersion, publicApiSchemaVersion } from "./api-version";
 import { connectionApiPaths, connectionApiSchemas } from "./connection-openapi";
+
+const voteCount = { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER };
 
 const envelopeMeta = {
   type: "object",
@@ -56,11 +58,12 @@ export function buildOpenApiDocument() {
           operationId: "listCountyComparisons",
           summary: "List county flips and non-flips for a presidential year pair",
           parameters: [
-            { name: "from", in: "query", schema: { type: "integer", enum: [2016, 2020, 2024], default: 2020 } },
-            { name: "to", in: "query", schema: { type: "integer", enum: [2016, 2020, 2024], default: 2024 } },
+            { name: "from", in: "query", schema: { type: "integer", enum: supportedPresidentialYears, default: 2020 } },
+            { name: "to", in: "query", schema: { type: "integer", enum: supportedPresidentialYears, default: 2024 } },
             { name: "direction", in: "query", schema: { type: "string", enum: ["all", "red_to_blue", "blue_to_red", "no_flip"], default: "all" } },
             { name: "state", in: "query", schema: { type: "string", pattern: "^[A-Z]{2}$" } },
             { name: "fips", in: "query", schema: { type: "string", pattern: "^[0-9]{5}$" } },
+            { name: "pins", in: "query", description: "Compact JSON only. Up to four unique county IDs, independent of result filters and pagination. Returned in meta.pins.", schema: { type: "string", pattern: "^[0-9]{5}(,[0-9]{5}){0,3}$" } },
             { name: "q", in: "query", schema: { type: "string", maxLength: 100 } },
             { name: "limit", in: "query", description: "Full JSON is capped at 1,000 rows; compact JSON and CSV support up to 5,000.", schema: { type: "integer", minimum: 1, maximum: 5000, default: 250 } },
             { name: "offset", in: "query", schema: { type: "integer", minimum: 0, default: 0 } },
@@ -84,13 +87,17 @@ export function buildOpenApiDocument() {
           tags: ["Counties"],
           operationId: "getCountyProfile",
           summary: "Get a permanent county profile by five-digit FIPS",
-          parameters: [{ name: "fips", in: "path", required: true, schema: { type: "string", pattern: "^[0-9]{5}$" } }],
+          parameters: [
+            { name: "fips", in: "path", required: true, schema: { type: "string", pattern: "^[0-9]{5}$" } },
+            { name: "history", in: "query", description: "Standard starts in 2016; all also includes 2012 results and turnout.",
+              schema: { type: "string", enum: ["standard", "all"], default: "standard" } },
+          ],
           responses: {
             "200": {
               description: "County profile with presidential history and available contextual data.",
               content: { "application/json": { schema: { $ref: "#/components/schemas/CountyProfileEnvelope" } } },
             },
-            "400": { ...errorResponse, description: "FIPS must be exactly five digits." },
+            "400": { ...errorResponse, description: "Invalid FIPS or history range." },
             "404": { ...errorResponse, description: "FIPS is not in the canonical registry." },
           },
         },
@@ -145,6 +152,26 @@ export function buildOpenApiDocument() {
               description: "Confidence definitions used throughout the platform.",
               content: { "application/json": { schema: { $ref: "#/components/schemas/ConfidenceDefinitionEnvelope" } } },
             },
+          },
+        },
+      },
+      "/api/v1/elections/2026/releases": {
+        get: {
+          tags: ["Releases"],
+          operationId: "listMidtermReleases",
+          summary: "Reviewed 2026 general election releases and source revisions",
+          description: "Choose a view or one releaseId, never both. Current returns the latest release per state, contest and reporting grain. An empty catalog does not indicate zero votes.",
+          parameters: [
+            { name: "view", in: "query", schema: { type: "string", enum: ["current", "history"], default: "current" } },
+            { name: "releaseId", in: "query", schema: { type: "string", pattern: "^[a-z0-9][a-z0-9_-]{0,119}$" } },
+          ],
+          responses: {
+            "200": {
+              description: "Public releases, newest first. Vote counts are optional and specific to one release. A correction does not imply certification.",
+              content: { "application/json": { schema: { $ref: "#/components/schemas/MidtermReleaseEnvelope" } } },
+            },
+            "400": errorResponse,
+            "404": { ...errorResponse, description: "Unknown 2026 release." },
           },
         },
       },
@@ -385,10 +412,14 @@ export function buildOpenApiDocument() {
         TurnoutSnapshot: {
           type: ["object", "null"],
           properties: {
+            sourceUrl: { type: ["string", "null"], format: "uri" },
+            sourceIndex: { type: "integer", minimum: 0, description: "Compact view: turnout document index in meta.sources, independent of the result." },
             ballotsCast: { type: ["integer", "null"] },
             registeredVoters: { type: ["integer", "null"] },
             turnoutPct: { type: ["number", "null"] },
             denominatorNote: { type: ["string", "null"] },
+            level: { type: "string" },
+            warningRequired: { type: "boolean" },
           },
           additionalProperties: true,
         },
@@ -399,7 +430,7 @@ export function buildOpenApiDocument() {
             "totalVotes", "winner", "demMarginVotes", "demMarginPct", "confidence", "sourceId",
           ],
           properties: {
-            year: { type: "integer", enum: [2016, 2020, 2024] },
+            year: { type: "integer", enum: supportedPresidentialYears },
             demCandidate: { type: "string" },
             repCandidate: { type: "string" },
             demVotes: { type: ["integer", "null"] },
@@ -414,6 +445,8 @@ export function buildOpenApiDocument() {
             confidence: { $ref: "#/components/schemas/ConfidenceLevel" },
             caveat: { type: ["string", "null"] },
             sourceId: { type: "string" },
+            sourceIndex: { type: "integer", minimum: 0, description: "Compact view only: zero-based index into meta.sources for this election." },
+            sourceLocation: { type: "string", description: "Explicit document location recorded on this result only." },
             sourceAuthority: { type: ["string", "null"] },
             sourceConfidence: { type: ["string", "null"] },
             sourceUrl: { type: ["string", "null"], format: "uri" },
@@ -458,6 +491,30 @@ export function buildOpenApiDocument() {
                   type: "object",
                   required: ["coverage", "filters", "pagination", "summary"],
                   properties: {
+                    pins: {
+                      type: "object", required: ["rows", "gaps"],
+                      properties: {
+                        rows: { type: "array", maxItems: 4, items: { $ref: "#/components/schemas/CountyComparisonRow" } },
+                        gaps: { type: "array", maxItems: 4, items: {
+                          type: "object", required: ["fips", "county", "state", "reason"],
+                          properties: {
+                            fips: { type: "string", pattern: "^[0-9]{5}$" },
+                            county: { type: ["string", "null"] }, state: { type: ["string", "null"] },
+                            reason: { type: "string", enum: ["unknown", "missing_both", "missing_from", "missing_to", "not_comparable"] },
+                          },
+                        } },
+                      },
+                    },
+                    sources: {
+                      type: "array", description: "Compact view only. Distinct source references for this response page.",
+                      items: {
+                        type: "object", required: ["authority", "sourceUrl"],
+                        properties: {
+                          authority: { type: ["string", "null"] },
+                          sourceUrl: { type: ["string", "null"] },
+                        },
+                      },
+                    },
                     coverage: { type: "object", additionalProperties: true },
                     filters: { type: "object", additionalProperties: true },
                     pagination: {
@@ -603,8 +660,9 @@ export function buildOpenApiDocument() {
           type: "object",
           required: ["year", "available", "demVotes", "repVotes", "otherVotes", "totalVotes", "leader", "marginVotes", "marginPct", "confidence"],
           properties: {
-            year: { type: "integer", enum: [2016, 2020, 2024] },
+            year: { type: "integer", enum: supportedPresidentialYears },
             available: { type: "boolean" },
+            sourceLocation: { type: "string", description: "Explicit document location recorded on this result only." },
             demVotes: { type: ["integer", "null"] },
             repVotes: { type: ["integer", "null"] },
             otherVotes: { type: ["integer", "null"] },
@@ -625,14 +683,30 @@ export function buildOpenApiDocument() {
             "sources", "confidence", "caveats",
           ],
           properties: {
+            dataRevision: { type: "string", description: "Revision covering the county profile and its history; seed-data denotes a sample." },
             state: { type: "string", pattern: "^[A-Z]{2}$" },
             stateName: { type: "string" },
             fips: { type: "string", pattern: "^[0-9]{5}$" },
             jurisdictionTag: { type: "string", pattern: "^county:[0-9]{5}$" },
             displayName: { type: "string" },
             aliases: { type: "array", items: { type: "string" } },
-            history: { type: "array", minItems: 3, maxItems: 3, items: { $ref: "#/components/schemas/CountyElectionHistory" } },
-            turnout: { type: "object", additionalProperties: true },
+            history: { type: "array", minItems: 3, maxItems: 4, items: { $ref: "#/components/schemas/CountyElectionHistory" } },
+            turnout: { type: "object", description: "2024 county turnout context.", additionalProperties: true },
+            turnoutHistory: {
+              type: "array", description: "County turnout by election, including unavailable years and denominator caveats.",
+              items: {
+                type: "object", required: ["year", "available", "ballotsCast", "registeredVoters", "turnoutPct", "denominatorNotes", "warningRequired"],
+                properties: {
+                  year: { type: "integer", enum: supportedPresidentialYears },
+                  available: { type: "boolean" },
+                  ballotsCast: { type: ["integer", "null"] },
+                  registeredVoters: { type: ["integer", "null"] },
+                  turnoutPct: { type: ["number", "null"] },
+                  denominatorNotes: { type: "array", items: { type: "string" } },
+                  warningRequired: { type: "boolean" },
+                },
+              },
+            },
             equipment: { type: "array", items: { type: "object", additionalProperties: true } },
             voteMethods: { type: "array", items: { type: "object", additionalProperties: true } },
             advisoryIndicators: { type: "array", items: { type: "object", additionalProperties: true } },
@@ -957,6 +1031,80 @@ export function buildOpenApiDocument() {
               },
             },
             meta: { $ref: "#/components/schemas/EnvelopeMeta" },
+          },
+        },
+        MidtermReleaseEnvelope: {
+          type: "object", required: ["data", "meta"],
+          properties: {
+            meta: { $ref: "#/components/schemas/EnvelopeMeta" },
+            data: { type: "array", items: { $ref: "#/components/schemas/MidtermRelease" } },
+          },
+        },
+        MidtermResults: {
+          type: "object", additionalProperties: false,
+          description: "Approved counts for this release and source digest only. Absent for metadata-only reports. Compare only adjacent versions with the same units and choices.",
+          required: ["releaseId", "sourceId", "sourceSha256", "publicationApproved", "approvalEvidenceUrl", "approvedAt", "expectedUnits", "totalVotes", "choices", "units"],
+          properties: {
+            releaseId: { type: "string" }, sourceId: { type: "string" },
+            sourceSha256: { type: "string", pattern: "^[a-f0-9]{64}$" },
+            publicationApproved: { const: true }, expectedUnits: { type: "integer", minimum: 1 },
+            approvalEvidenceUrl: { type: "string", format: "uri" }, approvedAt: { type: "string", format: "date-time" },
+            totalVotes: voteCount,
+            choices: {
+              type: "array", minItems: 1,
+              items: {
+                type: "object", additionalProperties: false, required: ["id", "label", "votes"],
+                properties: { id: { type: "string" }, label: { type: "string" }, votes: voteCount },
+              },
+            },
+            units: {
+              type: "array", minItems: 1,
+              items: {
+                type: "object", additionalProperties: false, required: ["id", "label", "totalVotes", "counts"],
+                properties: {
+                  id: { type: "string" }, label: { type: "string" }, totalVotes: voteCount,
+                  counts: {
+                    type: "array", minItems: 1,
+                    items: {
+                      type: "object", additionalProperties: false, required: ["choiceId", "votes"],
+                      properties: { choiceId: { type: "string" }, votes: voteCount },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+        MidtermRelease: {
+          type: "object",
+          required: ["id", "state", "contestId", "contestTitle", "reportingGrain", "resultStatus", "certificationStatus", "statusSourceUrl", "certificationEvidenceUrl", "statusCheckedAt", "publishedAt", "supersedes", "correctionNote", "coverageNote", "sourceRevisions", "publicationEligible"],
+          properties: {
+            id: { type: "string" }, state: { type: "string" }, contestId: { type: "string" }, contestTitle: { type: "string" },
+            reportingGrain: { type: "string", enum: ["state", "district", "county", "county_district", "county_equivalent", "locality"] },
+            resultStatus: { enum: ["preliminary", "unofficial", "certified", "corrected"] },
+            certificationStatus: { enum: ["preliminary", "unofficial", "certified"] },
+            certificationEvidenceUrl: { type: ["string", "null"], format: "uri" },
+            statusSourceUrl: { type: "string", format: "uri" },
+            statusCheckedAt: { type: "string", format: "date-time" },
+            publishedAt: { type: "string", format: "date-time" },
+            supersedes: { type: ["string", "null"] },
+            correctionNote: { type: ["string", "null"] },
+            coverageNote: { type: "string" },
+            publicationEligible: { const: true },
+            results: { $ref: "#/components/schemas/MidtermResults" },
+            sourceRevisions: {
+              type: "array", minItems: 1,
+              items: {
+                type: "object", required: ["sourceId", "authority", "sourceUrl", "parser", "sourceSha256", "retrievedAt", "sourceUpdatedAt"],
+                properties: {
+                  sourceId: { type: "string" }, authority: { type: "string" }, parser: { type: "string" },
+                  sourceUrl: { type: "string", format: "uri" },
+                  sourceSha256: { type: "string", pattern: "^[a-f0-9]{64}$" },
+                  retrievedAt: { type: "string", format: "date-time" },
+                  sourceUpdatedAt: { type: ["string", "null"], format: "date-time" },
+                },
+              },
+            },
           },
         },
         NationalDataRelease: {

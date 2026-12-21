@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { prepareWorkspacePage } from "./workspace-page";
+
+test.beforeEach(prepareWorkspacePage);
 
 const browserErrors = new WeakMap<object, string[]>();
 
@@ -121,8 +124,19 @@ test("workspace navigation and state selector adapt on small screens", async ({ 
 
   const stateRail = page.getByRole("complementary", { name: "State coverage" });
   await expect(stateRail).toHaveClass(/is-mobile-open/);
-  await stateRail.getByRole("button", { name: "Close state selector" }).click();
-  await expect(stateRail).not.toHaveClass(/is-mobile-open/);
+  const close = stateRail.getByRole("button", { name: "Close state selector" });
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(stateRail.locator(".state-button").last()).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(close).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(stateTrigger).toBeFocused();
+  await stateTrigger.press("Enter");
+  await close.click();
+  await expect(stateTrigger).toBeFocused();
+  await expect(stateTrigger).toHaveAttribute("aria-expanded", "false");
+  await expect(stateRail).toBeHidden();
 
   const electionYear = page.getByLabel("Workspace election year", { exact: true });
   await electionYear.selectOption("2020");
@@ -188,7 +202,8 @@ test("historical election context remains selected in Exports and API examples",
 });
 
 test("layout administration fails safely when Clerk is not configured", async ({ page }) => {
-  await page.goto("/admin/layout");
+  const response = await page.goto("/admin/layout");
+  expect(response?.status()).toBe(200);
   await expect(page.getByRole("heading", { name: "Layout editor setup required" })).toBeVisible();
   await expect(page.getByText(/public workspace remains on the embedded default/i)).toBeVisible();
 });

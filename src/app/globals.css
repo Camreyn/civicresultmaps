@@ -1122,7 +1122,7 @@ input {
   transform: translateY(-1px);
 }
 
-.state-button[aria-pressed="true"] {
+.state-button[aria-current="page"] {
   background: var(--accent-soft);
   border-color: var(--accent-line);
   box-shadow: inset 3px 0 0 var(--accent);
@@ -1372,6 +1372,7 @@ input {
 
 .workspace-tabs {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
 
@@ -2192,6 +2193,7 @@ input {
 }
 
 .map-panel {
+  container: map-region / inline-size;
   min-height: 360px;
 }
 
@@ -2243,6 +2245,18 @@ input {
   display: grid;
   gap: 3px;
   min-width: 0;
+}
+
+.map-readout a {
+  color: var(--accent);
+  font-size: 12px;
+  justify-self: start;
+  text-decoration: underline;
+}
+
+#workspace-results,
+#selected-result-sharing {
+  scroll-margin-block-start: calc(var(--site-header-height, 68px) + 160px);
 }
 
 .map-readout strong {
@@ -2455,9 +2469,11 @@ input {
 }
 
 .map-shape:focus-visible {
-  outline: 0;
-  stroke: var(--accent);
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
+  stroke: var(--foreground);
   stroke-width: 3px;
+  vector-effect: non-scaling-stroke;
 }
 
 .map-flag-marker {
@@ -2537,6 +2553,139 @@ input {
   display: grid;
   gap: 14px;
   padding: 16px;
+}
+
+.jurisdiction-toggle {
+  display: none;
+}
+
+.jurisdiction-content {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+/* The state rail and notes can leave a narrow map even on a laptop. */
+@container map-region (max-width: 810px) {
+  .map-control-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mode-control {
+    min-width: 0;
+    flex-wrap: wrap;
+  }
+
+  .mode-control button {
+    flex: 1 1 auto;
+    min-height: 40px;
+  }
+}
+
+@media (max-width: 760px) {
+  .map-panel .panel-header,
+  .map-control-row,
+  .jurisdiction-drawer {
+    padding: 10px;
+    gap: 8px;
+  }
+
+  .mode-control button {
+    font-size: 12px;
+    padding-inline: 4px;
+  }
+
+  .map-readout span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .map-wrap {
+    padding: 8px;
+    min-height: auto;
+    scroll-margin-top: calc(var(--site-header-height, 64px) + 8px);
+  }
+
+  .county-map {
+    min-height: 240px;
+    height: clamp(240px, 40svh, 410px);
+  }
+
+  .map-wrap[data-zoomed="false"] .county-map {
+    touch-action: pan-y pinch-zoom;
+  }
+
+  .map-zoom-controls {
+    position: static;
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    padding: 4px;
+    gap: 4px;
+  }
+
+  .map-wrap[data-zoomed="false"] .map-pan-controls {
+    display: none;
+  }
+
+  .map-wrap[data-zoomed="false"] .map-zoom-buttons {
+    border-left: 0;
+    padding-left: 0;
+  }
+
+  .map-pan-controls {
+    display: flex;
+    gap: 2px;
+  }
+
+  .map-zoom-controls button {
+    width: 36px;
+    height: 36px;
+  }
+
+  .jurisdiction-toggle {
+    display: grid;
+    align-items: center;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 6px;
+    background: var(--panel-strong);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    min-height: 48px;
+    padding: 10px;
+    color: var(--accent);
+    text-align: left;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .jurisdiction-toggle > span {
+    display: grid;
+    gap: 4px;
+    overflow-wrap: anywhere;
+    color: var(--muted);
+  }
+
+  .jurisdiction-toggle strong {
+    color: var(--foreground);
+    font-size: 15px;
+  }
+
+  .jurisdiction-toggle[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+  }
+
+  .jurisdiction-content[data-collapsed="true"] {
+    display: none;
+  }
+
+  .drawer-selection-header {
+    flex-wrap: wrap;
+  }
+
+  .drawer-clear-selection {
+    min-height: 44px;
+  }
 }
 
 .drawer-selection-header {
@@ -2638,6 +2787,7 @@ input {
   line-height: 1.45;
 }
 
+.drawer-profile-link,
 .drawer-source a {
   align-items: center;
   color: var(--accent);
@@ -2718,7 +2868,7 @@ input {
 }
 
 .legend-note {
-  color: var(--quiet);
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -3979,7 +4129,7 @@ td {
   min-width: 112px;
 }
 .no-indicator {
-  color: var(--quiet);
+  color: var(--muted);
 }
 
 .detail-stack {
@@ -7162,9 +7312,8 @@ td {
     position: fixed;
     top: 0;
     transform: translateX(-105%);
-    transition:
-      transform 180ms ease,
-      visibility 180ms ease;
+    /* The close button must be focusable as soon as the rail opens. */
+    transition: transform 180ms ease;
     visibility: hidden;
     width: min(92vw, 380px);
     z-index: 80;

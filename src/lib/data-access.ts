@@ -1,5 +1,6 @@
 import { getReadSql, hasReadableDatabase, rethrowReadErrorIfStrict } from "@/db/read-sql";
 import { readPublicDataRevision } from "@/db/public-data-revision";
+import { verificationMetrics } from "./source-location";
 import {
   guardedLocalGeographyMatchMethods,
   matchesPrecinctGeometryPublicationMetadata,
@@ -14,7 +15,6 @@ import {
 import { resolveMinnesotaPrecinctRehearsal } from "./mn-precinct-rehearsal-server";
 import type { PrecinctGeometryManifest } from "./precinct-geography";
 import {
-  getCoverage,
   seedElections,
   seedImportRuns,
   seedResults,
@@ -23,7 +23,6 @@ import {
 } from "./seed-data";
 import type {
   CapabilitySummary,
-  CoverageSummary,
   AnalysisIndicator,
   CompletenessSummary,
   ElectionSummary,
@@ -39,6 +38,9 @@ import type {
 import { jurisdictionTagForRow } from "./jurisdiction-tags";
 import { finalizeResultRowSummary } from "./result-row-summary";
 import { withWisconsinAuditCorrection } from "./wi-audit-context";
+import { resolvePresidentialBuckets } from "./state-year-results";
+import type { ImportValidation } from "./result-coverage";
+import { PublicPageError } from "./public-data-pagination";
 
 function validatePageOffset(offset?: number) {
   if (offset !== undefined && (!Number.isSafeInteger(offset) || offset < 0 || offset > 200_000)) {
@@ -84,7 +86,7 @@ async function getDatabaseCapabilitySummary(input: { state: string; year: number
     return row ?? null;
   } catch (error) {
     rethrowReadErrorIfStrict(error);
-    return null;
+    throw new PublicPageError("database_read_unavailable", 503);
   }
 }
 
@@ -234,8 +236,8 @@ function seedCompletenessReport(year: number): CompletenessSummary[] {
     const importRuns = seedImportRuns.filter((run) => run.state === state.code && run.electionYear === year);
     const nativeImportRuns = importRuns.filter((run) => run.parser.toLowerCase().includes("native"));
     const sourcesMissingUrls = sources.filter((source) => !source.sourceUrl.trim()).length;
-    const indicatorCount = state.capabilities.reviewGraphs ? 1 : 0;
-    const reviewRowCount = state.capabilities.reviewGraphs ? results.length : 0;
+    const indicatorCount = 0;
+    const reviewRowCount = 0;
     const resultJurisdictions = new Set(results.map((row) => row.jurisdictionCode)).size;
     const jurisdictionTagCoverage: CompletenessSummary["jurisdictionTagCoverage"] = {
       resultJurisdictions,
@@ -462,11 +464,7 @@ export async function listStates(): Promise<StateSummary[]> {
     `) as typeof rows;
   } catch (error) {
     rethrowReadErrorIfStrict(error);
-    return seedStates;
-  }
-
-  if (rows.length === 0) {
-    return seedStates;
+    throw new PublicPageError("database_read_unavailable", 503);
   }
 
   const byCode = new Map<string, StateSummary>();
@@ -536,7 +534,7 @@ export async function listElections(input: {
     `) as typeof rows;
   } catch (error) {
     rethrowReadErrorIfStrict(error);
-    return seedElections;
+    throw new PublicPageError("database_read_unavailable", 503);
   }
 
   const grouped = new Map<string, ElectionSummary>();
@@ -572,11 +570,18 @@ export async function listElections(input: {
 export async function listResults(input: {
   state: string;
   year: number;
-  level: string;
-  office?: string;
-  parentGeoid?: string;
-}): Promise<ResultRow[]> {
-  const normalizedOffice = input.office?.trim().toLowerCase() || null;
+} & (
+  | { level: string; office?: string; parentGeoid?: string }
+  | { level: "county"; includeCountyRaces: boolean; parentGeoid?: never }
+)): Promise<ResultRow[]> {
+  // Only the internal presidential display may batch levels. Never expand a
+  // caller-provided list into a read outside the publication gate.
+  const display = "includeCountyRaces" in input;
+  const levels = display
+    ? ["county", "city", "city_town", "town", "state", "federal_precincts", "non_geographic"]
+    : [input.level];
+  const includeCountyRaces = display && input.includeCountyRaces;
+  const normalizedOffice = display ? "president" : input.office?.trim().toLowerCase() || null;
   const parentGeoid = input.parentGeoid?.trim() || null;
   // The local rehearsal bypass belongs only to Minnesota. A Minnesota rehearsal
   // must never disable another guarded state's production-publication gate.
@@ -611,15 +616,16 @@ export async function listResults(input: {
         (row) =>
           row.state === input.state
           && row.year === input.year
-          && row.level === input.level
+          && matchesParent(row)
+          && levels.includes(row.level)
           && (
             normalizedOffice === null
             || row.office.toLowerCase() === normalizedOffice
-          )
-          && matchesParent(row),
+            || (includeCountyRaces && row.level === "county")
+          ),
       )
       .map((row) => ({
-        ...row,
+        ...resolvePresidentialBuckets(finalizeResultRowSummary(row)),
         jurisdictionTag: row.jurisdictionTag ?? jurisdictionTagForRow({
           state: row.state, jurisdictionCode: row.jurisdictionCode, jurisdictionName: row.jurisdictionName, level: row.level,
         }),
@@ -740,11 +746,12 @@ export async function listResults(input: {
           inner join elections on contests.election_id = elections.id
           left join source_documents on result_rows.source_document_id = source_documents.id
           where result_rows.state_code = ${input.state}
-            and result_rows.level = ${input.level}
+            and result_rows.level = any(string_to_array(${levels.join(",")}, ','))
             and elections.year = ${input.year}
             and (
               ${normalizedOffice}::text is null
               or lower(elections.office) = ${normalizedOffice}
+              or (${includeCountyRaces}::boolean and result_rows.level = 'county')
             )
           order by result_rows.jurisdiction_name, result_rows.candidate_name
         `) as typeof rows
@@ -819,23 +826,14 @@ export async function listResults(input: {
     `) as typeof rows;
   } catch (error) {
     rethrowReadErrorIfStrict(error);
-    if (requiresPublicationGate) return [];
-    return seedResults.filter((row) =>
-      row.state === input.state
-      && row.year === input.year
-      && row.level === input.level
-      && (
-        normalizedOffice === null
-        || row.office.toLowerCase() === normalizedOffice
-      )
-      && matchesParent(row)
-    );
+    throw new PublicPageError("database_read_unavailable", 503);
   }
 
   const grouped = new Map<string, ResultRow>();
+  const parties = new Map<string, string>();
 
   for (const row of rows) {
-    const key = row.office.toLowerCase() + "|" + row.jurisdictionCode;
+    const key = row.level + "|" + row.office.toLowerCase() + "|" + row.jurisdictionCode;
     const current =
       grouped.get(key) ??
       ({
@@ -862,11 +860,17 @@ export async function listResults(input: {
       } satisfies ResultRow);
 
     current.votes[row.candidateName] = row.votes;
-    current.totalVotes += row.votes;
+    parties.set(key + "|" + row.candidateName, row.party);
     grouped.set(key, current);
   }
 
-  return Array.from(grouped.values(), finalizeResultRowSummary);
+  return Array.from(grouped, ([key, value]) => {
+    const result = resolvePresidentialBuckets(finalizeResultRowSummary(value));
+    const party = parties.get(key + "|" + result.winner) ?? "";
+    if (/^(D|DEM|DFL|Democrat(ic)?)$/i.test(party)) result.winnerParty = "dem";
+    if (/^(R|REP|GOP|Republican)$/i.test(party)) result.winnerParty = "rep";
+    return result;
+  });
 }
 
 export async function listSources(input: { state: string; year: number }): Promise<SourceSummary[]> {
@@ -916,9 +920,7 @@ export async function listSources(input: { state: string; year: number }): Promi
     `) as typeof rows;
   } catch (error) {
     rethrowReadErrorIfStrict(error);
-    return seedSources.filter(
-      (source) => source.state === input.state && source.electionYear === input.year,
-    );
+    throw new PublicPageError("database_read_unavailable", 503);
   }
 
   return rows.map((row) => ({
@@ -989,7 +991,7 @@ export async function listIndicators(input: {
     `) as typeof rows;
   } catch (error) {
     rethrowReadErrorIfStrict(error);
-    return [];
+    throw new PublicPageError("database_read_unavailable", 503);
   }
 
   return rows.map((row) => ({
@@ -1088,13 +1090,12 @@ export async function listReviewRows(input: {
       where review_rows.state_code = ${input.state}
         and review_rows.election_year = ${input.year}
       order by review_rows.jurisdiction_name, review_rows.local_unit, review_rows.id
-      limit ${Math.min(Math.max(input.limit ?? 500, 1), 20000)}
+      limit ${Math.min(Math.max(input.limit ?? 500, 1), 5000)}
       offset ${input.offset ?? 0}
     `) as typeof rows;
   } catch (error) {
-    if (input.strict) throw error;
     rethrowReadErrorIfStrict(error);
-    return [];
+    throw new PublicPageError("database_read_unavailable", 503);
   }
 
   return rows.map((row) => ({
@@ -1179,13 +1180,12 @@ export async function listTurnoutRows(input: {
       where turnout_rows.state_code = ${input.state}
         and turnout_rows.election_year = ${input.year}
       order by turnout_rows.jurisdiction_name, turnout_rows.id
-      limit ${Math.min(Math.max(input.limit ?? 500, 1), 20000)}
+      limit ${Math.min(Math.max(input.limit ?? 500, 1), 5000)}
       offset ${input.offset ?? 0}
     `) as typeof rows;
   } catch (error) {
-    if (input.strict) throw error;
     rethrowReadErrorIfStrict(error);
-    return [];
+    throw new PublicPageError("database_read_unavailable", 503);
   }
 
   return rows.map((row) => ({
@@ -1208,6 +1208,7 @@ export async function listTurnoutRows(input: {
 
 export async function listHistoricalResultRows(input: {
   includeMetrics?: boolean;
+  includeVerification?: boolean;
   limit?: number;
   offset?: number;
   strict?: boolean;
@@ -1258,7 +1259,14 @@ export async function listHistoricalResultRows(input: {
             historical_result_rows.rep_votes as "repVotes",
             historical_result_rows.other_votes as "otherVotes",
             historical_result_rows.total_votes as "totalVotes",
-            case when ${Boolean(input.includeMetrics)} then historical_result_rows.metrics else '{}'::jsonb end as metrics,
+            case when ${Boolean(input.includeMetrics)} then historical_result_rows.metrics
+              when ${Boolean(input.includeVerification)} then jsonb_strip_nulls(jsonb_build_object(
+                'resultStatus', metrics->'resultStatus',
+                'sourcePage', coalesce(metrics->'sourcePage', metrics->'page'),
+                'sourceSheet', coalesce(metrics->'sourceSheet', metrics->'sheet', metrics->'sheetName'),
+                'sourceRow', coalesce(metrics->'sourceRow', metrics->'row'),
+                'cell', metrics->'cell'
+              )) else '{}'::jsonb end as metrics,
             source_documents.slug as "sourceDocumentSlug"
           from historical_result_rows
           left join source_documents on historical_result_rows.source_document_id = source_documents.id
@@ -1294,9 +1302,8 @@ export async function listHistoricalResultRows(input: {
           offset ${input.offset ?? 0}
         `) as typeof rows);
   } catch (error) {
-    if (input.strict) throw error;
     rethrowReadErrorIfStrict(error);
-    return [];
+    throw new PublicPageError("database_read_unavailable", 503);
   }
 
   return rows.map((row) => ({
@@ -1307,7 +1314,7 @@ export async function listHistoricalResultRows(input: {
     jurisdictionName: row.jurisdictionName,
     jurisdictionTag: row.jurisdictionTag ?? jurisdictionTagForRow({ state: row.state, jurisdictionCode: row.jurisdictionCode, jurisdictionName: row.jurisdictionName, level: row.sourceLevel }),
     localUnit: row.localUnit,
-    metrics: row.metrics as Record<string, unknown>,
+    metrics: input.includeVerification ? verificationMetrics(row.metrics) : row.metrics as Record<string, unknown>,
     otherVotes: row.otherVotes,
     repVotes: row.repVotes,
     rowMethod: row.rowMethod,
@@ -1321,10 +1328,14 @@ export async function listHistoricalResultRows(input: {
 
 export async function listEquipmentRows(input: {
   limit?: number;
+  offset?: number;
+  strict?: boolean;
   state: string;
   year: number;
 }): Promise<EquipmentRowSummary[]> {
+  validatePageOffset(input.offset);
   if (!hasReadableDatabase()) {
+    if (input.strict) throw new Error("Database required for complete evidence reads.");
     return [];
   }
 
@@ -1385,12 +1396,13 @@ export async function listEquipmentRows(input: {
       left join source_documents on equipment_rows.source_document_id = source_documents.id
       where equipment_rows.state_code = ${input.state}
         and equipment_rows.election_year = ${input.year}
-      order by equipment_rows.jurisdiction_name, equipment_rows.usage
+      order by equipment_rows.jurisdiction_name, equipment_rows.usage, equipment_rows.id
       limit ${Math.min(Math.max(input.limit ?? 5000, 1), 20000)}
+      offset ${input.offset ?? 0}
     `) as typeof rows;
   } catch (error) {
     rethrowReadErrorIfStrict(error);
-    return [];
+    throw new PublicPageError("database_read_unavailable", 503);
   }
 
   return rows.map((row) => {
@@ -1493,6 +1505,7 @@ export async function listCompletenessReport(input: { year: number }): Promise<C
         inner join contests on result_rows.contest_id = contests.id
         inner join elections on contests.election_id = elections.id
         where elections.year = ${input.year}
+          and lower(elections.office) = 'president'
         group by result_rows.state_code
       ),
       source_counts as (
@@ -1579,6 +1592,7 @@ export async function listCompletenessReport(input: { year: number }): Promise<C
           and historical_result_rows.election_year = 2020
           and historical_result_rows.jurisdiction_tag = result_rows.jurisdiction_tag
         where elections.year = ${input.year}
+          and lower(elections.office) = 'president'
           and result_rows.level = 'county'
           and result_rows.jurisdiction_tag is not null
         group by result_rows.state_code
@@ -1670,7 +1684,7 @@ export async function listCompletenessReport(input: { year: number }): Promise<C
     `) as StateAggregate[];
   } catch (error) {
     rethrowReadErrorIfStrict(error);
-    return seedCompletenessReport(input.year);
+    throw new PublicPageError("database_read_unavailable", 503);
   }
 
   return rows.map((row) => {
@@ -1762,46 +1776,37 @@ export async function listCompletenessReport(input: { year: number }): Promise<C
   });
 }
 
-export async function getCoverageSummary(input: {
-  state: string;
-  year: number;
-}): Promise<CoverageSummary | null> {
-  if (!hasReadableDatabase()) {
-    return getCoverage(input.state, input.year);
-  }
+type ElectionScope = { state: string; year: number };
 
-  const [stateList, countyResults, cityResults, cityTownResults, stateResults, sources, capabilities] = await Promise.all([
-    listStates(),
-    listResults({ state: input.state, year: input.year, level: "county" }),
-    listResults({ state: input.state, year: input.year, level: "city" }),
-    listResults({ state: input.state, year: input.year, level: "city_town" }),
-    listResults({ state: input.state, year: input.year, level: "state" }),
-    listSources(input),
-    getDatabaseCapabilitySummary(input),
+async function presidentialValidation({ state, year }: ElectionScope): Promise<ImportValidation | null> {
+  // Baselines are not validated by the parent 2024 package's presidential report.
+  if (year !== 2024) return null;
+  const sql = getReadSql();
+  const reports = await sql`
+    with result_runs as (
+      select distinct r.import_run_id
+      from result_rows r
+      join contests c on c.id = r.contest_id
+      join elections e on e.id = c.election_id
+      where r.state_code = ${state} and e.year = ${year} and lower(e.office) = 'president'
+    )
+    select v.passed, v.errors, v.warnings, v.metrics
+    from result_runs rr
+    left join import_runs i on i.id = rr.import_run_id and i.status = 'promoted'
+      and i.state_code = ${state} and i.election_year = ${year}
+    left join validation_reports v on v.import_run_id = i.id
+      and v.state_code = i.state_code and v.election_year = i.election_year
+    limit 2
+  `.catch(() => { throw new PublicPageError("database_read_unavailable", 503); }) as ImportValidation[];
+  // Mixed or unlinked runs cannot justify a single verification badge.
+  return reports.length === 1 && reports[0].metrics ? reports[0] : null;
+}
+
+export async function loadCoverageEvidence(input: ElectionScope) {
+  const [capabilities, report] = await Promise.all([
+    getDatabaseCapabilitySummary(input), presidentialValidation(input),
   ]);
-  const results = countyResults.length ? countyResults : cityResults.length ? cityResults : cityTownResults.length ? cityTownResults : stateResults;
-  const state = stateList.find((entry) => entry.code === input.state);
-
-  if (!state) {
-    return null;
-  }
-
-  const loadedJurisdictions = new Set(results.map((row) => row.jurisdictionCode)).size;
-
-  return {
-    state: input.state,
-    year: input.year,
-    expectedJurisdictions: loadedJurisdictions,
-    loadedJurisdictions,
-    resultRows: results.length,
-    sourceCount: sources.length,
-    validation: {
-      passed: results.length > 0 && sources.length > 0,
-      warnings: results.length > 0 ? [] : ["No result rows are loaded for this state yet."],
-      errors: [],
-    },
-    capabilities: capabilities ?? emptyCapabilities,
-  };
+  return { capabilities: capabilities ?? emptyCapabilities, report };
 }
 
 export async function listImportRuns(): Promise<ImportRunSummary[]> {
@@ -1838,7 +1843,7 @@ export async function listImportRuns(): Promise<ImportRunSummary[]> {
     `) as typeof rows;
   } catch (error) {
     rethrowReadErrorIfStrict(error);
-    return seedImportRuns;
+    throw new PublicPageError("database_read_unavailable", 503);
   }
 
   return rows.map((row) => ({

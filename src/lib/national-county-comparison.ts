@@ -1,4 +1,8 @@
-export const nationalComparisonYears = [2016, 2020, 2024] as const;
+import { supportedPresidentialYears } from "./api-version.ts";
+import { calculateVotes, roundComparison as round } from "./election-calculations.ts";
+import { presidentialCandidates, withheldCountyVotes } from "./state-year-results.ts";
+
+export const nationalComparisonYears = supportedPresidentialYears;
 
 export type NationalComparisonYear = (typeof nationalComparisonYears)[number];
 export type CountyWinner = "blue" | "red" | "tie" | "unavailable";
@@ -15,6 +19,10 @@ export type CanonicalCountyReference = {
 };
 
 export type CountyTurnoutSnapshot = {
+  sourceUrl?: string | null;
+  sourceIndex?: number;
+  level?: string;
+  warningRequired?: boolean;
   ballotsCast: number;
   denominatorNote: string;
   registeredVoters: number | null;
@@ -22,6 +30,8 @@ export type CountyTurnoutSnapshot = {
 };
 
 export type NationalCountyElectionSnapshot = {
+  sourceLocation?: string;
+  candidateDetailSuppressed?: true;
   caveat: string | null;
   confidence: CountyDataConfidence;
   demCandidate: string;
@@ -72,6 +82,9 @@ export type NationalYearDatasetCoverage = {
 };
 
 export type NationalYearDataset = {
+  // Server-only coverage indexes. A turnout row may exist without a result.
+  turnoutByTag?: Map<string, CountyTurnoutSnapshot>;
+  excludedTags?: Map<string, "duplicate" | "other_level">;
   coverage: NationalYearDatasetCoverage;
   family: "historical" | "results";
   snapshots: NationalCountySnapshotRecord[];
@@ -122,27 +135,12 @@ export type NationalComparisonResult = {
   summary: NationalComparisonSummary;
 };
 
-const candidateLabels: Record<NationalComparisonYear, { dem: string; rep: string }> = {
-  2016: { dem: "Hillary Clinton", rep: "Donald Trump" },
-  2020: { dem: "Joe Biden", rep: "Donald Trump" },
-  2024: { dem: "Kamala Harris", rep: "Donald Trump" },
-};
-
 const confidenceRank: Record<CountyDataConfidence, number> = {
   exact: 0,
   derived: 1,
   partial: 2,
   proxy: 3,
 };
-
-function round(value: number, digits = 4) {
-  const scale = 10 ** digits;
-  return Math.round((value + Number.EPSILON) * scale) / scale;
-}
-
-function finiteOrNull(value: number | null | undefined) {
-  return value == null || !Number.isFinite(value) ? null : value;
-}
 
 function percentage(numerator: number, denominator: number) {
   return denominator > 0 ? round((numerator / denominator) * 100) : null;
@@ -157,21 +155,12 @@ export function dataConfidenceForPath(input: {
   sourceStatus?: string | null;
   totalVotes: number | null;
 }): CountyDataConfidence {
+  const outcome = calculateVotes(input);
   if (
-    input.demVotes == null
-    || input.repVotes == null
-    || input.totalVotes == null
+    !outcome?.complete
+    || !input.totalVotes
     || input.sourceStatus === "needs_data"
     || input.sourceStatus === "candidate"
-  ) {
-    return "partial";
-  }
-  if (
-    input.demVotes < 0
-    || input.repVotes < 0
-    || (input.otherVotes ?? 0) < 0
-    || input.totalVotes <= 0
-    || input.totalVotes < input.demVotes + input.repVotes + (input.otherVotes ?? 0)
   ) {
     return "partial";
   }
@@ -188,7 +177,9 @@ export function dataConfidenceForPath(input: {
   return "exact";
 }
 
-export function makeNationalCountySnapshot(input: {
+export function makeNationalCountySnapshot(raw: {
+  sourceLocation?: string;
+  candidateDetailSuppressed?: true;
   caveat?: string | null;
   confidence: CountyDataConfidence;
   demVotes: number | null;
@@ -202,46 +193,32 @@ export function makeNationalCountySnapshot(input: {
   turnout?: CountyTurnoutSnapshot | null;
   year: NationalComparisonYear;
 }): NationalCountyElectionSnapshot {
-  const demVotes = finiteOrNull(input.demVotes);
-  const repVotes = finiteOrNull(input.repVotes);
-  let otherVotes = finiteOrNull(input.otherVotes);
-  let totalVotes = finiteOrNull(input.totalVotes);
-
-  if (otherVotes == null && totalVotes != null && demVotes != null && repVotes != null) {
-    otherVotes = Math.max(totalVotes - demVotes - repVotes, 0);
-  }
-  if (totalVotes == null && demVotes != null && repVotes != null && otherVotes != null) {
-    totalVotes = demVotes + repVotes + otherVotes;
-  }
-
-  const hasMajorPartyVotes = demVotes != null && repVotes != null && totalVotes != null && totalVotes > 0;
-  const winner: CountyWinner = !hasMajorPartyVotes
-    ? "unavailable"
-    : demVotes > repVotes
-      ? "blue"
-      : repVotes > demVotes
-        ? "red"
-        : "tie";
-  const demMarginVotes = hasMajorPartyVotes ? demVotes - repVotes : null;
-  const labels = candidateLabels[input.year];
+  const input = raw.candidateDetailSuppressed ? { ...raw, ...withheldCountyVotes(raw.totalVotes) } : raw;
+  const outcome = calculateVotes(input);
+  const winner: CountyWinner = outcome?.leader === "dem" ? "blue" : outcome?.leader === "rep" ? "red"
+    : outcome?.leader === "tie" ? "tie" : "unavailable";
+  const labels = presidentialCandidates[input.year];
+  const comparisonPct = (value?: number | null) => value == null ? null : round(value);
 
   return {
     caveat: input.caveat?.trim() || null,
-    confidence: input.confidence,
+    ...(input.candidateDetailSuppressed && { candidateDetailSuppressed: true as const }),
+    confidence: outcome?.complete && outcome.total ? input.confidence : "partial",
     demCandidate: labels.dem,
-    demMarginPct: demMarginVotes != null && totalVotes != null ? percentage(demMarginVotes, totalVotes) : null,
-    demMarginVotes,
-    demSharePct: demVotes != null && totalVotes != null ? percentage(demVotes, totalVotes) : null,
-    demVotes,
-    otherVotes,
+    demMarginPct: comparisonPct(outcome?.signedMarginPct),
+    demMarginVotes: outcome?.signedMargin ?? null,
+    demSharePct: comparisonPct(outcome?.demSharePct),
+    demVotes: outcome ? input.demVotes : null,
+    otherVotes: outcome?.other ?? null,
     repCandidate: labels.rep,
-    repSharePct: repVotes != null && totalVotes != null ? percentage(repVotes, totalVotes) : null,
-    repVotes,
+    repSharePct: comparisonPct(outcome?.repSharePct),
+    repVotes: outcome ? input.repVotes : null,
     sourceAuthority: input.sourceAuthority?.trim() || null,
     sourceConfidence: input.sourceConfidence?.trim() || null,
     sourceId: input.sourceId,
+    ...(input.sourceLocation && { sourceLocation: input.sourceLocation }),
     sourceUrl: input.sourceUrl?.trim() || null,
-    totalVotes,
+    totalVotes: outcome?.total ?? null,
     turnout: input.turnout ?? null,
     winner,
     year: input.year,
@@ -360,6 +337,84 @@ function missingTagCaveats(input: {
   return caveats;
 }
 
+function matchedCounty(
+  reference: CanonicalCountyReference,
+  from: NationalCountyElectionSnapshot,
+  to: NationalCountyElectionSnapshot,
+): NationalCountyComparisonRow {
+  const totalVoteChange = from.totalVotes != null && to.totalVotes != null
+    ? to.totalVotes - from.totalVotes
+    : null;
+  const turnoutBallotsChange = from.turnout && to.turnout
+    ? to.turnout.ballotsCast - from.turnout.ballotsCast
+    : null;
+  const direction = flipDirection(from.winner, to.winner);
+
+  return {
+    aliases: reference.aliases,
+    caveat: combineCaveats(reference.caveat, from.caveat, to.caveat),
+    confidence: combineConfidence(from.confidence, to.confidence),
+    county: reference.displayName,
+    direction,
+    fips: reference.fips,
+    from,
+    jurisdictionTag: reference.jurisdictionTag,
+    marginSwingPct: from.demMarginPct != null && to.demMarginPct != null
+      ? round(to.demMarginPct - from.demMarginPct)
+      : null,
+    state: reference.state,
+    to,
+    totalVoteChange,
+    totalVoteChangePct: totalVoteChange != null && from.totalVotes != null
+      ? percentage(totalVoteChange, from.totalVotes)
+      : null,
+    turnoutBallotsChange,
+    turnoutBallotsChangePct: turnoutBallotsChange != null && from.turnout
+      ? percentage(turnoutBallotsChange, from.turnout.ballotsCast)
+      : null,
+  };
+}
+
+export type PinGap = {
+  fips: string;
+  county: string | null;
+  state: string | null;
+  reason: "unknown" | "missing_both" | "missing_from" | "missing_to" | "not_comparable";
+};
+
+export function countyPairGap(from?: NationalCountyElectionSnapshot, to?: NationalCountyElectionSnapshot) {
+  if (!from) return to ? "missing_from" : "missing_both";
+  if (!to) return "missing_to";
+  return from.winner === "unavailable" || to.winner === "unavailable" ? "not_comparable" : null;
+}
+
+// Reuse the two already-loaded datasets, before search, outcome and state filters.
+// Never use a parent geography or a similarly named county to fill a gap.
+export function comparePinnedCounties(
+  pins: string[], references: CanonicalCountyReference[], start: NationalYearDataset, end: NationalYearDataset,
+) {
+  const rows: NationalCountyComparisonRow[] = [];
+  const gaps: PinGap[] = [];
+  const fromMap = snapshotMap(start);
+  const toMap = snapshotMap(end);
+  for (const fips of pins) {
+    const ref = references.find(row => row.fips === fips);
+    if (!ref) {
+      gaps.push({ fips, county: null, state: null, reason: "unknown" });
+      continue;
+    }
+    const from = fromMap.get(ref.jurisdictionTag);
+    const to = toMap.get(ref.jurisdictionTag);
+    const reason = countyPairGap(from, to);
+    if (reason) {
+      gaps.push({ fips, county: ref.displayName, state: ref.state, reason });
+    } else if (from && to) {
+      rows.push(matchedCounty(ref, from, to));
+    }
+  }
+  return { rows, gaps };
+}
+
 export function buildNationalCountyComparison(input: {
   direction?: CountyFlipDirection | "all";
   fips?: string;
@@ -374,13 +429,14 @@ export function buildNationalCountyComparison(input: {
   const fromMap = snapshotMap(input.from, state);
   const toMap = snapshotMap(input.to, state);
   const allMatchedRows: NationalCountyComparisonRow[] = [];
-  const notComparableRows = scopedReferences.filter((reference) => {
-    const from = fromMap.get(reference.jurisdictionTag);
-    const to = toMap.get(reference.jurisdictionTag);
-    return Boolean(from && to && (from.winner === "unavailable" || to.winner === "unavailable"));
-  }).length;
+  const gaps = { missing_from: 0, missing_to: 0, missing_both: 0, not_comparable: 0 };
 
   for (const reference of scopedReferences) {
+    const from = fromMap.get(reference.jurisdictionTag);
+    const to = toMap.get(reference.jurisdictionTag);
+    const reason = countyPairGap(from, to);
+    if (reason) gaps[reason]++;
+    if (reason || !from || !to) continue;
     if (input.fips && reference.fips !== input.fips) {
       continue;
     }
@@ -388,46 +444,7 @@ export function buildNationalCountyComparison(input: {
       continue;
     }
 
-    const from = fromMap.get(reference.jurisdictionTag);
-    const to = toMap.get(reference.jurisdictionTag);
-    if (!from || !to) {
-      continue;
-    }
-    if (from.winner === "unavailable" || to.winner === "unavailable") {
-      continue;
-    }
-
-    const totalVoteChange = from.totalVotes != null && to.totalVotes != null
-      ? to.totalVotes - from.totalVotes
-      : null;
-    const turnoutBallotsChange = from.turnout && to.turnout
-      ? to.turnout.ballotsCast - from.turnout.ballotsCast
-      : null;
-    const direction = flipDirection(from.winner, to.winner);
-
-    allMatchedRows.push({
-      aliases: reference.aliases,
-      caveat: combineCaveats(reference.caveat, from.caveat, to.caveat),
-      confidence: combineConfidence(from.confidence, to.confidence),
-      county: reference.displayName,
-      direction,
-      fips: reference.fips,
-      from,
-      jurisdictionTag: reference.jurisdictionTag,
-      marginSwingPct: from.demMarginPct != null && to.demMarginPct != null
-        ? round(to.demMarginPct - from.demMarginPct)
-        : null,
-      state: reference.state,
-      to,
-      totalVoteChange,
-      totalVoteChangePct: totalVoteChange != null && from.totalVotes != null
-        ? percentage(totalVoteChange, from.totalVotes)
-        : null,
-      turnoutBallotsChange,
-      turnoutBallotsChangePct: turnoutBallotsChange != null && from.turnout
-        ? percentage(turnoutBallotsChange, from.turnout.ballotsCast)
-        : null,
-    });
+    allMatchedRows.push(matchedCounty(reference, from, to));
   }
 
   allMatchedRows.sort((left, right) => (
@@ -451,17 +468,16 @@ export function buildNationalCountyComparison(input: {
 
   const fromScopeCoverage = coverageForScope(input.from, state);
   const toScopeCoverage = coverageForScope(input.to, state);
-  const missingFromRows = scopedReferences.filter(
-    (row) => !fromMap.has(row.jurisdictionTag) && toMap.has(row.jurisdictionTag),
-  ).length;
-  const missingToRows = scopedReferences.filter(
-    (row) => fromMap.has(row.jurisdictionTag) && !toMap.has(row.jurisdictionTag),
-  ).length;
-  const missingBothRows = scopedReferences.filter(
-    (row) => !fromMap.has(row.jurisdictionTag) && !toMap.has(row.jurisdictionTag),
-  ).length;
+  const { missing_from: missingFromRows, missing_to: missingToRows,
+    missing_both: missingBothRows, not_comparable: notComparableRows } = gaps;
   const matchedCanonicalRows = Math.max(scopedReferences.length - missingFromRows - missingToRows - missingBothRows - notComparableRows, 0);
   const caveats = missingTagCaveats({ fromMap, references: scopedReferences, state, toMap });
+  if (input.from.year === 2012 || input.to.year === 2012) {
+    caveats.push("2012 coverage is limited to county results with a stored, matching county identifier. A county profile may show additional history that Compare cannot match.");
+  }
+  if (fromScopeCoverage.duplicateTags || toScopeCoverage.duplicateTags) {
+    caveats.push("Duplicate county results are excluded. They are not summed or selected arbitrarily.");
+  }
   if (input.from.source === "seed_fallback" || input.to.source === "seed_fallback") {
     caveats.unshift(
       "The database was unavailable or not configured, so this response uses the limited built-in seed fallback and is not a national comparison release.",
@@ -512,6 +528,80 @@ export function sumYearCoverage(values: NationalYearDatasetCoverage[]) {
   return values.reduce(addCoverage, emptyCoverage());
 }
 
+function compactSnapshot(snapshot: NationalCountyComparisonRow["from"]) {
+  return {
+    confidence: snapshot.confidence,
+    demCandidate: snapshot.demCandidate,
+    demMarginPct: snapshot.demMarginPct,
+    demMarginVotes: snapshot.demMarginVotes,
+    demSharePct: snapshot.demSharePct,
+    demVotes: snapshot.demVotes,
+    otherVotes: snapshot.otherVotes,
+    repCandidate: snapshot.repCandidate,
+    repSharePct: snapshot.repSharePct,
+    repVotes: snapshot.repVotes,
+    sourceId: snapshot.sourceId,
+    ...(snapshot.sourceLocation && { sourceLocation: snapshot.sourceLocation }),
+    totalVotes: snapshot.totalVotes,
+    turnout: snapshot.turnout,
+    winner: snapshot.winner,
+    year: snapshot.year,
+  };
+}
+
+export function compactComparisonRow(row: NationalCountyComparisonRow) {
+  return {
+    caveat: row.caveat,
+    confidence: row.confidence,
+    county: row.county,
+    direction: row.direction,
+    fips: row.fips,
+    from: compactSnapshot(row.from),
+    jurisdictionTag: row.jurisdictionTag,
+    marginSwingPct: row.marginSwingPct,
+    state: row.state,
+    to: compactSnapshot(row.to),
+    totalVoteChange: row.totalVoteChange,
+    totalVoteChangePct: row.totalVoteChangePct,
+  };
+}
+
+export type ComparisonSource = { authority: string | null; sourceUrl: string | null };
+
+// Keep the compact national view small. A reused source ID alone does not
+// identify a document across years and states.
+export function compactComparisonPage(rows: NationalCountyComparisonRow[]) {
+  const sources: ComparisonSource[] = [];
+  const indices = new Map<string, number>();
+  function index({ sourceAuthority: authority, sourceUrl }: Pick<NationalCountyElectionSnapshot, "sourceAuthority" | "sourceUrl">) {
+    const key = JSON.stringify([authority, sourceUrl]);
+    const found = indices.get(key);
+    if (found !== undefined) return found;
+    const next = sources.length;
+    sources.push({ authority, sourceUrl });
+    indices.set(key, next);
+    return next;
+  }
+
+  function withSources(snapshot: ReturnType<typeof compactSnapshot>, full: NationalCountyElectionSnapshot) {
+    const sourceIndex = index(full);
+    if (!snapshot.turnout?.sourceUrl) return { ...snapshot, sourceIndex };
+    const { sourceUrl, ...turnout } = snapshot.turnout;
+    return { ...snapshot, sourceIndex, turnout: {
+      ...turnout, sourceIndex: index({ sourceAuthority: null, sourceUrl }),
+    } };
+  }
+  const data = rows.map(row => {
+    const compact = compactComparisonRow(row);
+    return {
+      ...compact,
+      from: withSources(compact.from, row.from),
+      to: withSources(compact.to, row.to),
+    };
+  });
+  return { data, sources };
+}
+
 function csvCell(value: unknown) {
   if (value == null) return "";
   const text = String(value);
@@ -554,6 +644,14 @@ export function nationalCountyComparisonsToCsv(rows: NationalCountyComparisonRow
     "from_source_url",
     "to_source_id",
     "to_source_url",
+    "from_ballots_cast",
+    "from_registered_voters",
+    "from_turnout_pct",
+    "from_denominator_note",
+    "to_ballots_cast",
+    "to_registered_voters",
+    "to_turnout_pct",
+    "to_denominator_note",
   ];
   const lines = rows.map((row) => [
     row.state,
@@ -590,6 +688,14 @@ export function nationalCountyComparisonsToCsv(rows: NationalCountyComparisonRow
     row.from.sourceUrl,
     row.to.sourceId,
     row.to.sourceUrl,
+    row.from.turnout?.ballotsCast,
+    row.from.turnout?.registeredVoters,
+    row.from.turnout?.turnoutPct,
+    row.from.turnout?.denominatorNote,
+    row.to.turnout?.ballotsCast,
+    row.to.turnout?.registeredVoters,
+    row.to.turnout?.turnoutPct,
+    row.to.turnout?.denominatorNote,
   ].map(csvCell).join(","));
 
   return [headers.join(","), ...lines].join("\r\n");

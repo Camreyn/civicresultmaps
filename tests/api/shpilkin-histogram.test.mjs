@@ -330,15 +330,10 @@ test("county options include only local rows with canonical county tags", () => 
   assert.deepEqual(options, [{ name: "Alpha County", tag: "county:01001" }]);
 });
 
-test("history loads complete state review and turnout inputs within the supported 20,000-row bound", () => {
-  const page = readFileSync("src/app/page.tsx", "utf8");
-  const access = readFileSync("src/lib/data-access.ts", "utf8");
-
-  assert.match(page, /needsReviewRows = activeTab === "history" \|\| needsReview/u);
-  assert.match(page, /limit: activeTab === "history" \|\| activeTab === "exports" \? 20000 : 5000/u);
-  assert.match(page, /listTurnoutRows\(\{[^}]*limit: 20000/u);
-  assert.equal(
-    [...access.matchAll(/limit \$\{Math\.min\(Math\.max\(input\.limit \?\? 500, 1\), 20000\)\}/gu)].length,
-    2,
-  );
+test("history uses complete paged review and turnout inputs with reporting-unit identities", () => {
+  const workspace = readFileSync("src/lib/workspace-data.ts", "utf8");
+  assert.match(workspace, /needsReviewRows = plan.review \|\| tab === "history"/u);
+  assert.match(workspace, /includeReportingUnitIdentity: tab === "history"/u);
+  assert.match(workspace, /needsReviewRows \? listAllReviewRows\(\{ \.\.\.scope, \.\.\.identity/u);
+  assert.match(workspace, /plan.history \? listAllTurnoutRows\(\{ \.\.\.scope, \.\.\.identity/u);
 });

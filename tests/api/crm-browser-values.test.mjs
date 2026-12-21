@@ -12,7 +12,7 @@ test("expected browser rows use all-candidate totals, margins, zero votes, and t
   const expected = expectedDisplayRows(currentRows, "WI", 2024);
   assert.deepEqual(expected.map((row) => row.cells), [
     { jurisdictionName: "Alpha County", winner: "Harris", demVotes: "100", repVotes: "90", totalVotes: "200", margin: "10 (5.00%)" },
-    { jurisdictionName: "Zero County", winner: "", demVotes: "0", repVotes: "0", totalVotes: "0", margin: "0 (0.00%)" },
+    { jurisdictionName: "Zero County", winner: "No votes reported", demVotes: "0", repVotes: "0", totalVotes: "0", margin: "Unavailable" },
     { jurisdictionName: "Tie County", winner: "Tie", demVotes: "50", repVotes: "50", totalVotes: "100", margin: "0 (0.00%)" },
   ]);
   assert.equal(expected[0].tag, "county:55001");
@@ -30,6 +30,17 @@ test("expected historical rows map candidate names by year and preserve all-cand
   assert.equal(expectedDisplayRows(historical, "WI", 2012)[0].cells.totalVotes, "110");
   assert.equal(expectedDisplayRows(historical, "WI", 2016)[0].cells.winner, "Clinton");
   assert.equal(expectedDisplayRows(historical, "WI", 2020)[0].cells.winner, "Biden");
+  const missing = expectedDisplayRows([{ ...historical[2], demVotes: null }], "WI", 2020)[0].cells;
+  assert.deepEqual([missing.winner, missing.demVotes, missing.margin], ["Winner unavailable", "Unavailable", "Unavailable"]);
+});
+
+test("browser checks ignore other offices and do not award an aggregated Other bucket", () => {
+  const row = { ...currentRows[0], votes: { Harris: 30, Trump: 25, Other: 45 }, totalVotes: 100,
+    winner: "Winner unavailable", marginVotes: 0, marginPct: 0 };
+  const expected = expectedDisplayRows([{ ...row, office: "Senate" }, row], "WI", 2024);
+  assert.equal(expected.length, 1);
+  assert.equal(expected[0].cells.margin, "Unavailable");
+  assert.throws(() => expectedDisplayRows([{ ...row, winner: "Other" }], "WI", 2024), /inconsistent_expected_outcome/);
 });
 
 test("expected browser rows reject wrong scope, duplicate identity, and inconsistent arithmetic", () => {

@@ -8,6 +8,8 @@ Build a reproducible, source-cited election data pipeline that lets CivicResultM
 
 The project does not assert fraud. It exposes data quality, reconciliation, provenance, and review signals.
 
+For 2026 election release status, corrections and timestamped source revisions, read [2026 general election release history](2026-general-releases.md).
+
 For historical 2016/2020 review-row eligibility, candidate-neutral fields, indicator thresholds, broad-signal warnings, and promotion rules, read [`docs/historical-advisory-indicators.md`](../historical-advisory-indicators.md).
 
 For Alaska's retained 2012/2016/2020 official registration snapshots, exact source replay, and source-only turnout limitations, read [`docs/ak-historical-registration-source-review.md`](../ak-historical-registration-source-review.md).
@@ -214,6 +216,17 @@ A state is strong when it has:
 
 A state may still be acceptable with gaps, but the gaps must be documented in source inventories and website-facing caveats.
 
+## Native reader boundaries
+
+`civic_etl/native.py` dispatches by state and certified-results format,
+attaches historical rows and validates expected metrics. Readers in
+`civic_etl/parsers/` return results, review rows, turnout rows, optionally
+historical rows, then metrics. Keep the parser identifier stable when moving
+code. The Texas staging fingerprint covers the dispatcher, parser tree and
+shared reader dependencies; it does not retroactively attest older artifacts.
+Run `python -m unittest discover -s tests/python` for parser fixtures,
+dispatch and staging checks.
+
 ## Common Commands
 
 ```powershell
@@ -283,6 +296,26 @@ Workers should verify the relevant state appears through the public API or UI pa
 - `/api/native-source-packages?state=<STATE>`
 
 If an endpoint is missing or incomplete, document that as remaining risk or add the smallest implementation needed.
+
+### Workspace regression checks
+
+`src/lib/workspace-data.ts` chooses the rows needed by each tab. The map uses
+county vote-method summaries; Methods and Exports need complete EAC rows.
+Group results by level, office and jurisdiction before selecting a presidential
+display. Keep parent-scoped local queries separate from the display batch.
+
+Run `npm run test:api` for query, paging, rendering and export regressions,
+and `npm run test:e2e:workspace` for browser coverage. After a production build,
+`npm run benchmark:workspace` starts a temporary seed-data server and measures
+five fresh Chromium contexts. Compare decoded HTML/JS bytes, time to filter
+Waukesha and time to display Minnesota after a state switch. Timings are diagnostic, not production numbers or CI thresholds.
+
+The production WI seed page has decoded first-load budgets of 960,000 bytes of
+Next.js JavaScript and 220,000 bytes of HTML. The benchmark checks the median;
+the production workspace browser suite also checks a cold page and verifies no
+state-specific route prefetches or idle county searches. Both use
+`tests/e2e/workspace-budget.ts`. When changing these limits, compare like-for-like
+builds and document the reason. Do not extrapolate seed sizes to live state data.
 
 ### Merge-gated API verification
 

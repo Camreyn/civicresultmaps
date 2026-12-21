@@ -19,6 +19,7 @@ const endpoints = [
   ["GET", "/api/v1/jurisdictions", "Paginated canonical county registry"],
   ["GET", "/api/v1/jurisdictions/search", "FIPS, county-name, and alias search"],
   ["GET", "/api/v1/confidence", "Shared confidence vocabulary"],
+  ["GET", "/api/v1/elections/2026/releases", "2026 status, evidence and optional vote counts; use ?view=history or ?releaseId=… for earlier revisions"],
   ["GET", "/api/v1/releases", "Versioned public data release catalog"],
   ["GET", "/api/v1/releases/{releaseId}/download", "Product-specific immutable ZIP"],
   ["GET", "/api/v1/equipment-systems", "Feature-gated equipment catalog summaries"],

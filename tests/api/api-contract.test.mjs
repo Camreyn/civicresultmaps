@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+const crmExports = readFileSync("src/app/workspace/exports.ts", "utf8");
+const crmTable = readFileSync("src/app/results/results-table.tsx", "utf8");
+const crmSources = readFileSync("src/app/workspace/sources.tsx", "utf8");
+const crmGuides = readFileSync("src/app/workspace/guides.ts", "utf8");
+const crmIssues = readFileSync("src/app/workspace/issues.ts", "utf8");
+const crmScreening = readFileSync("src/app/workspace/screening.tsx", "utf8");
+const crmReview = readFileSync("src/app/workspace/review.ts", "utf8");
+const crmHistory = readFileSync("src/app/workspace/history.tsx", "utf8");
+const crmNotes = readFileSync("src/app/workspace/data-notes.ts", "utf8");
+const crmDirection = readFileSync("src/app/results/review-direction.ts", "utf8");
+const crmTour = readFileSync("src/app/workspace/tour.ts", "utf8");
+
 const packageJson = JSON.parse(readFileSync("package.json", "utf8"));
 
 function test(name, fn) {
@@ -17,7 +29,6 @@ test("project is branded for Civic Result Maps", () => {
 test("README links graph calculation documentation", () => {
   const readme = readFileSync("README.md", "utf8");
   const graphDocs = readFileSync("docs/review-graph-calculations.md", "utf8");
-  const tabs = readFileSync("src/app/workspace-tabs.tsx", "utf8");
 
   assert.match(readme, /docs\/review-graph-calculations\.md/);
   assert.match(readme, /advisory review signals/);
@@ -37,7 +48,7 @@ test("README links graph calculation documentation", () => {
   assert.match(graphDocs, /Statistical detection of systematic election irregularities/);
   assert.match(graphDocs, /Statistical anomalies in 2011-2012 Russian elections/);
   assert.match(graphDocs, /not findings of fraud, tampering, misconduct, or intent/);
-  assert.match(tabs, /return rowsToCsv\(headers, rows\)/);
+  assert.match(crmExports, /return rowsToCsv\(headers, rows\)/);
 });
 
 test("public API route contracts exist", () => {
@@ -112,6 +123,22 @@ test("precinct delivery API validates immutable geometry before parent transfer"
 });
 
 
+test("precinct delivery API validates immutable geometry before county transfer", () => {
+  const route = readFileSync(
+    "src/app/api/precinct-geography/route.ts",
+    "utf8",
+  );
+  const server = readFileSync(
+    "src/lib/precinct-delivery-server.ts",
+    "utf8",
+  );
+  assert.match(route, /listPrecinctGeometryManifestViews\(registry\)/);
+  assert.match(route, /readParentScopedPrecinctDelivery/);
+  assert.match(route, /parentGeoid/);
+  assert.doesNotMatch(route, /includeBlocked/);
+  assert.match(server, /delivery artifact SHA-256 does not match manifest/);
+  assert.match(server, /selectPrecinctDeliveryFeatures/);
+});
 
 test("mutable public caches advance with the monotonic data revision", () => {
   const api = readFileSync("src/lib/api.ts", "utf8");
@@ -171,7 +198,9 @@ test("state links expose data-rich social previews", () => {
   assert.match(preview, /Advisory flags/);
   assert.match(preview, /Map-ready states/);
   assert.match(preview, /socialUrlPath/);
-  assert.match(preview, /map-v7/);
+  assert.match(preview, /map-v8/);
+  assert.match(socialCard, /candidateNamesForYear\(preview.year\)/);
+  assert.match(socialCard, /countyFill\(feature.winner, candidates\)/);
   assert.doesNotMatch(preview, /Data Preview/);
   assert.match(socialCard, /ImageResponse/);
   assert.match(socialCard, /1200/);
@@ -182,8 +211,6 @@ test("state links expose data-rich social previews", () => {
 });
 test("public year-filtered APIs default missing year to 2024", () => {
   const routes = [
-    "src/app/api/results/route.ts",
-    "src/app/api/sources/route.ts",
     "src/app/api/coverage/route.ts",
     "src/app/api/indicators/route.ts",
     "src/app/api/review-rows/route.ts",
@@ -202,10 +229,10 @@ test("results API keeps contest offices separated", () => {
   const route = readFileSync("src/app/api/results/route.ts", "utf8");
   const dataAccess = readFileSync("src/lib/data-access.ts", "utf8");
 
-  assert.match(route, /officeQuery\.parse\(officeParam\)/);
+  assert.match(route, /officeQuery\.removeDefault\(\)\.min\(1\)\.optional\(\)/);
   assert.match(
     route,
-    /listResults\(\{[\s\S]*?state,[\s\S]*?year,[\s\S]*?level,[\s\S]*?office,[\s\S]*?parentGeoid,/,
+    /listResults\(\{ \.\.\.parsed\.data, parentGeoid \}\)/,
   );
   assert.match(route, /parentGeoidQuery\.safeParse/);
   assert.match(route, /isValidLocalGeographyParentId/);
@@ -226,8 +253,10 @@ test("map joins support repository GeoJSON county name variants", () => {
   const explorer = readFileSync("src/app/results-explorer.tsx", "utf8");
   const socialCard = readFileSync("src/app/api/social-card/route.tsx", "utf8");
   const productionValidator = readFileSync("scripts/validate-production-map-joins.mjs", "utf8");
-  assert.match(explorer, /county_name/);
-  assert.match(explorer, /function featureName/);
+  const sharedPaint = readFileSync("src/lib/workspace-map-paint.ts", "utf8");
+  assert.match(sharedPaint, /county_name/);
+  assert.match(sharedPaint, /function featureName/);
+  assert.match(explorer, /featureName/);
   assert.match(explorer, /ak-house-districts\.geojson/);
   assert.match(explorer, /lon - 360/);
   assert.doesNotMatch(explorer, /state === "HI" && normalizeName\(name\) === "KALAWAO"/);
@@ -322,7 +351,7 @@ test("source URLs remain first-class in explorer UX", () => {
   const catalog = readFileSync("src/app/workspace-source-catalog.tsx", "utf8");
   const tabs = readFileSync("src/app/workspace-tabs.tsx", "utf8");
 
-  assert.match(explorer, /table-source-link/);
+  assert.match(crmTable, /table-source-link/);
   assert.match(explorer, /Open source/);
   assert.match(explorer, /SourceDrawerPayload/);
   assert.match(explorer, /Source Drawer/);
@@ -380,66 +409,66 @@ test("review indicators explain advisory meaning", () => {
 
   assert.match(eli5, /ELI5/);
   assert.equal(packageJson.dependencies.jszip.length > 0, true);
-  assert.match(tabs, /Data Notes/);
-  assert.match(tabs, /Why this is missing or limited/);
+  assert.match(crmSources, /Data Notes/);
+  assert.match(crmSources, /Why this is missing or limited/);
   assert.match(tabs, /Review Guide/);
   assert.match(tabs, /Guided Workflows/);
-  assert.match(tabs, /Review a state/);
-  assert.match(tabs, /Submit a public-records request/);
-  assert.match(tabs, /Submit a government response/);
-  assert.match(tabs, /Report a data\/source issue/);
-  assert.match(tabs, /Export a review packet/);
-  assert.match(tabs, /data-gap-banner/);
-  assert.match(tabs, /statewide-only/);
-  assert.match(tabs, /partial-geometry/);
-  assert.match(tabs, /missing review rows or missing flags/);
-  assert.match(tabs, /blocked by source gaps/);
+  assert.match(crmGuides, /Review a state/);
+  assert.match(crmGuides, /Submit a public-records request/);
+  assert.match(crmGuides, /Submit a government response/);
+  assert.match(crmGuides, /Report a data\/source issue/);
+  assert.match(crmGuides, /Export a review packet/);
+  assert.match(crmSources, /data-gap-banner/);
+  assert.match(crmSources, /statewide-only/);
+  assert.match(crmSources, /partial-geometry/);
+  assert.match(crmSources, /missing review rows or missing flags/);
+  assert.match(crmSources, /blocked by source gaps/);
   assert.match(tabs, /How to Review Responsibly/);
   assert.match(tabs, /Reviewer Checklist/);
   assert.match(tabs, /Glossary/);
   assert.match(tabs, /Report Data Issue/);
-  assert.match(tabs, /githubIssueUrl/);
-  assert.match(tabs, /githubDataReviewTemplate/);
-  assert.match(tabs, /template: githubDataReviewTemplate/);
-  assert.match(tabs, /issue_type/);
-  assert.match(tabs, /what_looks_wrong/);
-  assert.doesNotMatch(tabs, /## What looks wrong\?/);
+  assert.match(crmIssues, /githubIssueUrl/);
+  assert.match(crmIssues, /githubDataReviewTemplate/);
+  assert.match(crmIssues, /template: githubDataReviewTemplate/);
+  assert.match(crmIssues, /issue_type/);
+  assert.match(crmIssues, /what_looks_wrong/);
+  assert.doesNotMatch(crmIssues, /## What looks wrong\?/);
   assert.match(tabs, /Source Manifest JSON/);
   assert.match(tabs, /Import Summary JSON/);
   assert.match(tabs, /All Files ZIP/);
   assert.match(tabs, /Review Packet ZIP/);
-  assert.match(tabs, /review-packet-manifest\.json/);
-  assert.match(tabs, /caveats\.json/);
-  assert.match(tabs, /readiness-summary\.json/);
-  assert.match(tabs, /indicator-summary\.json/);
-  assert.match(tabs, /missing-data-checklist\.json/);
-  assert.match(tabs, /issue-links\.json/);
-  assert.match(tabs, /SUMMARY\.md/);
+  assert.match(crmExports, /review-packet-manifest\.json/);
+  assert.match(crmExports, /caveats\.json/);
+  assert.match(crmExports, /readiness-summary\.json/);
+  assert.match(crmExports, /indicator-summary\.json/);
+  assert.match(crmExports, /missing-data-checklist\.json/);
+  assert.match(crmExports, /issue-links\.json/);
+  assert.match(crmExports, /SUMMARY\.md/);
   assert.match(tabs, /exportReviewPackage/);
   assert.match(tabs, /indicatorExplanation/);
   assert.match(tabs, /flagMethodologyGuides/);
   assert.match(tabs, /Flag Calculation Guide/);
   assert.match(tabs, /Alternative explanations/);
-  assert.match(tabs, /Vote-share correlation/);
+  assert.match(crmGuides, /Vote-share correlation/);
   assert.match(tabs, /advisory indicator/);
   assert.match(tabs, /Flagged counties/);
   assert.match(tabs, /Flagged areas/);
   assert.match(tabs, /auditContextSummary/);
   assert.match(tabs, /denominatorContextSummary/);
   assert.match(tabs, /severityBucket/);
-  assert.match(tabs, /Vote-Share by Vote-Count Scatterplot/);
-  assert.match(tabs, /Presidential-Versus-Comparison Drop-Off Histogram/);
-  assert.match(tabs, /Ticket-Splitting Proxy/);
-  assert.match(tabs, /buildTicketSplitSummary/);
-  assert.match(tabs, /comparisonContestFromCoverageMode/);
-  assert.match(tabs, /comparisonContestLabel/);
-  assert.match(tabs, /comparison-contest proxy/);
-  assert.match(tabs, /How to read this/);
-  assert.match(tabs, /downloadSvgElement/);
-  assert.match(tabs, /Partial screening data/);
+  assert.match(crmScreening, /Vote-Share by Vote-Count Scatterplot/);
+  assert.match(crmScreening, /Presidential-Versus-Comparison Drop-Off Histogram/);
+  assert.match(crmScreening, /Ticket-Splitting Proxy/);
+  assert.match(crmScreening, /buildTicketSplitSummary/);
+  assert.match(crmReview, /comparisonContestFromCoverageMode/);
+  assert.match(crmReview, /comparisonContestLabel/);
+  assert.match(crmScreening, /comparison-contest proxy/);
+  assert.match(crmScreening, /How to read this/);
+  assert.match(crmScreening, /downloadSvgElement/);
+  assert.match(crmScreening, /Partial screening data/);
   assert.match(tabs, /staticChartDiagnostic/);
   assert.match(tabs, /flagMixDiagnostic/);
-  assert.match(tabs, /historicalContextDiagnostic/);
+  assert.match(crmHistory, /historicalContextDiagnostic/);
   assert.match(tabs, /KlimekFingerprint/);
   assert.match(klimek, /Klimek-Style Vote Fingerprint \+ Aligned Marginals/);
   assert.match(klimek, /same reporting-unit identity/);
@@ -461,39 +490,39 @@ test("review indicators explain advisory meaning", () => {
   assert.match(tabs, /methodology-card/);
   assert.match(tabs, /Read this carefully/);
   assert.match(tabs, /Official References/);
-  assert.match(tabs, /Vote-share scatterplot/);
-  assert.match(tabs, /Drop-off histogram/);
-  assert.match(tabs, /Turnout and registration checks/);
-  assert.match(tabs, /Klimek-style fingerprints/);
-  assert.match(tabs, /Shpilkin-style distribution histograms/);
-  assert.match(tabs, /EAC Quality Monitoring Program/);
-  assert.match(tabs, /EAC Voting System Reports Collection/);
-  assert.match(tabs, /NIST Voting Program/);
-  assert.match(tabs, /stateDataNoteOverrides/);
-  assert.match(tabs, /Wisconsin native review rows/);
-  assert.match(tabs, /WEC ward results workbook/);
-  assert.match(tabs, /Washington participating-county precinct rows/);
-  assert.match(tabs, /5,309 vote gap/);
-  assert.match(tabs, /North Carolina uses official Real Precinct=Y rows/);
-  assert.match(tabs, /3,923,739 of 5,699,141 presidential votes/);
-  assert.match(tabs, /Arizona SOS signed statewide canvass county presidential rows are loaded/);
-  assert.match(tabs, /PDF host still blocks scripted downloads/);
-  assert.match(tabs, /Georgia SOS media export JSON/);
-  assert.match(tabs, /county presidential candidate rows sum 19 votes higher/);
-  assert.match(tabs, /17 zero-total precinct entries are omitted/);
-  assert.match(tabs, /Nevada Secretary of State archived statewide general election results/);
-  assert.match(tabs, /live NVSOS and Silver State hosts still return Incapsula/);
-  assert.match(tabs, /Mississippi statewide recap CSV rows are loaded/);
-  assert.match(tabs, /11 import-ready Mississippi OCR counties/);
-  assert.match(tabs, /SOS Active Voter Count Reports page is an official denominator lead/);
-  assert.match(tabs, /archive iframe targets, direct recap files, or the SOS request path/);
+  assert.match(crmGuides, /Vote-share scatterplot/);
+  assert.match(crmGuides, /Drop-off histogram/);
+  assert.match(crmGuides, /Turnout and registration checks/);
+  assert.match(crmGuides, /Klimek-style fingerprints/);
+  assert.match(crmGuides, /Shpilkin-style distribution histograms/);
+  assert.match(crmGuides, /EAC Quality Monitoring Program/);
+  assert.match(crmGuides, /EAC Voting System Reports Collection/);
+  assert.match(crmGuides, /NIST Voting Program/);
+  assert.match(crmNotes, /stateDataNoteOverrides/);
+  assert.match(crmNotes, /Wisconsin native review rows/);
+  assert.match(crmNotes, /WEC ward results workbook/);
+  assert.match(crmNotes, /Washington participating-county precinct rows/);
+  assert.match(crmNotes, /5,309 vote gap/);
+  assert.match(crmNotes, /North Carolina uses official Real Precinct=Y rows/);
+  assert.match(crmNotes, /3,923,739 of 5,699,141 presidential votes/);
+  assert.match(crmNotes, /Arizona SOS signed statewide canvass county presidential rows are loaded/);
+  assert.match(crmNotes, /PDF host still blocks scripted downloads/);
+  assert.match(crmNotes, /Georgia SOS media export JSON/);
+  assert.match(crmNotes, /county presidential candidate rows sum 19 votes higher/);
+  assert.match(crmNotes, /17 zero-total precinct entries are omitted/);
+  assert.match(crmNotes, /Nevada Secretary of State archived statewide general election results/);
+  assert.match(crmNotes, /live NVSOS and Silver State hosts still return Incapsula/);
+  assert.match(crmNotes, /Mississippi statewide recap CSV rows are loaded/);
+  assert.match(crmNotes, /11 import-ready Mississippi OCR counties/);
+  assert.match(crmNotes, /SOS Active Voter Count Reports page is an official denominator lead/);
+  assert.match(crmNotes, /archive iframe targets, direct recap files, or the SOS request path/);
   assert.doesNotMatch(tabs, /Sources API/);
   assert.match(explorer, /Eli5/);
-  assert.match(explorer, /clickable-row/);
-  assert.match(explorer, /Inspect \$\{row\.jurisdictionName\}/);
-  assert.match(explorer, /Vote-share-only advisory screen/);
-  assert.match(explorer, /Harris share/);
-  assert.match(explorer, /Trump share/);
+  assert.match(crmTable, /clickable-row/);
+  assert.match(crmTable, /Inspect \$\{row\.jurisdictionName\}/);
+  assert.match(crmDirection, /Vote-share-only advisory screen/);
+  assert.match(crmDirection, /Harris share/);
+  assert.match(crmDirection, /Trump share/);
   assert.match(overview, /Eli5/);
   assert.match(overview, /county advisory indicator/);
   assert.match(overview, /total advisory indicator/);
@@ -518,22 +547,21 @@ test("raw review turnout and historical APIs are exposed", () => {
   assert.match(dataAccess, /listHistoricalResultRows/);
   assert.match(dataAccess, /reporting_unit_id as "reportingUnitId"/);
   assert.match(dataAccess, /includeReportingUnitIdentity/);
-  assert.match(page, /includeReportingUnitIdentity: activeTab === "history"/);
+  assert.match(readFileSync("src/lib/workspace-data.ts", "utf8"), /includeReportingUnitIdentity: tab === "history"/);
   assert.match(dataAccess, /includeMetrics/);
   assert.match(dataAccess, /else '\{\}'::jsonb end as metrics/);
   assert.match(readFileSync("src/lib/api.ts", "utf8"), /listVoteMethodRows/);
   assert.match(tabs, /Historical Baselines/);
-  assert.match(tabs, /historicalYearSummaries/);
-  assert.match(tabs, /enabledHistoricalYears/);
-  assert.match(tabs, /enabledHistoricalGraphs/);
-  assert.match(tabs, /Statewide Vote Share/);
-  assert.match(tabs, /Largest County Dem-Share Movement/);
-  assert.match(tabs, /KlimekFingerprint/);
-  assert.match(klimek, /Klimek-Style Vote Fingerprint \+ Aligned Marginals/);
-  assert.match(shpilkin, /Shpilkin-Style Distribution Histograms/);
-  assert.doesNotMatch(tabs, /Klimek & Shpilkin-Style Fingerprints/);
-  assert.match(klimek, /klimek-svg-frame/);
-  assert.match(shpilkin, /shpilkin-svg-frame/);
+  assert.match(readFileSync("src/app/workspace/history-selection.ts", "utf8"), /historicalYearSummaries/);
+  assert.match(crmHistory, /enabledHistoricalYears/);
+  assert.match(crmHistory, /enabledHistoricalGraphs/);
+  assert.match(crmHistory, /Vote Share in Reporting Counties/);
+  assert.match(crmHistory, /Largest County Dem-Share Movement/);
+  assert.match(tabs, /<KlimekFingerprint/);
+  assert.match(tabs, /<ShpilkinHistogram/);
+  assert.doesNotMatch(crmHistory, /Klimek & Shpilkin-Style Fingerprints/);
+  assert.match(tabs, /historySelection.enabledHistoricalGraphs.includes\("klimek"\)/);
+  assert.match(tabs, /historySelection.enabledHistoricalGraphs.includes\("shpilkin"\)/);
   assert.match(tabs, /\/api\/review-rows/);
   assert.match(tabs, /includeMetrics=true/);
   assert.match(tabs, /\/api\/turnout/);
@@ -542,9 +570,9 @@ test("raw review turnout and historical APIs are exposed", () => {
   assert.match(tabs, /buildWorkspaceTourSteps/);
   assert.match(tabs, /candidate-method-note/);
   assert.match(tabs, /Candidate by Method/);
-  assert.match(tabs, /Candidate-by-method needs an official source/);
+  assert.match(crmTour, /Candidate-by-method needs an official source/);
   assert.match(tabs, /vote-method-summary/);
-  assert.match(tabs, /vote-method-layer/);
+  assert.match(crmTour, /vote-method-layer/);
   assert.match(tabs, /Vote Methods CSV/);
   assert.match(tabs, /\/api\/historical-baselines/);
   assert.match(readFileSync("src/app/results-explorer.tsx", "utf8"), /Method layer/);
@@ -587,7 +615,7 @@ test("equipment administration context is source-first and exportable", () => {
   assert.match(tabs, /equipment-context\.csv/);
   assert.match(tabs, /context only/);
   assert.match(tabs, /Uniformity notes/);
-  assert.match(tabs, /Still missing/);
+  assert.match(crmNotes, /Still missing/);
   assert.match(tabs, /Admin source statuses/);
   assert.match(registry, /Election administration context registry/);
   assert.match(registry, /verified-voting-verifier-wi-2024-equipment/);
@@ -803,15 +831,14 @@ test("indicator-dependent public reads use the promotion revision", () => {
 
 test("statewide-only result rows remain visible in workspace and coverage", () => {
   const page = readFileSync("src/app/page.tsx", "utf8");
-  const dataAccess = readFileSync("src/lib/data-access.ts", "utf8");
+  const workspace = readFileSync("src/lib/workspace-data.ts", "utf8");
+  const electionData = readFileSync("src/lib/election-data.ts", "utf8");
 
-  assert.match(page, /level: "state"/);
-  assert.match(page, /cityTownResults\.length/);
-  assert.match(page, /townResults\.length/);
-  assert.match(page, /stateResults/);
-  assert.match(page, /results\[0\]\?\.level === "state"/);
-  assert.match(dataAccess, /level: "state"/);
-  assert.match(dataAccess, /cityTownResults\.length \? cityTownResults : stateResults/);
+  assert.match(page, /loadWorkspaceData\(/);
+  assert.match(workspace, /loadElectionOverview\(/);
+  assert.match(readFileSync("src/lib/data-access.ts", "utf8"), /"city", "city_town", "town", "state"/);
+  assert.match(electionData, /getCoverageSummary[\s\S]*loadElectionOverview\(scope\)/);
+  assert.match(electionData, /selectPresidentialDisplay\(/);
 });
 
 test("statewide-only result rows do not trigger boundary map joins", () => {

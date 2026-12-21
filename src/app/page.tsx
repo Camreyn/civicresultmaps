@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { resultCountyFips } from "@/lib/county-navigation";
 import { MapPin } from "lucide-react";
 import { GlobalCountySearch } from "./global-county-search";
 import { NationalOverview } from "./national-overview";
@@ -15,41 +16,25 @@ import {
 } from "@/lib/workspace-layout-v3";
 import { resolveVisibleWorkspaceTabV2 } from "@/lib/workspace-layout-v2-runtime";
 import { resolveWorkspaceLayout } from "@/lib/workspace-layout-runtime";
-import {
-  getCoverageSummary,
-  listAdminSourceStatuses,
-  listCompletenessReport,
-  listElectronicIntegrityArtifacts,
-  listElectronicIntegrityRequests,
-  listEquipmentRows,
-  listSecurityIncidents,
-  listHistoricalResultRows,
-  listImportRuns,
-  listIndicators,
-  listReviewRows,
-  listResults,
-  listSourceRecordsRequests,
-  listSources,
-  listStates,
-  listTurnoutRows,
-  listVoteMethodRows,
-} from "@/lib/api";
+import { loadWorkspaceData } from "@/lib/workspace-data";
+import { PublicPageError } from "@/lib/public-data-pagination";
 import { summarizeIndicatorEvaluation } from "@/lib/analysis-indicators";
 import {
   isSupportedPresidentialYear,
   type SupportedPresidentialYear,
 } from "@/lib/api-version";
 import { buildStateSocialPreview } from "@/lib/social-preview";
-import { homeTitle, homeDescription, pageMetadata } from "@/lib/seo";
+import { workspaceMapPreview } from "@/lib/workspace-map-preview-data";
+import { homeTitle, homeDescription, pageMetadata, siteOrigin } from "@/lib/seo";
 import { appSeoPolicy, appQueryPath, type SeoSearchParams } from "@/lib/seo-query-policy";
 import { loadSeoAvailability } from "@/lib/seo-data";
 import { stateByCode, countyByTag } from "@/lib/seo-geography";
 import { listSecurityIncidentStateSummaries } from "@/lib/security-incidents";
-import { historicalCountyRowsToResults } from "@/lib/state-year-results";
-import { workspaceTabSupportsHistoricalYear } from "@/lib/workspace-navigation";
+import { workspaceTabSupportsHistoricalYear, workspaceMapModes, type WorkspaceMapMode } from "@/lib/workspace-navigation";
+import { buildCountyVoteRaces } from "@/lib/county-vote-races";
 import { compactWorkspaceReviewRows } from "@/lib/workspace-review-payload";
 
-const mapModes = new Set(["winner", "margin", "volume", "method", "equipment", "security"]);
+const mapModes = new Set<string>(workspaceMapModes);
 const securityIncidentStateSummaries = listSecurityIncidentStateSummaries(2024);
 
 type HomeProps = {
@@ -61,67 +46,14 @@ function parseYear(value?: string): SupportedPresidentialYear {
   return isSupportedPresidentialYear(parsed) ? parsed : 2024;
 }
 
-async function loadDisplayResults(state: string, year: SupportedPresidentialYear) {
-  if (year !== 2024) {
-    const historicalRows = await listHistoricalResultRows({ state, year, limit: 5000 });
-    return {
-      countyResults: historicalCountyRowsToResults(historicalRows, year),
-      cityResults: [],
-      cityTownResults: [],
-      townResults: [],
-      stateResults: [],
-      federalPrecinctResults: [],
-      nonGeographicResults: [],
-    };
-  }
-
-  const [
-    countyResults,
-    cityResults,
-    cityTownResults,
-    townResults,
-    stateResults,
-    federalPrecinctResults,
-    nonGeographicResults,
-  ] = await Promise.all([
-    listResults({ state, year, level: "county" }),
-    listResults({ state, year, level: "city" }),
-    listResults({ state, year, level: "city_town" }),
-    listResults({ state, year, level: "town" }),
-    listResults({ state, year, level: "state" }),
-    listResults({ state, year, level: "federal_precincts" }),
-    listResults({ state, year, level: "non_geographic" }),
-  ]);
-
-  return {
-    countyResults,
-    cityResults,
-    cityTownResults,
-    townResults,
-    stateResults,
-    federalPrecinctResults,
-    nonGeographicResults,
-  };
-}
-
-async function loadDisplaySources(
-  state: string,
-  year: SupportedPresidentialYear,
-  fallbackTo2024 = true,
-) {
-  const sources = await listSources({ state, year });
-  if (sources.length || year === 2024 || !fallbackTo2024) {
-    return sources;
-  }
-  return listSources({ state, year: 2024 });
-}
 
 export async function generateMetadata({ searchParams }: HomeProps): Promise<Metadata> {
   const params = (await searchParams) ?? {};
   const year = parseYear(typeof params.year === "string" ? params.year : undefined);
   const state = typeof params.state === "string" ? stateByCode(params.state) : undefined;
-  const preview = await buildStateSocialPreview({ state: state?.code, year });
-  const image = new URL(preview.imagePath);
+  const map = await workspaceMapPreview(params);
+  const preview = map ?? await buildStateSocialPreview({ state: state?.code, year });
+  const image = new URL(preview.imagePath, siteOrigin);
   let policy = appSeoPolicy(params);
   if (policy.semantic && state) {
     const county = typeof params.fips === "string" ? countyByTag(`county:${params.fips}`) : undefined;
@@ -133,9 +65,10 @@ export async function generateMetadata({ searchParams }: HomeProps): Promise<Met
     }
   }
   return pageMetadata({
-    title: state ? preview.title : homeTitle,
-    description: state ? preview.description : homeDescription,
+    title: state || map ? preview.title : homeTitle,
+    description: state || map ? preview.description : homeDescription,
     path: policy.path,
+    socialPath: map?.sharePath,
     index: policy.index,
     // Excluded application views need no canonical; do not echo arbitrary query values into social URLs.
     canonical: policy.index,
@@ -155,158 +88,56 @@ export default async function Home({ searchParams }: HomeProps) {
   const selectedYear = workspaceTabSupportsHistoricalYear(activeTab) ? requestedYear : 2024;
   const workspaceSummaryYear = activeTab === "exports" ? selectedYear : 2024;
   const requestedMapMode = mapModes.has(params?.mode ?? "")
-    ? params?.mode as "winner" | "margin" | "volume" | "method" | "equipment" | "security"
+    ? params?.mode as WorkspaceMapMode
     : undefined;
   const initialMapMode = selectedYear === 2024
-    || requestedMapMode === "winner" || requestedMapMode === "margin" || requestedMapMode === "volume"
+    || requestedMapMode === "winner" || requestedMapMode === "margin" || requestedMapMode === "volume" || requestedMapMode === "votes-3d"
     ? requestedMapMode
     : undefined;
   const initialFips = /^\d{5}$/.test(params?.fips ?? "") ? params?.fips : undefined;
 
-  const needsReview = ["map", "review", "methodology", "exports"].includes(activeTab);
-  const needsReviewRows = activeTab === "history" || needsReview;
-  const needsIndicators = activeTab === "map" || needsReview;
-  const needsTurnout = ["history", "data", "exports"].includes(activeTab);
-  const needsHistory = ["history", "data", "exports"].includes(activeTab);
-  const needsVoteMethods = (selectedYear === 2024 || activeTab === "exports")
-    && ["map", "electronic", "methods", "data", "exports"].includes(activeTab);
-  const needsEquipment = (selectedYear === 2024 || activeTab === "exports")
-    && ["map", "electronic", "data", "exports"].includes(activeTab);
-  const needsSecurity = (selectedYear === 2024 || activeTab === "exports")
-    && ["map", "data", "exports"].includes(activeTab);
-  const needsImports = ["review", "data", "exports", "imports"].includes(activeTab);
-
-  const [
-    states,
-    completenessReport,
-    resultBundle,
-    sources,
-    coverage,
-    importRuns,
-    indicators,
-    reviewRows,
-    turnoutRows,
-    historicalRows,
-    voteMethodRows,
-    equipmentRows,
-    securityIncidents,
-    adminSourceStatuses,
-    electronicIntegrityArtifacts,
-    electronicIntegrityRequests,
-    sourceRecordsRequests,
-  ] = await Promise.all([
-    listStates(),
-    listCompletenessReport({ year: workspaceSummaryYear }),
-    loadDisplayResults(selectedState, selectedYear),
-    loadDisplaySources(selectedState, selectedYear, activeTab !== "exports"),
-    getCoverageSummary({ state: selectedState, year: selectedYear }),
-    needsImports ? listImportRuns() : Promise.resolve([]),
-    needsIndicators ? listIndicators({ state: selectedState, year: selectedYear }) : Promise.resolve([]),
-    needsReviewRows
-      ? listReviewRows({
-        state: selectedState,
-        year: selectedYear,
-        includeMetrics: true,
-        includeReportingUnitIdentity: activeTab === "history",
-        limit: activeTab === "history" || activeTab === "exports" ? 20000 : 5000,
-      })
-      : Promise.resolve([]),
-    needsTurnout
-      ? listTurnoutRows({
-        state: selectedState,
-        year: selectedYear,
-        includeReportingUnitIdentity: activeTab === "history",
-        limit: 20000,
-      })
-      : Promise.resolve([]),
-    needsHistory ? listHistoricalResultRows({ state: selectedState, limit: 5000 }) : Promise.resolve([]),
-    needsVoteMethods ? listVoteMethodRows({ state: selectedState, year: selectedYear, limit: 20000 }) : Promise.resolve([]),
-    needsEquipment ? listEquipmentRows({ state: selectedState, year: selectedYear, limit: 20000 }) : Promise.resolve([]),
-    needsSecurity ? listSecurityIncidents({ state: selectedState, year: selectedYear, limit: 5000 }) : Promise.resolve([]),
-    listAdminSourceStatuses({ state: selectedState, year: workspaceSummaryYear }),
-    listElectronicIntegrityArtifacts({ state: selectedState, year: workspaceSummaryYear }),
-    listElectronicIntegrityRequests({ state: selectedState, year: workspaceSummaryYear }),
-    listSourceRecordsRequests({ state: selectedState, year: workspaceSummaryYear }),
-  ]);
-
+  const loaded = await loadWorkspaceData(selectedState, selectedYear, activeTab).catch(error => {
+    if (error instanceof PublicPageError) return error;
+    throw error;
+  });
+  if (loaded instanceof PublicPageError) {
+    return (
+      <main className="app-shell">
+        <section className="panel" role="alert">
+          <h1>Results unavailable</h1>
+          <p>{loaded.code === "incomplete_workspace_rows"
+            ? "Row counts do not match the completeness report."
+            : "The data changed or could not be read completely."} Reload before reviewing or downloading results.</p>
+          <a href={`/?state=${encodeURIComponent(selectedState)}&year=${selectedYear}&tab=${activeTab}`}>Retry</a>
+        </section>
+      </main>
+    );
+  }
   const {
-    countyResults,
-    cityResults,
-    cityTownResults,
-    townResults,
-    stateResults,
-    federalPrecinctResults,
-    nonGeographicResults,
-  } = resultBundle;
-  const results = countyResults.length
-    ? countyResults
-    : cityResults.length
-      ? cityResults
-      : cityTownResults.length
-        ? cityTownResults
-        : townResults.length
-          ? townResults
-          : stateResults;
-  const availableResultFips = new Set(results.flatMap((row) => {
-    const taggedFips = row.jurisdictionTag?.match(/^county:(\d{5})$/)?.[1];
-    const codeFips = row.level === "county" && /^\d{5}$/.test(row.jurisdictionCode)
-      ? row.jurisdictionCode
-      : undefined;
-    const fips = taggedFips ?? codeFips;
-    return fips ? [fips] : [];
-  }));
-  const validatedInitialFips = initialFips && availableResultFips.has(initialFips)
+    revision, states, selected, selectedCompleteness, completenessReport, display: resultBundle, sources, coverage,
+    importRuns, indicators, reviewRows, turnoutRows, historicalRows, voteMethodRows, voteMethodCount, voteMethodLayers, equipmentRows,
+    securityIncidents, adminSourceStatuses, electronicIntegrityArtifacts, electronicIntegrityRequests, sourceRecordsRequests,
+  } = loaded;
+  const { results, summary: { totalVotes, candidateTotals } } = resultBundle;
+  const validatedInitialFips = initialFips && (
+    results.some(row => resultCountyFips(row) === initialFips)
+    || (initialMapMode === "votes-3d" && countyByTag(`county:${initialFips}`)?.state === selectedState)
+  )
     ? initialFips
     : undefined;
-  const statewideResultRows = results[0]?.level === "state"
-    ? results
-    : Array.from(
-        new Map(
-          [...results, ...federalPrecinctResults, ...nonGeographicResults].map((row) => [
-            row.level + ":" + row.jurisdictionCode,
-            row,
-          ] as const),
-        ).values(),
-      );
   const resultLevelLabel =
     results[0]?.level === "city" || results[0]?.level === "city_town" || results[0]?.level === "town"
       ? "Municipality"
       : results[0]?.level === "state"
         ? "Statewide"
         : undefined;
-  const selected = states.find((state) => state.code === selectedState);
   const selectedStateCode = selected?.code ?? selectedState;
-  const selectedCompleteness = completenessReport.find((summary) => summary.state === selectedStateCode);
-  const totalVotes = statewideResultRows.reduce((sum, row) => sum + row.totalVotes, 0);
-  const historicalCoverageReady = selectedYear !== 2024 && results.length > 0;
   const indicatorsEvaluated = Boolean(coverage?.capabilities.reviewGraphs || indicators.length || reviewRows.length);
   const indicatorEvaluation = summarizeIndicatorEvaluation(
     reviewRows.map((row) => ({ jurisdictionName: row.jurisdictionName })),
     indicators,
   );
-  const displayCoverage = selectedYear === 2024 || !coverage
-    ? coverage
-    : {
-        ...coverage,
-        expectedJurisdictions: Math.max(coverage.expectedJurisdictions, results.length),
-        loadedJurisdictions: results.length,
-        resultRows: results.length,
-        validation: {
-          passed: historicalCoverageReady,
-          warnings: historicalCoverageReady
-            ? [indicatorsEvaluated
-                ? "Historical county rows use canonical county:<GEOID> joins. Same-year advisory indicators are overlaid; 2024 administration layers remain separate."
-                : "Historical county rows use canonical county:<GEOID> joins. This state-year has not been evaluated for advisory indicators; 2024 administration layers remain separate."]
-            : ["No comparable canonical county rows are available for this state and year."],
-          errors: [],
-        },
-        capabilities: {
-          ...coverage.capabilities,
-          certifiedResults: historicalCoverageReady,
-          historicalBaseline: historicalCoverageReady,
-          map: historicalCoverageReady,
-        },
-      };
+  const displayCoverage = coverage;
   const equipmentExplorerEnabled = isEquipmentExplorerEnabled({
     catalogChannel: equipmentCatalogMetadata.channel,
     productionReady: equipmentCatalogMetadata.productionReady,
@@ -350,6 +181,12 @@ export default async function Home({ searchParams }: HomeProps) {
 
         <section className="main-panel">
           <WorkspaceTabs
+            dataRevision={revision}
+            key={[selectedStateCode, selectedYear, activeTab, initialMapMode, validatedInitialFips].join(":")}
+            candidateTotals={candidateTotals}
+            countyVoteRaces={activeTab === "map" ? buildCountyVoteRaces(
+              selectedStateCode, selectedYear, resultBundle.raceResults, resultBundle.historicalRows, reviewRows,
+            ) : []}
             adminSourceStatus={adminSourceStatuses.states[0]}
             browserRCalculationsEnabled={process.env.WORKSPACE_R_CALCULATIONS_ENABLED === "true"}
             coverage={displayCoverage}
@@ -379,10 +216,12 @@ export default async function Home({ searchParams }: HomeProps) {
             sourceRecordsRequests={sourceRecordsRequests}
             sources={sources}
             states={states}
-            statewideResultRows={statewideResultRows}
             totalVotes={totalVotes}
             turnoutRows={turnoutRows}
             voteMethodRows={voteMethodRows}
+            voteMethodCount={voteMethodCount}
+            voteMethodLayers={voteMethodLayers}
+            hasSecurityRecords={selectedYear === 2024 && securityIncidentStateSummaries.some(item => item.state === selectedStateCode)}
             securityIncidents={securityIncidents}
           />
 

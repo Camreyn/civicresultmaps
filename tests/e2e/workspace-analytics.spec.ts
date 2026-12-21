@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { prepareWorkspacePage } from "./workspace-page";
 
 async function stateLoadEvents(page: Page) {
   return page.evaluate(() => (window.vaq ?? [])
@@ -6,12 +7,7 @@ async function stateLoadEvents(page: Page) {
     .map(([, event]) => event));
 }
 
-test.beforeEach(async ({ page }) => {
-  // Leave the SDK's real queue in place, including when the tracker mounts before
-  // root Analytics. Never deliver local test pageviews or custom events to Vercel.
-  await page.route(/(?:va\.vercel-scripts\.com\/|\/_vercel\/insights\/|\/[a-f0-9]{16}\/(?:script\.js|event|view|session)(?:\?|$))/, (route) =>
-    route.fulfill({ contentType: "application/javascript", body: "/* local analytics test */" }));
-});
+test.beforeEach(prepareWorkspacePage);
 
 test.afterEach(async ({ page }) => {
   await expect(page.locator("[data-nextjs-dialog], .nextjs-error-overlay, #webpack-dev-server-client-overlay"))
@@ -45,7 +41,10 @@ test("URL state/year loads and state navigation use only resolved properties", a
 
   await page.getByLabel("Workspace state", { exact: true }).selectOption("WI");
   await expect(page.getByLabel("Workspace state", { exact: true })).toHaveValue("WI");
+  // Client navigation keeps the same analytics queue. Each state contributes
+  // exactly one event, and the raw URL and county selection stay out of both.
   await expect.poll(() => stateLoadEvents(page)).toEqual([
+    { name: "state_loaded", data: { state: "WA", year: 2020, selection: "explicit" } },
     { name: "state_loaded", data: { state: "WI", year: 2020, selection: "explicit" } },
   ]);
 
