@@ -51,6 +51,7 @@ test("result and dataset initial HTML reconcile with the existing API", async ({
     expect((await download.json()).data.length).toBeGreaterThan(0);
   }
   await page.goto(countyPath);
+  await expect(page.locator('a[data-action-link="county-map"]')).toHaveAttribute("href", /state=WI.*tab=map.*fips=55087/);
   for (const [candidate, votes] of Object.entries(county.votes)) {
     const row = page.locator("tbody tr").filter({ has: page.getByRole("cell", { name: candidate, exact: true }) });
     await expect(row).toHaveCount(1);

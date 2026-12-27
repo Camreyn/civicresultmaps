@@ -84,7 +84,7 @@ function SourceLink({ source }: { source: CountySourceReference }) {
   const href = publicSourceUrl(source.sourceUrl);
   if (!href) return <span className={styles.muted}>{source.title || source.id}</span>;
   return (
-    <a className={styles.sourceLink} href={href} rel="noreferrer" target="_blank">
+    <a data-action-link="source" className={styles.sourceLink} href={href} rel="noreferrer" target="_blank">
       {source.title}
       <ExternalLink aria-hidden size={12} />
     </a>
@@ -135,8 +135,8 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
             </p>
             <div className={styles.actions}>
               {semanticCounty ? <a href={semanticCounty.path}>County data guide and election results</a> : null}
-              <a className={styles.primaryAction} href={stateHref}>
-                <MapPinned aria-hidden size={16} /> Open state map <ArrowUpRight aria-hidden size={14} />
+              <a className={styles.primaryAction} href={stateHref} data-action-link="county-map">
+                <MapPinned aria-hidden size={16} /> Open interactive state map <ArrowUpRight aria-hidden size={14} />
               </a>
               <a href="#turnout-context">Turnout history</a>
               <a href="#county-coverage">Coverage by year</a>
@@ -324,7 +324,7 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
                     <div><dt>Share</dt><dd>{formatPct(row.methodSharePct)}</dd></div>
                   </dl>
                   <small>{[row.sourceField, row.confidence.caveat || row.valueStatus].filter(Boolean).join(" · ")}</small>
-                  {publicSourceUrl(row.sourceUrl) ? <a href={row.sourceUrl} rel="noreferrer" target="_blank">Open source <ExternalLink aria-hidden size={11} /></a> : null}
+                  {publicSourceUrl(row.sourceUrl) ? <a data-action-link="source" href={row.sourceUrl} rel="noreferrer" target="_blank">Open source <ExternalLink aria-hidden size={11} /></a> : null}
                 </article>
               ))}
             </div>
@@ -359,7 +359,7 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
                       <td>{row.paperRecord || "—"}</td>
                       <td>{row.tabulation || "—"}</td>
                       <td><ConfidenceBadge confidence={row.confidence} /></td>
-                      <td>{publicSourceUrl(row.sourceUrl) ? <a className={styles.iconLink} href={row.sourceUrl} rel="noreferrer" target="_blank">Source <ExternalLink aria-hidden size={11} /></a> : <span className={styles.muted}>{row.sourceId}</span>}</td>
+                      <td>{publicSourceUrl(row.sourceUrl) ? <a data-action-link="source" className={styles.iconLink} href={row.sourceUrl} rel="noreferrer" target="_blank">Source <ExternalLink aria-hidden size={11} /></a> : <span className={styles.muted}>{row.sourceId}</span>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -416,7 +416,7 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
                 <h3>{source.title}</h3>
                 <p>{source.authority}</p>
                 <small>{source.confidence}</small>
-                {publicSourceUrl(source.sourceUrl) ? <a href={source.sourceUrl} rel="noreferrer" target="_blank">Open source <ExternalLink aria-hidden size={12} /></a> : <code>{source.id}</code>}
+                {publicSourceUrl(source.sourceUrl) ? <a data-action-link="source" href={source.sourceUrl} rel="noreferrer" target="_blank">Open source <ExternalLink aria-hidden size={12} /></a> : <code>{source.id}</code>}
               </article>
             ))}
           </div>

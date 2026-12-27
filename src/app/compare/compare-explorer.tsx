@@ -1,5 +1,6 @@
 "use client";
 
+import { recordAction } from "@/app/explorer-actions";
 import {
   AlertTriangle,
   ChevronLeft,
@@ -476,9 +477,15 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
   const effectivePage = Math.min(page, pageCount);
   const visibleRows = sortedRows.slice((effectivePage - 1) * pageSize, effectivePage * pageSize);
   const rowsByFips = useMemo(() => new Map(rows.map((row) => [row.fips, row])), [rows]);
+  function inspectCounty(fips: string) {
+    recordAction("county_select");
+    setSelectedFips(fips);
+  }
+
   function togglePin(fips: string) {
     const removing = pins.includes(fips);
     if (!removing && (!data || pins.length >= maxCountyPins)) return;
+    if (!removing) recordAction("comparison_pin");
     pushHistory.current = true;
     setPins(removing ? pins.filter(id => id !== fips) : [...pins, fips]);
     if (!removing && !rowsByFips.has(fips)) setRefreshKey(key => key + 1);
@@ -538,6 +545,7 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
           <select
             aria-label="Comparison start year"
             onChange={(event) => {
+              recordAction("comparison_year_change");
               setFromYear(Number(event.target.value));
               pushHistory.current = pins.length > 0;
               resetView();
@@ -554,6 +562,7 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
           <select
             aria-label="Comparison end year"
             onChange={(event) => {
+              recordAction("comparison_year_change");
               setToYear(Number(event.target.value));
               pushHistory.current = pins.length > 0;
               resetView();
@@ -707,7 +716,7 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
                         fill={mapFill(row)}
                         fillRule="evenodd"
                         key={fips}
-                        onClick={() => setSelectedFips(fips)}
+                        onClick={() => inspectCounty(fips)}
                         onFocus={() => {
                           setFocusedFips(fips);
                           setSelectedFips(fips);
@@ -727,7 +736,7 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
                             moveMapFocus(fips, mapFeatures.length);
                           } else if (event.key === "Enter" || event.key === " ") {
                             event.preventDefault();
-                            setSelectedFips(fips);
+                            inspectCounty(fips);
                           }
                         }}
                         ref={(node) => {
@@ -839,7 +848,7 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
                 <tr className={selectedFips === row.fips ? styles.selectedRow : undefined} key={row.fips}>
                   <td><span className={styles.stateCode}>{row.state}</span></td>
                   <td>
-                    <button className={styles.countyButton} onClick={() => setSelectedFips(row.fips)} type="button">
+                    <button className={styles.countyButton} onClick={() => inspectCounty(row.fips)} type="button">
                       <strong>{row.county}</strong>
                       <span className={styles.mono}>{row.fips}</span>
                     </button>

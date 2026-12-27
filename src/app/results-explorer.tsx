@@ -1,5 +1,6 @@
 "use client";
 
+import { recordAction } from "@/app/explorer-actions";
 import dynamic from "next/dynamic";
 import { useSearchParams } from "next/navigation";
 import { ResultSharing } from "./result-sharing";
@@ -967,6 +968,7 @@ function FlatResultsExplorer({
   };
 
   const selectMapMode = (mode: MapMode) => {
+    if (mode !== mapMode) recordAction("layer_change");
     setMapMode(mode);
     updateExplorerUrl("mode", mode);
   };
@@ -978,6 +980,7 @@ function FlatResultsExplorer({
     setPin(selected);
     setCollapsed(false);
     const fips = resultCountyFips(row) ?? null;
+    if (fips) recordAction("county_select");
     updateExplorerUrl("fips", fips);
   };
 
@@ -1046,7 +1049,10 @@ function FlatResultsExplorer({
             <label htmlFor="map-vote-method">Method layer</label>
             <select
               id="map-vote-method"
-              onChange={(event) => setSelectedVoteMethod(event.target.value)}
+              onChange={(event) => {
+                recordAction("layer_change");
+                setSelectedVoteMethod(event.target.value);
+              }}
               value={selectedVoteMethod}
             >
               {voteMethodOptions.map((option) => (
@@ -1544,7 +1550,7 @@ function FlatResultsExplorer({
                     <span>{selectedMapEquipment.configurationSignals.join("; ")}</span>
                   )}
                   {selectedMapEquipment.sourceUrl && (
-                    <a href={selectedMapEquipment.sourceUrl} rel="noreferrer" target="_blank">
+                    <a data-action-link="source" href={selectedMapEquipment.sourceUrl} rel="noreferrer" target="_blank">
                       <ExternalLink aria-hidden size={14} />
                       Open equipment source
                     </a>
@@ -1555,7 +1561,7 @@ function FlatResultsExplorer({
                 <strong>{selectedSource?.title ?? selectedSupplementalSource?.sourceWorkbook ?? selectedMapResult.sourceId}</strong>
                 <span>{selectedSource?.authority ?? selectedSupplementalSource?.authority ?? "Source record not matched in this API response."}</span>
                 {(selectedSource?.sourceUrl ?? selectedSupplementalSource?.bundleUrl) && (
-                  <a href={selectedSource?.sourceUrl ?? selectedSupplementalSource?.bundleUrl} rel="noreferrer" target="_blank">
+                  <a data-action-link="source" href={selectedSource?.sourceUrl ?? selectedSupplementalSource?.bundleUrl} rel="noreferrer" target="_blank">
                     <ExternalLink aria-hidden size={14} />
                     Open source
                   </a>
@@ -1574,7 +1580,7 @@ function FlatResultsExplorer({
                       <dt>URL</dt>
                       <dd>
                         {selectedSourceDrawer.sourceUrl ? (
-                          <a href={selectedSourceDrawer.sourceUrl} rel="noreferrer" target="_blank">
+                          <a data-action-link="source" href={selectedSourceDrawer.sourceUrl} rel="noreferrer" target="_blank">
                             Open source
                           </a>
                         ) : (
@@ -1662,7 +1668,7 @@ function FlatResultsExplorer({
                   <span>
                     {statewideSecuritySource.sourceAuthority}: {statewideSecuritySource.sourceTitle}
                   </span>
-                  <a href={statewideSecuritySource.sourceUrl} rel="noreferrer" target="_blank">
+                  <a data-action-link="source" href={statewideSecuritySource.sourceUrl} rel="noreferrer" target="_blank">
                     <ExternalLink aria-hidden size={14} />
                     Open statewide count source
                   </a>
@@ -1680,12 +1686,12 @@ function FlatResultsExplorer({
                     <span>{incident.sourceAuthority}: {incident.sourceTitle}</span>
                     {incident.namedLocations.length > 0 && <span>Named locations: {incident.namedLocations.join("; ")}</span>}
                     <span>{incident.caveat}</span>
-                    <a href={incident.sourceUrl} rel="noreferrer" target="_blank">
+                    <a data-action-link="source" href={incident.sourceUrl} rel="noreferrer" target="_blank">
                       <ExternalLink aria-hidden size={14} />
                       Open incident source
                     </a>
                     {incident.threatCountSourceUrl && incident.threatCountSourceUrl !== incident.sourceUrl && (
-                      <a href={incident.threatCountSourceUrl} rel="noreferrer" target="_blank">
+                      <a data-action-link="source" href={incident.threatCountSourceUrl} rel="noreferrer" target="_blank">
                         <ExternalLink aria-hidden size={14} />
                         Open threat-count source
                       </a>
@@ -1693,7 +1699,7 @@ function FlatResultsExplorer({
                     {incident.supportingSourceUrls
                       .filter((url) => url !== incident.sourceUrl && url !== incident.threatCountSourceUrl)
                       .map((url, index) => (
-                        <a href={url} key={url} rel="noreferrer" target="_blank">
+                        <a data-action-link="source" href={url} key={url} rel="noreferrer" target="_blank">
                           <ExternalLink aria-hidden size={14} />
                           Open cited public report {index + 1}
                         </a>

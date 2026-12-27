@@ -109,7 +109,7 @@ function ComparisonTable({ counties, from, to, viewQuery, sources }: {
               {metric(year + " source", pin => {
                 const snapshot = pin[key];
                 return snapshot?.sourceUrl
-                  ? <a href={snapshot.sourceUrl} target="_blank" rel="noreferrer">{snapshot.authority || "Source document"}</a>
+                  ? <a data-action-link="source" href={snapshot.sourceUrl} target="_blank" rel="noreferrer">{snapshot.authority || "Source document"}</a>
                   : snapshot?.sourceId || "—";
               })}
             </tbody>

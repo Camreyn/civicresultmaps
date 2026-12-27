@@ -20,7 +20,7 @@ export default function PrivacyPage() {
           </div>
           <article className={styles.heroCard}>
             <span>Last updated</span>
-            <strong>December 15, 2026</strong>
+            <strong>December 27, 2026</strong>
             <p>The public election data remains source-linked and reviewable.</p>
           </article>
         </section>
@@ -64,6 +64,11 @@ export default function PrivacyPage() {
               two-letter state code, displayed election year, and whether the state came from the page URL or the
               site default. These custom event properties do not include names, email addresses, visitor identifiers,
               county selections, or search text. They measure workspace loads, not a person&apos;s political preferences.
+            </p>
+            <p>
+              We also count actions such as opening the map, changing states or layers, selecting counties or precincts,
+              pinning counties or changing comparison years, opening a source and requesting a download. These events record the action type,
+              not which place, candidate, source or file you selected. We do not add a tracking cookie for them.
             </p>
             <p>
               The site uses Vercel Web Analytics for aggregate site-usage measurement. Election sources and normalized data

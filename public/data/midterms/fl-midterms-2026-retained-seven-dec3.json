@@ -1,0 +1,5773 @@
+{
+  "schemaVersion": 1,
+  "product": "florida_midterm_report_snapshot",
+  "electionDate": "2026-11-03",
+  "state": "FL",
+  "releaseId": "fl-midterms-2026-retained-seven-dec3",
+  "publishedAtCentral": "2026-12-03T20:10:10-06:00",
+  "caveats": [
+    "Dated retained report editions for seven counties only; not Florida-wide completion, a live feed, race calls, or latest certified results.",
+    "Only pooled candidate/choice selections are included. Local rows cover the county-reported contest portion, not every county voter. Do not add overlapping contests or interpret selections as voters or ballots.",
+    "Candidate and choice labels are preserved verbatim from the admitted retained derivatives, including legacy punctuation and escaping; names and parties are not silently rewritten.",
+    "Missing independently printed contest totals remain null; no choice-sum denominator or suppressed voting-method value is inferred."
+  ],
+  "counties": [
+    {
+      "geoid": "12017",
+      "name": "Citrus",
+      "scopeId": "nov3-2026-citrus-full-published-two-style-union-retained-summary",
+      "authority": "Citrus County Supervisor of Elections; county-delegated ENR",
+      "sourceUrl": "https://enr.electionsfl.org/CIT/4070/Summary/",
+      "sourceEdition": "November6 10:35:54a.m.;timezone notprinted",
+      "certification": "unofficial",
+      "caveats": [
+        "Retained unofficial November 6 report snapshot; not latest certified results.",
+        "Local rows cover only the county-reported contest portion, not all county voters.",
+        "Governor and Lieutenant Governor are one joint-ticket contest; published returns retain lead-candidate display labels.",
+        "Only the published pooled layer is projected. Masked voting-method values remain unknown and are not reconstructed.",
+        "The two published ballot styles establish this finite race union, not an unpublished-race census or a legal boundary determination."
+      ],
+      "contests": [
+        {
+          "publisherId": "60477",
+          "title": "United States Senator",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "REP Ashley Moody",
+              "party": "REP",
+              "votes": 53340,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "DEM Angie Nixon",
+              "party": "DEM",
+              "votes": 20668,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Neil J. Gillespie",
+              "party": "NPA",
+              "votes": 1113,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 75121,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "60478",
+          "title": "Representative in Congress - Dist 15",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "REP Laurel Lee",
+              "party": "REP",
+              "votes": 53093,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "DEM Robert People",
+              "party": "DEM",
+              "votes": 21501,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Write-in Candidate",
+              "party": "NPA",
+              "votes": 74,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 74668,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "60479",
+          "title": "Governor and Lieutenant Governor",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "REP Byron Donalds",
+              "party": "REP",
+              "votes": 51993,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "DEM David Jolly",
+              "party": "DEM",
+              "votes": 21785,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "LPF Scott Eckhard Jewett",
+              "party": "LPF",
+              "votes": 440,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Charles Burkett",
+              "party": "NPA",
+              "votes": 174,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Frank J. Russo",
+              "party": "NPA",
+              "votes": 208,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Moliere \"Moe\" Dimanche",
+              "party": "NPA",
+              "votes": 68,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Dean Ocean Abrams",
+              "party": "NPA",
+              "votes": 150,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Jeffrey Peter \"Dr. Jeff\" Datto",
+              "party": "NPA",
+              "votes": 87,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Write-in Candidate",
+              "party": "NPA",
+              "votes": 178,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 75083,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "60480",
+          "title": "Attorney General",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "REP James Uthmeier",
+              "party": "REP",
+              "votes": 52995,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "DEM Jose Javier Rodriguez",
+              "party": "DEM",
+              "votes": 20928,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 73923,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "60481",
+          "title": "Chief Financial Officer",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "REP Blaise Ingoglia",
+              "party": "REP",
+              "votes": 53035,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "DEM Annette Taddeo",
+              "party": "DEM",
+              "votes": 21485,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 74520,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "60482",
+          "title": "Commissioner of Agriculture",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "REP Wilton Simpson",
+              "party": "REP",
+              "votes": 53214,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "DEM Joey Mendoza Atkins",
+              "party": "DEM",
+              "votes": 20737,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Write-in Candidate",
+              "party": "NPA",
+              "votes": 352,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 74303,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "60483",
+          "title": "State Representative - District 23",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "REP J.J. Grow",
+              "party": "REP",
+              "votes": 53074,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "DEM Mark Leland Baker",
+              "party": "DEM",
+              "votes": 21065,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 74139,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "60484",
+          "title": "Supreme Court - Muñiz",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 45480,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 21802,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 67282,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "60485",
+          "title": "5th Dist Court - Harris",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 47854,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 19458,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 67312,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "60486",
+          "title": "5th Dist Court - Makar",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 47291,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 19794,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 67085,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "60487",
+          "title": "5th Dist Court - Wallis",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 46806,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 20005,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 66811,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "60488",
+          "title": "City of Crystal River - City Council - Seat 2",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Mindi Hastings",
+              "party": null,
+              "votes": 650,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Jack P. Reynolds",
+              "party": null,
+              "votes": 525,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 1175,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "60489",
+          "title": "Citrus County Community Charitable Foundation - Seat 2",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Phyllis Dixon",
+              "party": null,
+              "votes": 43689,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Heather Haendiges",
+              "party": null,
+              "votes": 19415,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 63104,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "60490",
+          "title": "Mosquito Control Board - Seat 1",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "James Brooks",
+              "party": null,
+              "votes": 31691,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Arthur \"AJ\" Green",
+              "party": null,
+              "votes": 24404,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Tyler Thompson",
+              "party": null,
+              "votes": 8611,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 64706,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "60491",
+          "title": "Mosquito Control Board - Seat 3",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Joe Adams",
+              "party": null,
+              "votes": 43196,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Greg Fountain",
+              "party": null,
+              "votes": 20196,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 63392,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "60492",
+          "title": "No. 1 Budget Stabilization Fund",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 29313,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 41094,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 70407,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "60493",
+          "title": "No. 2 Exemption of Tangible Personal Property on Agricultural Land from Taxation",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 49163,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 22090,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 71253,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "60494",
+          "title": "No. 3 Increased Homestead Exemption; Lower Cap on Increases in Non-Homestead Property Assessments",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 51025,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 21776,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 72801,
+          "publishedTotalBasis": "all-printed"
+        }
+      ]
+    },
+    {
+      "geoid": "12035",
+      "name": "Flagler",
+      "scopeId": "nov3-2026-flagler-full-published-county-ballot-palmcoast-reproduction-Nov13",
+      "authority": "City of Palm Coast official agenda packet reproducing Flagler County election summary",
+      "sourceUrl": "https://agendas.palmcoastgov.com/meetings/2026/11/123_A_City_Council_26-11-17.pdf",
+      "sourceEdition": "November 13, 2026 05:33 PM printed report; timezone unstated",
+      "certification": "official-label-not-independently-certified",
+      "caveats": [
+        "Official municipal agenda packet reproduces five county-result pages; the county-original PDF identity was not independently compared.",
+        "The report prints Official Results; this is not independent legal or cryptographic certification or latest-result verification.",
+        "25 groups and62 pooled result rows are retained; nested write-in detail lines are nonadditive and excluded, while generic Write-In Totals remain generic.",
+        "Parties are not printed and remain not reported.",
+        "No method columns, turnout/statistics or unrelated agenda content is published; raw municipal packet stays private.",
+        "Finite published county ballot/report contract only, not an unpublished-race or universal archive census."
+      ],
+      "contests": [
+        {
+          "publisherId": null,
+          "title": "United States Senator",
+          "kind": "office",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "Ashley Moody",
+              "party": null,
+              "votes": 39539,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Angie Nixon",
+              "party": null,
+              "votes": 23614,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Neil J. Gillespie",
+              "party": null,
+              "votes": 754,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 63907,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": null,
+          "title": "Representative in Congress, District 6",
+          "kind": "office",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "Randy Fine",
+              "party": null,
+              "votes": 37123,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Eric Yonce",
+              "party": null,
+              "votes": 24901,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Andrew Parrott",
+              "party": null,
+              "votes": 574,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Write-In Totals",
+              "party": null,
+              "votes": 85,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 62683,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": null,
+          "title": "Governor and Lieutenant Governor",
+          "kind": "office",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "Byron Donalds",
+              "party": null,
+              "votes": 38820,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "David Jolly",
+              "party": null,
+              "votes": 24288,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Scott Eckhard Jewett",
+              "party": null,
+              "votes": 287,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Charles Burkett",
+              "party": null,
+              "votes": 108,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Frank J. Russo",
+              "party": null,
+              "votes": 165,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Moliere \"Moe\" Dimanche",
+              "party": null,
+              "votes": 37,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Dean Ocean Abrams",
+              "party": null,
+              "votes": 67,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Jeffrey Peter \"Dr. Jeff\" Datto",
+              "party": null,
+              "votes": 65,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Write-In Totals",
+              "party": null,
+              "votes": 107,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 63944,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": null,
+          "title": "Attorney General",
+          "kind": "office",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "James Uthmeier",
+              "party": null,
+              "votes": 39377,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Jose Javier Rodriguez",
+              "party": null,
+              "votes": 24034,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 63411,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": null,
+          "title": "Chief Financial Officer",
+          "kind": "office",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "Blaise Ingoglia",
+              "party": null,
+              "votes": 38531,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Annette Taddeo",
+              "party": null,
+              "votes": 23719,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 62250,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": null,
+          "title": "Commissioner of Agriculture",
+          "kind": "office",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "Wilton Simpson",
+              "party": null,
+              "votes": 38603,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Joey Mendoza Atkins",
+              "party": null,
+              "votes": 24067,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Write-In Totals",
+              "party": null,
+              "votes": 73,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 62743,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": null,
+          "title": "State Representative, District 19",
+          "kind": "office",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "Sam Greco",
+              "party": null,
+              "votes": 38205,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Suzanna Pavelle",
+              "party": null,
+              "votes": 24450,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 62655,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": null,
+          "title": "Board of County Commissioners, District 2",
+          "kind": "office",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "Theresa Pontieri",
+              "party": null,
+              "votes": 38493,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Raymond Royer",
+              "party": null,
+              "votes": 20927,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 59420,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": null,
+          "title": "Board of County Commissioners, District 4",
+          "kind": "office",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "Leann Pennington",
+              "party": null,
+              "votes": 44773,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Write-In Totals",
+              "party": null,
+              "votes": 3029,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 47802,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": null,
+          "title": "Justice of the Supreme Court - Muniz",
+          "kind": "retention",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 35896,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 20293,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 56189,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": null,
+          "title": "District Court of Appeal - Harris",
+          "kind": "retention",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 37031,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 18808,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 55839,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": null,
+          "title": "District Court of Appeal - Makar",
+          "kind": "retention",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 36191,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 19055,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 55246,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": null,
+          "title": "District Court of Appeal - Wallis",
+          "kind": "retention",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 35946,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 19014,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 54960,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": null,
+          "title": "School Board, District 4",
+          "kind": "office",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "Christy Chong",
+              "party": null,
+              "votes": 27679,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Trevor Tucker",
+              "party": null,
+              "votes": 26683,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 54362,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": null,
+          "title": "City of Palm Coast Council Member, District 2",
+          "kind": "office",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "Antonio \"Tony\" Amaral Jr.",
+              "party": null,
+              "votes": 24416,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Jeani Duarte",
+              "party": null,
+              "votes": 16066,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 40482,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": null,
+          "title": "City of Palm Coast Council Member, District 4",
+          "kind": "office",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "Dylana \"Dee\" Galery",
+              "party": null,
+              "votes": 19144,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Darlene Shelley",
+              "party": null,
+              "votes": 20220,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 39364,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": null,
+          "title": "Grand Haven CDD, Seat 3",
+          "kind": "office",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "Joe Janukaitis",
+              "party": null,
+              "votes": 310,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Ray Krov",
+              "party": null,
+              "votes": 306,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Brian L. Unger",
+              "party": null,
+              "votes": 1340,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 1956,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": null,
+          "title": "Deer Run CDD, Seat 2",
+          "kind": "office",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "Jeanna James",
+              "party": null,
+              "votes": 272,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Gary Masten",
+              "party": null,
+              "votes": 352,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 624,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": null,
+          "title": "No. 1 Constitutional Amendment Article III, Section 19",
+          "kind": "measure",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 25179,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 34844,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 60023,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": null,
+          "title": "No. 2 Constitutional Amendment Article VII, Section 3; Article XII",
+          "kind": "measure",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 38412,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 21869,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 60281,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": null,
+          "title": "No. 3 Constitutional Amendment Article VII, Sections 4, 6 and 9; Article XII",
+          "kind": "measure",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 41773,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 19698,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 61471,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": null,
+          "title": "City of Palm Coast Charter Amendment 1",
+          "kind": "measure",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 36044,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 7412,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 43456,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": null,
+          "title": "City of Palm Coast Charter Amendment 2",
+          "kind": "measure",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 36162,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 6956,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 43118,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": null,
+          "title": "City of Palm Coast Charter Amendment 3",
+          "kind": "measure",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 8909,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 34601,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 43510,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": null,
+          "title": "City of Flagler Beach Charter Amendment",
+          "kind": "measure",
+          "reportingArea": "County-reported portion of the named contest, as reproduced in official municipal packet",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 2457,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 694,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 3151,
+          "publishedTotalBasis": "all-printed"
+        }
+      ]
+    },
+    {
+      "geoid": "12047",
+      "name": "Hamilton",
+      "scopeId": "nov3-2026-hamilton-full-published-composite-mailer-retained-summary",
+      "authority": "Hamilton County Supervisor of Elections; county-delegated ENR",
+      "sourceUrl": "https://enr.electionsfl.org/HAM/4101/Summary/",
+      "sourceEdition": "November 3, 8:19:19 p.m.; timezone not printed",
+      "certification": "unofficial",
+      "caveats": [
+        "Retained unofficial November 3 report snapshot; not latest certified results.",
+        "Finite published county-mailer/summary scope only, not an unpublished-race census.",
+        "House District 3 identity is bound by the separate official sample; the result title itself gives no district.",
+        "School Board District 4 applies only to precincts 3 and 6; no precinct results or boundary allocation are published.",
+        "County Commissioner District 4 electorate and term remain unknown.",
+        "Governor and Lieutenant Governor form one joint-ticket contest; the source retains lead-candidate labels only.",
+        "Only published pooled totals are eligible; masked method values remain unknown and are not reconstructed."
+      ],
+      "contests": [
+        {
+          "publisherId": "61464",
+          "title": "United States Senator",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "REP Ashley Moody",
+              "party": "REP",
+              "votes": 2700,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "DEM Angie Nixon",
+              "party": "DEM",
+              "votes": 1425,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "NPA Neil J. Gillespie",
+              "party": "NPA",
+              "votes": 24,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 4149,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "61465",
+          "title": "Representative in Congress",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "REP Kat Cammack",
+              "party": "REP",
+              "votes": 2662,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "DEM Seth Harp",
+              "party": "DEM",
+              "votes": 1382,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "NPA Mike Klein",
+              "party": "NPA",
+              "votes": 78,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 4122,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "61466",
+          "title": "Governor and Lieutenant Governor",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "REP Byron Donalds",
+              "party": "REP",
+              "votes": 2649,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "DEM David Jolly",
+              "party": "DEM",
+              "votes": 1401,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "LPF Scott Eckhard Jewett",
+              "party": "LPF",
+              "votes": 19,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "NPA Charles Burkett",
+              "party": "NPA",
+              "votes": 11,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "NPA Frank J. Russo",
+              "party": "NPA",
+              "votes": 21,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "NPA Moliere \"Moe\" Dimanche",
+              "party": "NPA",
+              "votes": 3,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "NPA Dean Ocean Abrams",
+              "party": "NPA",
+              "votes": 5,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "NPA Jeffrey Peter \"Dr. Jeff\" Datto",
+              "party": "NPA",
+              "votes": 4,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Write-in",
+              "party": "NON",
+              "votes": 7,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 4120,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "61467",
+          "title": "Attorney General",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "REP James Uthmeier",
+              "party": "REP",
+              "votes": 2687,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "DEM Jose Javier Rodriguez",
+              "party": "DEM",
+              "votes": 1417,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 4104,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "61468",
+          "title": "Chief Financial Officer",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "REP Blaise Ingoglia",
+              "party": "REP",
+              "votes": 2658,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "DEM Annette Taddeo",
+              "party": "DEM",
+              "votes": 1420,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 4078,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "61469",
+          "title": "Commissioner of Agriculture",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "REP Wilton Simpson",
+              "party": "REP",
+              "votes": 2642,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "DEM Joey Mendoza Atkins",
+              "party": "DEM",
+              "votes": 1437,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Write-in",
+              "party": "NON",
+              "votes": 10,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 4089,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "61470",
+          "title": "County Commissioner District 4",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "REP Travis Erixton",
+              "party": "REP",
+              "votes": 557,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "DEM Annie Pinello",
+              "party": "DEM",
+              "votes": 451,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 1008,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "61471",
+          "title": "Justice of the Supreme Court - Carlos G. Muniz",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": "NON",
+              "votes": 2271,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": "NON",
+              "votes": 1544,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 3815,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "61472",
+          "title": "First District Court of Appeal - Joseph Lewis Jr.",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": "NON",
+              "votes": 2188,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": "NON",
+              "votes": 1598,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 3786,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "61473",
+          "title": "First District Court of Appeal - Rachel Nordby",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": "NON",
+              "votes": 2275,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": "NON",
+              "votes": 1493,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 3768,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "61474",
+          "title": "First District Court of Appeal - Tim Osterhaus",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": "NON",
+              "votes": 2217,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": "NON",
+              "votes": 1549,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 3766,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "61475",
+          "title": "First District Court of Appeal - Clay Roberts",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": "NON",
+              "votes": 2198,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": "NON",
+              "votes": 1553,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 3751,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "61476",
+          "title": "First District Court of Appeal - Raymond Treadwell",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": "NON",
+              "votes": 2278,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": "NON",
+              "votes": 1486,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 3764,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "61477",
+          "title": "School Board Member District 4",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Kizzy L. Burch",
+              "party": "NON",
+              "votes": 461,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Larry Ogburn Sr.",
+              "party": "NON",
+              "votes": 525,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 986,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "61478",
+          "title": "No. 1 Budget Stabilization",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": "NON",
+              "votes": 1738,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": "NON",
+              "votes": 2121,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 3859,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "61479",
+          "title": "No. 2 Taxation",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": "NON",
+              "votes": 2752,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": "NON",
+              "votes": 1173,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 3925,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "61480",
+          "title": "No. 3 Homestead Exemption",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": "NON",
+              "votes": 2624,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": "NON",
+              "votes": 1338,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 3962,
+          "publishedTotalBasis": "all-printed"
+        }
+      ]
+    },
+    {
+      "geoid": "12055",
+      "name": "Highlands",
+      "scopeId": "nov3-2026-highlands-full-published-three-style-union-retained-pooled-Nov9",
+      "authority": "Highlands County Supervisor of Elections",
+      "sourceUrl": "https://enr.electionsfl.org/HIG/4127/Summary/",
+      "sourceEdition": "Retained November 9 report snapshot; publisher update marker unknown",
+      "certification": "not-established",
+      "caveats": [
+        "Retained November9 pooled report edition; publisher update marker and certification remain unknown, not latest certified results.",
+        "Finite union of the three published Avon Park, Sun N Lake and All Others ballot styles only; no unpublished-race census.",
+        "All17 result groups and47 source choice rows are retained, but candidate-list completeness was not separately adjudicated.",
+        "Source vote-for, winner-count and term metadata remain unknown; no electorate allocation or ballots/voter denominator is inferred.",
+        "Only directly published pooled totals are projected; raw, method and suppressed detail layers remain private and held.",
+        "Prior scope closure used an independent manual title crosswalk after a stopped script; that stop is not described as a successful parser run."
+      ],
+      "contests": [
+        {
+          "publisherId": "62420",
+          "title": "United States Senator",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Ashley Moody",
+              "party": "REP",
+              "votes": 26720,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Angie Nixon",
+              "party": "DEM",
+              "votes": 12596,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Neil J. Gillespie",
+              "party": "NPA",
+              "votes": 426,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 39742,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "62421",
+          "title": "Representative in Congress District 9",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Dan Green",
+              "party": "REP",
+              "votes": 25906,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Darren Soto",
+              "party": "DEM",
+              "votes": 13503,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 39409,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "62422",
+          "title": "Governor and Lieutenant Governor",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Byron Donalds",
+              "party": "REP",
+              "votes": 26070,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "David Jolly",
+              "party": "DEM",
+              "votes": 13092,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Scott Eckhard Jewett",
+              "party": "LPF",
+              "votes": 147,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Charles Burkett",
+              "party": "NPA",
+              "votes": 95,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Frank J. Russo",
+              "party": "NPA",
+              "votes": 92,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Moliere Moe Dimanche",
+              "party": "NPA",
+              "votes": 23,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Dean Ocean Abrams",
+              "party": "NPA",
+              "votes": 66,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Jeffrey Peter Dr. Jeff Datto",
+              "party": "NPA",
+              "votes": 57,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Write-in",
+              "party": "NON",
+              "votes": 77,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 39719,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "62423",
+          "title": "Attorney General",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "James Uthmeier",
+              "party": "REP",
+              "votes": 26696,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Jose Javier Rodriguez",
+              "party": "DEM",
+              "votes": 12812,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 39508,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "62424",
+          "title": "Chief Financial Officer",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Blaise Ingoglia",
+              "party": "REP",
+              "votes": 26226,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Annette Taddeo",
+              "party": "DEM",
+              "votes": 12939,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 39165,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "62425",
+          "title": "Commissioner of Agriculture",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Wilton Simpson",
+              "party": "REP",
+              "votes": 26436,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Joey Mendoza Atkins",
+              "party": "DEM",
+              "votes": 12784,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Write-in",
+              "party": "NON",
+              "votes": 117,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 39337,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "62426",
+          "title": "State Representative District 83",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Kaylee Tuck",
+              "party": "REP",
+              "votes": 26672,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Leigh Estes",
+              "party": "DEM",
+              "votes": 12702,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 39374,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "62427",
+          "title": "Justice of the Supreme Court Carlos G. Muniz",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": "NON",
+              "votes": 24176,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": "NON",
+              "votes": 11490,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 35666,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "62428",
+          "title": "School Board District 1",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "James Jonsten",
+              "party": "NON",
+              "votes": 14952,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Kari Gurganus Pritchett",
+              "party": "NON",
+              "votes": 19309,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 34261,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "62429",
+          "title": "School Board District 5",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Gary Brown",
+              "party": "NON",
+              "votes": 17084,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Andy Tuck",
+              "party": "NON",
+              "votes": 18808,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 35892,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "62430",
+          "title": "Avon Park Mayor",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Garrett Anderson",
+              "party": "NON",
+              "votes": 990,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Brenda Gray Snell",
+              "party": "NON",
+              "votes": 1492,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 2482,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "62431",
+          "title": "Avon Park Council City of Avon Park",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Jim Barnard",
+              "party": "NON",
+              "votes": 573,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Louis Edward Bates Sr.",
+              "party": "NON",
+              "votes": 175,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Vern Bolton",
+              "party": "NON",
+              "votes": 281,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Gerald Snell",
+              "party": "NON",
+              "votes": 247,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Chris Downie",
+              "party": "NON",
+              "votes": 220,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Maria T. Sutherland",
+              "party": "NON",
+              "votes": 928,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 2424,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "62432",
+          "title": "Sun 'N Lake Improvement District Board of Supervisors",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Stephen Kramer",
+              "party": "NON",
+              "votes": 1548,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Beverly Phillips",
+              "party": "NON",
+              "votes": 1573,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 3121,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "62433",
+          "title": "No. 1 Constitutional Amendment",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": "NON",
+              "votes": 17848,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": "NON",
+              "votes": 19712,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 37560,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "62434",
+          "title": "No. 2 Constitutional Amendment",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": "NON",
+              "votes": 25626,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": "NON",
+              "votes": 12480,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 38106,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "62435",
+          "title": "No. 3 Constitutional Amendment",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": "NON",
+              "votes": 24426,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": "NON",
+              "votes": 14275,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 38701,
+          "publishedTotalBasis": "all-printed"
+        },
+        {
+          "publisherId": "62436",
+          "title": "Avon Park Charter Amendment",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": "NON",
+              "votes": 1577,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": "NON",
+              "votes": 898,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": 2475,
+          "publishedTotalBasis": "all-printed"
+        }
+      ]
+    },
+    {
+      "geoid": "12057",
+      "name": "Hillsborough",
+      "scopeId": "nov3-2026-hillsborough-full-published-all-races-ballot-retained-summary-HIL4074",
+      "authority": "Hillsborough County Supervisor of Elections; delegated VoterFocus report",
+      "sourceUrl": "https://s3.amazonaws.com/results.voterfocus.com/enr/exports/reports/HIL/4074/CandidateSummaryResultsbyParty_2026-11-06T11:44:56_0e0641cf-dec4-4132-87db-8e3eaf75155d.csv",
+      "sourceEdition": "November6, 11:44:56 filename timestamp; timezone unstated; retained unofficial report",
+      "certification": "unofficial",
+      "caveats": [
+        "Retained unofficial November6 HIL4074 report; not latest certified results.",
+        "59groups and137operative result choice rows cover the finite published all-races sample/report contract, not an unpublished-race or universal-archive census.",
+        "The withdrawn Lake St Charles CDD reference-only option remains in the historical ballot reference; only the two operative choices printed in this result report are projected.",
+        "No separate printed pooled contest totals are supplied by this export; no choice-sum denominator, voter or ballot count is inferred.",
+        "Four source rows have suppressed or unknown method fields; no method field or percentage is parsed, published or reconstructed.",
+        "County/district/local contest portions and source labels are preserved; unknown term, vote-for and electorate metadata remain unknown."
+      ],
+      "contests": [
+        {
+          "publisherId": null,
+          "title": "United States Senator",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Ashley Moody",
+              "party": "REP",
+              "votes": 232111,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Angie Nixon",
+              "party": "DEM",
+              "votes": 278704,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Neil J. Gillespie",
+              "party": "NPA",
+              "votes": 6201,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Representative in Congress District 12",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Gus Michael Bilirakis",
+              "party": "REP",
+              "votes": 62219,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Kimberly Overman",
+              "party": "DEM",
+              "votes": 74106,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Branden Scrivener",
+              "party": "NPA",
+              "votes": 1744,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Representative in Congress District 14",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Mike Beltran",
+              "party": "REP",
+              "votes": 137702,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Kathy Castor",
+              "party": "DEM",
+              "votes": 153785,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Brian Lambert",
+              "party": "LPF",
+              "votes": 8746,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Write-in",
+              "party": "NON",
+              "votes": 312,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Representative in Congress District 15",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Laurel Lee",
+              "party": "REP",
+              "votes": 22752,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Robert People",
+              "party": "DEM",
+              "votes": 53455,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Write-in",
+              "party": "NON",
+              "votes": 131,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Governor and Lieutenant Governor",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Byron Donalds",
+              "party": "REP",
+              "votes": 224459,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "David Jolly",
+              "party": "DEM",
+              "votes": 284421,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Scott Eckhard Jewett",
+              "party": "LPF",
+              "votes": 2960,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Charles Burkett",
+              "party": "NPA",
+              "votes": 813,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Frank J. Russo",
+              "party": "NPA",
+              "votes": 1588,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Moliere \"Moe\" Dimanche",
+              "party": "NPA",
+              "votes": 578,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Dean Ocean Abrams",
+              "party": "NPA",
+              "votes": 816,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Jeffrey Peter \"Dr. Jeff\" Datto",
+              "party": "NPA",
+              "votes": 642,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Write-in",
+              "party": "NON",
+              "votes": 915,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Attorney General",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "James Uthmeier",
+              "party": "REP",
+              "votes": 229422,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Jose Javier Rodriguez",
+              "party": "DEM",
+              "votes": 284030,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Chief Financial Officer",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Blaise Ingoglia",
+              "party": "REP",
+              "votes": 230048,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Annette Taddeo",
+              "party": "DEM",
+              "votes": 280101,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Commissioner of Agriculture",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Wilton Simpson",
+              "party": "REP",
+              "votes": 228776,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Joey Mendoza Atkins",
+              "party": "DEM",
+              "votes": 280212,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Write-in",
+              "party": "NON",
+              "votes": 1850,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "State Senator District 14",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Josie Tomkow",
+              "party": "REP",
+              "votes": 92540,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Brian Nathan",
+              "party": "DEM",
+              "votes": 101247,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "State Senator District 20",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Jim Boyd",
+              "party": "REP",
+              "votes": 51817,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Gerald Baldi",
+              "party": "DEM",
+              "votes": 52424,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "State Representative District 64",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Dan Weldon",
+              "party": "REP",
+              "votes": 18211,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Luis Salazar",
+              "party": "DEM",
+              "votes": 26156,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "State Representative District 65",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Karen Gonzalez Pittman",
+              "party": "REP",
+              "votes": 36930,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Ben Braver",
+              "party": "DEM",
+              "votes": 35539,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "State Representative District 66",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Traci Koster",
+              "party": "REP",
+              "votes": 39834,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Jose A. \"Dante\" Sanchez Sanchez",
+              "party": "DEM",
+              "votes": 35982,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "State Representative District 67",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Lisette Bonano",
+              "party": "REP",
+              "votes": 17479,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Luis Viera",
+              "party": "DEM",
+              "votes": 34500,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "State Representative District 68",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Ryan Gill",
+              "party": "REP",
+              "votes": 35939,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Tony Smith",
+              "party": "DEM",
+              "votes": 27578,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "State Representative District 69",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Daniel \"Danny\" Alvarez",
+              "party": "REP",
+              "votes": 33159,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Ashley Elizabeth Herrmann",
+              "party": "DEM",
+              "votes": 35444,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "State Representative District 70",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Michael Owen",
+              "party": "REP",
+              "votes": 30596,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Luther Keith Wilkins",
+              "party": "DEM",
+              "votes": 32886,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Board of County Commissioners District 1",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Jackie Toledo",
+              "party": "REP",
+              "votes": 52650,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Harry Cohen",
+              "party": "DEM",
+              "votes": 66143,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Board of County Commissioners District 3",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Luiz F. F. Garcia",
+              "party": "REP",
+              "votes": 27123,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Gwen Myers",
+              "party": "DEM",
+              "votes": 71323,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Board of County Commissioners District 5",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Stacy Hahn",
+              "party": "REP",
+              "votes": 229684,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Neil Manimala",
+              "party": "DEM",
+              "votes": 279209,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Board of County Commissioners District 7",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Joshua Wostal",
+              "party": "REP",
+              "votes": 222300,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Aileen Rodriguez",
+              "party": "DEM",
+              "votes": 285439,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Justice of the Supreme Court; Retain Carlos G. Muniz",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 253915,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 216670,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "District Court of Appeal; Retain Drew Atkinson",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 272152,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 197769,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "District Court of Appeal; Retain Morris Silberman",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 299075,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 166987,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "District Court of Appeal; Retain Daniel H. Sleet",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 270095,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 197284,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "District Court of Appeal; Retain Andrea Teves Smith",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 287783,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 179537,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "School Board Member District 2",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Brittany Lyssy",
+              "party": "NON",
+              "votes": 52792,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Daniela Simic",
+              "party": "NON",
+              "votes": 57586,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "School Board Member District 6",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Kenneth \"Ken\" Gay",
+              "party": "NON",
+              "votes": 200953,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Karen Perez",
+              "party": "NON",
+              "votes": 265381,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Temple Terrace City Council",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Alison McGillivray Fernandez",
+              "party": "NON",
+              "votes": 4832,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Ryan Gessman",
+              "party": "NON",
+              "votes": 2614,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Karen Michalski",
+              "party": "NON",
+              "votes": 4277,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Eugene Papantoniou",
+              "party": "NON",
+              "votes": 1954,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Amber Treat",
+              "party": "NON",
+              "votes": 3284,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Supervisor Avelar Creek CDD Seat 3",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Frank B. Franco",
+              "party": "NON",
+              "votes": 216,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Sebastian Johnson",
+              "party": "NON",
+              "votes": 233,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Supervisor Avelar Creek CDD Seat 4",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Julie Campbell",
+              "party": "NON",
+              "votes": 284,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Edwin Guillot",
+              "party": "NON",
+              "votes": 163,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Supervisor Cory Lakes CDD Seat 5",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Pallu Gupta",
+              "party": "NON",
+              "votes": 719,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Cynthia McIntyre",
+              "party": "NON",
+              "votes": 548,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Supervisor Covington Park CDD Seat 2",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Stephen J. Brown",
+              "party": "NON",
+              "votes": 660,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Rick L. Reidt",
+              "party": "NON",
+              "votes": 402,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Supervisor Diamond Hill CDD Seat 2",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Linda L. Dunn",
+              "party": "NON",
+              "votes": 233,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "John I. Pollard",
+              "party": "NON",
+              "votes": 257,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Supervisor Fishhawk Ranch CDD Seat 4",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "India Crawford",
+              "party": "NON",
+              "votes": 3166,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Dennis Moore",
+              "party": "NON",
+              "votes": 2387,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Supervisor Harbor Bay CDD Seat 2",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Daniel J. Leventry",
+              "party": "NON",
+              "votes": 1396,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "John Vollbrecht",
+              "party": "NON",
+              "votes": 332,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Supervisor Hidden Creek CDD Seat 2",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Zoe Anene",
+              "party": "NON",
+              "votes": 453,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Barbara A. Kargol",
+              "party": "NON",
+              "votes": 539,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Supervisor Hidden Creek CDD Seat 5",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Harry Payton Gibson",
+              "party": "NON",
+              "votes": 250,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Thomas H. Marrone",
+              "party": "NON",
+              "votes": 338,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Elizabeth \"Liz\" Santeramo",
+              "party": "NON",
+              "votes": 390,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Supervisor K-Bar Ranch II CDD Seat 4",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Kamolika Batabyal",
+              "party": "NON",
+              "votes": 347,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Michele Emery",
+              "party": "NON",
+              "votes": 265,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Supervisor Lake St. Charles CDD Seat 1",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Ginny Gianakos",
+              "party": "NON",
+              "votes": 400,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Stephanie Hinson",
+              "party": "NON",
+              "votes": 469,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Ana Loney",
+              "party": "NON",
+              "votes": 90,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Supervisor Lake St. Charles CDD Seat 2",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yvonne Brown",
+              "party": "NON",
+              "votes": 448,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Toni Kristina Rhodus",
+              "party": "NON",
+              "votes": 324,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Supervisor River Bend CDD Seat 3",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Lance C. Belka",
+              "party": "NON",
+              "votes": 292,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Shanell McMiller Brown",
+              "party": "NON",
+              "votes": 543,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Supervisor Rivercrest CDD Seat 1",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Robert F. Fuhrmeister IV",
+              "party": "NON",
+              "votes": 585,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Joseph A. McGee Sr.",
+              "party": "NON",
+              "votes": 653,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Supervisor Shell Point CDD Seat 2",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Jayce E. Donley",
+              "party": "NON",
+              "votes": 222,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Brittany Schwartzbauer",
+              "party": "NON",
+              "votes": 363,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Supervisor South Fork III CDD Seat 3",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Scott Corder",
+              "party": "NON",
+              "votes": 583,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Dustin Heflin",
+              "party": "NON",
+              "votes": 668,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Supervisor South Fork III CDD Seat 5",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Darryl F. Dew",
+              "party": "NON",
+              "votes": 459,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Jessica Ocasio",
+              "party": "NON",
+              "votes": 792,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Supervisor Southshore Bay CDD Seat 2",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Diane C. Anderson",
+              "party": "NON",
+              "votes": 308,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Kathleen Robinson",
+              "party": "NON",
+              "votes": 166,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Supervisor Spring Lake CDD Seat 1",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Danny R. Donegan Jr.",
+              "party": "NON",
+              "votes": 435,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Kenneth A. Hoefle",
+              "party": "NON",
+              "votes": 476,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Supervisor Triple Creek CDD Seat 1",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Marc Carlton",
+              "party": "NON",
+              "votes": 674,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Mirtha Amalia Moreno",
+              "party": "NON",
+              "votes": 1442,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Supervisor Triple Creek CDD Seat 2",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "David Galloway",
+              "party": "NON",
+              "votes": 967,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Shannon Lewis",
+              "party": "NON",
+              "votes": 768,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Jodi Steel",
+              "party": "NON",
+              "votes": 362,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Supervisor Waterleaf CDD Seat 2",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Alex Auld",
+              "party": "NON",
+              "votes": 304,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Palmer Johnson",
+              "party": "NON",
+              "votes": 437,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Supervisor Waterleaf CDD Seat 3",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Nichole Ann Hawkins",
+              "party": "NON",
+              "votes": 398,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Matthew Lenard",
+              "party": "NON",
+              "votes": 347,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "No. 1 Constitutional Amendment Article III, Section 19",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 188468,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 303906,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "No. 2 Constitutional Amendment Article VII, Section 3; Article XII",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 274872,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 219926,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "No. 3 Constitutional Amendment Article VII, Sections 4, 6, and 9; Article XII",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 298936,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 202470,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "No. 1 Hillsborough County Referendum",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 288289,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 207889,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "No. 2 Hillsborough County Referendum",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 253753,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 236845,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "No. 3 Hillsborough County Referendum",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "For the one-half cent tax",
+              "party": null,
+              "votes": 306649,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Against the one-half cent tax",
+              "party": null,
+              "votes": 191541,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Country Run Special Tax District Referendum",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": null,
+              "votes": 103,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": null,
+              "votes": 208,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        }
+      ]
+    },
+    {
+      "geoid": "12083",
+      "name": "Marion",
+      "scopeId": "nov3-2026-marion-full-published-composite-race-universe-retained-summary",
+      "authority": "Marion County Supervisor of Elections (delegated VoterFocus/S3)",
+      "sourceUrl": "https://s3.amazonaws.com/results.voterfocus.com/enr/exports/reports/MRN/4099/CandidateSummaryResultsbyParty_2026-11-05T17%3A55%3A02_7490c442-4175-49c8-83d0-c39435f65d54.pdf",
+      "sourceEdition": "Retained November5 MRN4099 unofficial snapshot; PDF lacks internal date/status; same-event metadata binding",
+      "certification": "unofficial",
+      "caveats": [
+        "Retained unofficial MRN4099 report, not latest certified results; the PDF lacks internal date/status and uses the admitted same-event metadata binding.",
+        "The result report contains60 operative choice rows; the separate ballot reference prints61 names/options including withdrawn Michael Gist, absent from the result report. No zero or result row is invented for that reference-only entry.",
+        "24 groups in the finite published composite ballot/report contract; not a universal unpublished-race or all-format archive census.",
+        "No independently printed pooled contest total is established in the admitted derivative; all totals stay unknown rather than using a choice-sum denominator.",
+        "Governor and Lieutenant Governor are one joint ticket; source labels and unknown term, vote-for and electorate metadata are preserved.",
+        "Only pooled selections are eligible; no precinct, method, voter or raw original data is published."
+      ],
+      "contests": [
+        {
+          "publisherId": null,
+          "title": "United States Senator",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic source title retained",
+          "choices": [
+            {
+              "name": "Ashley Moody",
+              "party": "REP",
+              "votes": 102184,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Angie Nixon",
+              "party": "DEM",
+              "votes": 59843,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Neil J. Gillespie",
+              "party": "NPA",
+              "votes": 1909,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Representative in Congress - District 3 Congressional District 03",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic source title retained",
+          "choices": [
+            {
+              "name": "Kat Cammack",
+              "party": "REP",
+              "votes": 55193,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Seth Harp",
+              "party": "DEM",
+              "votes": 37690,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Mike Klein",
+              "party": "NPA",
+              "votes": 1656,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Representative in Congress - District 6 Congressional District 06",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic source title retained",
+          "choices": [
+            {
+              "name": "Randy Fine",
+              "party": "REP",
+              "votes": 43494,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Eric Yonce",
+              "party": "DEM",
+              "votes": 23472,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Andrew Parrott",
+              "party": "LPF",
+              "votes": 673,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Write-in",
+              "party": "NON",
+              "votes": 90,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Governor and Lieutenant Governor",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic source title retained",
+          "choices": [
+            {
+              "name": "Byron Donalds",
+              "party": "REP",
+              "votes": 100501,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "David Jolly",
+              "party": "DEM",
+              "votes": 60980,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Scott Eckhard Jewett",
+              "party": "LPF",
+              "votes": 777,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Charles Burkett",
+              "party": "NPA",
+              "votes": 350,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Frank J. Russo",
+              "party": "NPA",
+              "votes": 427,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Moliere \"Moe\" Dimanche",
+              "party": "NPA",
+              "votes": 132,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Dean Ocean Abrams",
+              "party": "NPA",
+              "votes": 216,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Jeffrey Peter \"Dr. Jeff\" Datto",
+              "party": "NPA",
+              "votes": 124,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Write-in",
+              "party": "NON",
+              "votes": 355,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Attorney General",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic source title retained",
+          "choices": [
+            {
+              "name": "James Uthmeier",
+              "party": "REP",
+              "votes": 102299,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Jose Javier Rodriguez",
+              "party": "DEM",
+              "votes": 60606,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Chief Financial Officer",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic source title retained",
+          "choices": [
+            {
+              "name": "Blaise Ingoglia",
+              "party": "REP",
+              "votes": 100652,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Annette Taddeo",
+              "party": "DEM",
+              "votes": 60377,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Commissioner of Agriculture",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic source title retained",
+          "choices": [
+            {
+              "name": "Wilton Simpson",
+              "party": "REP",
+              "votes": 100294,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Joey Mendoza Atkins",
+              "party": "DEM",
+              "votes": 60544,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Write-in",
+              "party": "NON",
+              "votes": 634,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "State Representative - District 20 House District 20",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic source title retained",
+          "choices": [
+            {
+              "name": "Judson Sapp",
+              "party": "REP",
+              "votes": 7903,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Lee Butler",
+              "party": "DEM",
+              "votes": 3057,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "State Representative - District 23 House District 23",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic source title retained",
+          "choices": [
+            {
+              "name": "J.J. Grow",
+              "party": "REP",
+              "votes": 8229,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Mark Leland Baker",
+              "party": "DEM",
+              "votes": 3539,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "State Representative - District 27 House District 27",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic source title retained",
+          "choices": [
+            {
+              "name": "Richard Gentry",
+              "party": "REP",
+              "votes": 25400,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Andy Ferrari",
+              "party": "DEM",
+              "votes": 13473,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Board of County Commissioners - District 4",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic source title retained",
+          "choices": [
+            {
+              "name": "Jeff Bairstow",
+              "party": "REP",
+              "votes": 121737,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Write-in",
+              "party": "NON",
+              "votes": 10797,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Justice of the Supreme Court - Muniz",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic source title retained",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": "NON",
+              "votes": 95691,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": "NON",
+              "votes": 50240,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "District Court of Appeal - Harris",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic source title retained",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": "NON",
+              "votes": 101496,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": "NON",
+              "votes": 42429,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "District Court of Appeal - Makar",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic source title retained",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": "NON",
+              "votes": 97993,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": "NON",
+              "votes": 43554,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "District Court of Appeal - Wallis",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic source title retained",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": "NON",
+              "votes": 95896,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": "NON",
+              "votes": 45717,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "School Board - District 4",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic source title retained",
+          "choices": [
+            {
+              "name": "Mike Mills",
+              "party": "NON",
+              "votes": 79019,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Brigitte Smith",
+              "party": "NON",
+              "votes": 60197,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "School Board - District 5",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic source title retained",
+          "choices": [
+            {
+              "name": "Donald \"Donny\" Barber",
+              "party": "NON",
+              "votes": 62333,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Sarah James",
+              "party": "NON",
+              "votes": 77023,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Soil & Water Conservation District - District 5",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic source title retained",
+          "choices": [
+            {
+              "name": "Deborah A. Edwards",
+              "party": "NON",
+              "votes": 99193,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Vivi Serena",
+              "party": "NON",
+              "votes": 34696,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "No. 1 Constitutional Amendment",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic source title retained",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": "NON",
+              "votes": 62596,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": "NON",
+              "votes": 92443,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "No. 2 Constitutional Amendment",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic source title retained",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": "NON",
+              "votes": 103579,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": "NON",
+              "votes": 53256,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "No. 3 Constitutional Amendment",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic source title retained",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": "NON",
+              "votes": 110099,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": "NON",
+              "votes": 49336,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "School District operating expenses",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic source title retained",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": "NON",
+              "votes": 105086,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": "NON",
+              "votes": 50117,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Marion County Parks Bond Referendum",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic source title retained",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": "NON",
+              "votes": 116838,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": "NON",
+              "votes": 39635,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Dunnellon Charter Amendment",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic source title retained",
+          "choices": [
+            {
+              "name": "Yes",
+              "party": "NON",
+              "votes": 405,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "No",
+              "party": "NON",
+              "votes": 291,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        }
+      ]
+    },
+    {
+      "geoid": "12087",
+      "name": "Monroe",
+      "scopeId": "nov3-2026-monroe-full-published-six-style-race-universe-retained-summary",
+      "authority": "Monroe County Supervisor of Elections, Florida (delegated VoterFocus reports)",
+      "sourceUrl": "https://s3.amazonaws.com/results.voterfocus.com/enr/exports/reports/MON/4109/CandidateSummaryResultsbyParty_2026-11-03T22:29:48_4361a306-e638-4610-bba3-ab27d4f4ea3e.csv",
+      "sourceEdition": "November 3, 22:29:48 filename timestamp; timezone unknown",
+      "certification": "unofficial",
+      "caveats": [
+        "Retained unofficial report edition only; not latest certified results.",
+        "Finite six-style English sample union and its matched retained county report; no unpublished-race census.",
+        "Only pooled candidate/choice selections are included; these are not voters or ballots cast.",
+        "No separate printed pooled total is established by the admitted derivative, so no denominator is inferred.",
+        "Masked vote-method cells remain unknown and are not reconstructed or published.",
+        "Governor and Lieutenant Governor are one joint ticket; source labels and incomplete term/cardinality metadata are preserved."
+      ],
+      "contests": [
+        {
+          "publisherId": null,
+          "title": "United States Senator",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Ashley Moody",
+              "party": "REP",
+              "votes": 17407,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Angie Nixon",
+              "party": "DEM",
+              "votes": 14549,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Neil J. Gillespie",
+              "party": "NPA",
+              "votes": 314,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Representative in Congress Dist 28",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Carlos A. Gimenez",
+              "party": "REP",
+              "votes": 17423,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Phil \"Felipe\" Ehr",
+              "party": "DEM",
+              "votes": 14328,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Eddy Rojas",
+              "party": "NPA",
+              "votes": 367,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Governor & Lt Governor",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Byron Donalds & Bryan Avila",
+              "party": "REP",
+              "votes": 17179,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "David Jolly & Gwen Graham",
+              "party": "DEM",
+              "votes": 14763,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Scott Eckhard Jewett & Nicole Skelly",
+              "party": "LPF",
+              "votes": 131,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Charles Burkett & Ruben A. Coto",
+              "party": "NPA",
+              "votes": 37,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Frank J. Russo & Rachel Rodriguez",
+              "party": "NPA",
+              "votes": 64,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Moliere \"Moe\" Dimanche & Benjiman Rojas",
+              "party": "NPA",
+              "votes": 19,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Dean Ocean Abrams & Joe Van Vactor",
+              "party": "NPA",
+              "votes": 34,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Jeffrey Peter \"Dr. Jeff\" Datto & Juan Santana",
+              "party": "NPA",
+              "votes": 17,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Write-in",
+              "party": null,
+              "votes": 49,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Attorney General",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "James Uthmeier",
+              "party": "REP",
+              "votes": 17022,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Jose Javier Rodriguez",
+              "party": "DEM",
+              "votes": 14844,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Chief Financial Officer",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Blaise Ingoglia",
+              "party": "REP",
+              "votes": 17079,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Annette Taddeo",
+              "party": "DEM",
+              "votes": 14612,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Commissioner of Agriculture",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Wilton Simpson",
+              "party": "REP",
+              "votes": 17179,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Joey Mendoza Atkins",
+              "party": "DEM",
+              "votes": 14461,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Write-in",
+              "party": null,
+              "votes": 62,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "State Senator Dist 40",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Ana Maria Rodriguez",
+              "party": "REP",
+              "votes": 17644,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Jose Antonio Stoute",
+              "party": "DEM",
+              "votes": 14022,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Ramiro Orta",
+              "party": "NPA",
+              "votes": 254,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Supreme Court Justice-Carlos G. Muniz",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "YES",
+              "party": null,
+              "votes": 16349,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "NO",
+              "party": null,
+              "votes": 11905,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Court of Appeals-Kansas R. Gooden",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "YES",
+              "party": null,
+              "votes": 16505,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "NO",
+              "party": null,
+              "votes": 11298,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Court of Appeals-Monica Gordo",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "YES",
+              "party": null,
+              "votes": 16656,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "NO",
+              "party": null,
+              "votes": 11011,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Court of Appeals-Fleur Jeannine Lobree",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "YES",
+              "party": null,
+              "votes": 16483,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "NO",
+              "party": null,
+              "votes": 11112,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Court of Appeals-Thomas Logue",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "YES",
+              "party": null,
+              "votes": 16846,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "NO",
+              "party": null,
+              "votes": 10736,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Court of Appeals-Bronwyn Catherine Miller",
+          "kind": "retention",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "YES",
+              "party": null,
+              "votes": 16402,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "NO",
+              "party": null,
+              "votes": 11277,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "City Commissioner Dist IV",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Sarah Compton",
+              "party": null,
+              "votes": 968,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Wayne Garcia",
+              "party": null,
+              "votes": 884,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Key Colony Bch City Commissioner",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Lynne Benton",
+              "party": null,
+              "votes": 245,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Kirk W. Diehl",
+              "party": null,
+              "votes": 217,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Freddie Lee Foster Jr.",
+              "party": null,
+              "votes": 227,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Village Council Seat 1",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Anna Richards",
+              "party": null,
+              "votes": 1885,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Joe Wischmeier",
+              "party": null,
+              "votes": 1192,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Village Council Seat 2",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Steve Friedman",
+              "party": null,
+              "votes": 1716,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Deb Gillis",
+              "party": null,
+              "votes": 1373,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Village Council Seat 3",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Corie McGraw-Abel",
+              "party": null,
+              "votes": 1493,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Sue Miller",
+              "party": null,
+              "votes": 1542,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Village Council Seat 4",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "Don Horton",
+              "party": null,
+              "votes": 1702,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Tom Raffanello",
+              "party": null,
+              "votes": 1343,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Key Largo Wastewater Dist Bd Member",
+          "kind": "office",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "John E. Brooke",
+              "party": null,
+              "votes": 2137,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Matthew Hardee",
+              "party": null,
+              "votes": 2026,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Robby Majeska",
+              "party": null,
+              "votes": 2879,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Anna Moon",
+              "party": null,
+              "votes": 1696,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "Jose Peixoto",
+              "party": null,
+              "votes": 1512,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "No 1 Const Amend-Budget Stabilization Fund",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "YES",
+              "party": null,
+              "votes": 12789,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "NO",
+              "party": null,
+              "votes": 17360,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "No 2 Const Amend-Exemption of Tangible Personal Property on Agriculture Land from Taxation",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "YES",
+              "party": null,
+              "votes": 18196,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "NO",
+              "party": null,
+              "votes": 12209,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "No 3 Const Amend- Increased Homestead Exempt; Lower Cap on Increases in Non-Homestead Property Assessments",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "YES",
+              "party": null,
+              "votes": 20396,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "NO",
+              "party": null,
+              "votes": 10759,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "KW Amend-Increase Term of Mayor to 4 yrs",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "YES",
+              "party": null,
+              "votes": 2987,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "NO",
+              "party": null,
+              "votes": 5674,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "KW Amend-Increase Term of Service Mayor to 12 yrs",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "YES",
+              "party": null,
+              "votes": 1030,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "NO",
+              "party": null,
+              "votes": 7627,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Village Amend-3 Yr Staggered Terms for Councilmembers with Limit 3 Terms",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "YES",
+              "party": null,
+              "votes": 2034,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "NO",
+              "party": null,
+              "votes": 1154,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Village Amend- Procedure for Filling Councilmember Vacancies Exceeding Half aTerm",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "YES",
+              "party": null,
+              "votes": 2571,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "NO",
+              "party": null,
+              "votes": 552,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        },
+        {
+          "publisherId": null,
+          "title": "Village Amend-Req Supermajority Vote Relating to Village-Owned Property",
+          "kind": "measure",
+          "reportingArea": "County-reported contest portion; geographic scope remains as printed",
+          "choices": [
+            {
+              "name": "YES",
+              "party": null,
+              "votes": 2634,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            },
+            {
+              "name": "NO",
+              "party": null,
+              "votes": 512,
+              "valueStatus": "reported",
+              "coverageRole": "operative",
+              "coverageNote": null
+            }
+          ],
+          "publishedTotal": null,
+          "publishedTotalBasis": "not-reported"
+        }
+      ]
+    }
+  ]
+}

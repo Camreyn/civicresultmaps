@@ -1,3 +1,5 @@
+import { recordAction } from "../explorer-actions";
+
 export function downloadBlob(filename: string, content: BlobPart[], type: string) {
   const blob = new Blob(content, { type });
   const url = URL.createObjectURL(blob);
@@ -5,6 +7,7 @@ export function downloadBlob(filename: string, content: BlobPart[], type: string
   link.href = url;
   link.download = filename;
   link.click();
+  recordAction("download");
   URL.revokeObjectURL(url);
 }
 

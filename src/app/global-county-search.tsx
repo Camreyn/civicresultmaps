@@ -1,5 +1,7 @@
 "use client";
 
+import { recordAction } from "./explorer-actions";
+
 import { Search, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
@@ -103,6 +105,7 @@ export function GlobalCountySearch({
   }, [error, loading, results.length, searched]);
 
   function openCounty(result: CountySearchMatch) {
+    recordAction("county_select");
     setFocused(false);
     router.push(`/county/${result.fips}`);
   }

@@ -1,0 +1,40 @@
+.mapSection { margin: 2rem 0; padding: 1.25rem; border: 1px solid #426167; border-radius: 1rem; background: #0c252a; scroll-margin-top: 1rem; }
+.heading { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .75rem; }
+.heading h2 { margin: .4rem 0; font-size: clamp(1.4rem, 2.6vw, 2rem); }
+.eyebrow { color: #9dc7c0; letter-spacing: .12em; font-size: .7rem; font-weight: 700; }
+.badge { padding: .5rem .75rem; border-radius: 2rem; background: #193b40; color: #b9ded7; font-size: .8rem; }
+.note { color: #b8d1ce; font-size: .88rem; }
+.controls { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1.25rem 0; }
+.controls label { display: flex; flex-direction: column; gap: .5rem; color: #c9e3dd; font-size: .85rem; font-weight: 650; min-width: 0; }
+.controls select { width: 100%; min-width: 0; color: #f0f8f6; background: #16363c; border: 1px solid #56767b; border-radius: .4rem; padding: .7rem; font: inherit; }
+.controls select:focus-visible { outline: 3px solid #eacb80; outline-offset: 3px; }
+.layout { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(280px, 1fr); border: 1px solid #36565c; border-radius: .6rem; overflow: hidden; }
+.scene { background: #102e34; padding: 1rem .5rem; min-width: 0; }
+.mapTitle { padding: .25rem .75rem; font-size: 1.1rem; font-weight: 700; }
+.mapTitle small { display: block; font-size: .75rem; color: #b8d1ce; font-weight: 400; margin-top: .3rem; }
+.scene svg { display: block; width: 100%; height: auto; min-height: 260px; }
+.countyShape { stroke: #0d252b; stroke-width: 1; vector-effect: non-scaling-stroke; cursor: pointer; transition: fill .15s; }
+.countyShape[data-inspected="true"], .countyShape:focus-visible { stroke: #fff2ae; stroke-width: 3; outline: none; }
+.hint { font-size: .75rem; color: #a4c3be; margin: .5rem .75rem; }
+.readout { padding: 1.25rem; min-width: 0; background: #0b2227; }
+.readout h3 { margin: .5rem 0; font-size: 1.4rem; }
+.raceTitle { color: #b8d1ce; margin: .5rem 0; }
+.lead { font-size: .88rem; border-left: 3px solid #eacb80; padding-left: .65rem; }
+.tableScroll { overflow-x: auto; max-width: 100%; }
+.tableScroll table { width: 100%; border-collapse: collapse; font-size: .83rem; }
+.tableScroll caption { text-align: left; font-size: .73rem; color: #a4c3be; padding: .5rem 0; }
+.tableScroll th, .tableScroll td { padding: .65rem .35rem; border-bottom: 1px solid #36565c; text-align: left; }
+.tableScroll tbody th { font-weight: 500; }
+.tableScroll td { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tableScroll small { display: block; color: #a4c3be; margin-top: .25rem; font-size: .72rem; }
+.source { font-size: .78rem; overflow-wrap: anywhere; color: #a4c3be; }
+.scopeDetails { font-size: .8rem; color: #b8d1ce; margin: 1rem 0; }
+.scopeDetails summary { cursor: pointer; }
+.scopeDetails ul { padding-left: 1.25rem; }
+.legend { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: .65rem 1.25rem; font-size: .75rem; }
+.legend li { display: inline-flex; align-items: center; gap: .4rem; }
+.legend span { width: .85rem; height: .85rem; border: 1px solid #7a9699; border-radius: .15rem; }
+.geometry { font-size: .75rem; color: #a4c3be; }
+@media (max-width: 780px) { .layout { grid-template-columns: minmax(0, 1fr); } .scene svg { max-height: 480px; } }
+@media (max-width: 480px) { .mapSection { padding: .85rem; } .controls { grid-template-columns: 1fr; } .readout { padding: .85rem; } .scene svg { min-height: 230px; } }
+@media (prefers-reduced-motion: reduce) { .countyShape { transition: none; } }

@@ -1,5 +1,6 @@
 "use client";
 
+import { recordAction } from "@/app/explorer-actions";
 import { SlidersHorizontal } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -159,7 +160,10 @@ export function WorkspaceContextBar({
           <span>State</span>
           <select
             aria-label="Workspace state"
-            onChange={(event) => navigate(workspaceStateHref(currentContext(), event.target.value))}
+            onChange={(event) => {
+              recordAction("state_change");
+              navigate(workspaceStateHref(currentContext(), event.target.value));
+            }}
             value={selectedStateCode}
           >
             {states.map((state) => (
@@ -202,11 +206,12 @@ export function WorkspaceContextBar({
           <span>Geography</span>
           <select
             aria-label="Workspace geography"
-            onChange={(event) => navigate(workspaceNavigationHref({
-              ...currentContext(),
-              fips: event.target.value || undefined,
-              tab: "map",
-            }))}
+            onChange={(event) => {
+              if (event.target.value) recordAction("county_select");
+              navigate(workspaceNavigationHref({
+                ...currentContext(), fips: event.target.value || undefined, tab: "map",
+              }));
+            }}
             value={selectedFips}
           >
             <option value="">All {countyLabel.toLowerCase()} results</option>
@@ -220,11 +225,12 @@ export function WorkspaceContextBar({
           <span>Map layer</span>
           <select
             aria-label="Workspace map layer"
-            onChange={(event) => navigate(workspaceNavigationHref({
-              ...currentContext(),
-              mode: event.target.value as WorkspaceMapMode,
-              tab: "map",
-            }))}
+            onChange={(event) => {
+              recordAction("layer_change");
+              navigate(workspaceNavigationHref({
+                ...currentContext(), mode: event.target.value as WorkspaceMapMode, tab: "map",
+              }));
+            }}
             value={selectedMapMode}
           >
             {mapModeOptions.map((option) => (

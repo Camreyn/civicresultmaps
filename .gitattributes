@@ -1,3 +1,6 @@
+# Keep the previously published Florida snapshot byte-identical on all platforms.
+/public/data/midterms/fl-midterms-2026-retained-seven-dec3.json -text
+
 # Keep byte-hashed Connecticut inputs and generated artifacts stable across platforms.
 /data/ct-2024-ems-election-91-version-80741/Lookupdata.json text eol=lf
 /data/ct-2024-ems-election-91-version-80741/stateVotes_Electiondata.json text eol=lf

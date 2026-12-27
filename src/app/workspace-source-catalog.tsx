@@ -129,7 +129,7 @@ export function WorkspaceSourceCatalog({ initiallyOpen, sources, stateName, vari
                   <div><dt>Record ID</dt><dd className="mono">{source.id}</dd></div>
                 </dl>
                 {source.sourceUrl ? (
-                  <a href={source.sourceUrl} rel="noreferrer" target="_blank">Open official source</a>
+                  <a data-action-link="source" href={source.sourceUrl} rel="noreferrer" target="_blank">Open official source</a>
                 ) : (
                   <span className="pending">Official source URL missing</span>
                 )}

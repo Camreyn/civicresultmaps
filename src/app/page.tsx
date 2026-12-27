@@ -144,7 +144,7 @@ export default async function Home({ searchParams }: HomeProps) {
   });
 
   return (
-    <main className="app-shell">
+    <main className="app-shell" data-disable-actions={!selected || layoutResolution.source === "draft" ? "" : undefined}>
       {selected && layoutResolution.source !== "draft" && (
         <WorkspaceStateAnalytics
           state={selected.code}
