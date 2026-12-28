@@ -1,0 +1,40 @@
+.share {
+  display: grid;
+  gap: 0.45rem;
+  margin-top: 0.85rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.actions button,
+.download {
+  align-items: center;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  border-radius: 999px;
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  gap: 0.4rem;
+  padding: 0.42rem 0.72rem;
+  text-decoration: none;
+}
+
+.actions button:hover,
+.actions button:focus-visible,
+.download:hover,
+.download:focus-visible {
+  border-color: currentColor;
+  outline: none;
+}
+
+.status {
+  color: #9db9b6;
+  font-size: 0.78rem;
+  min-height: 1.1rem;
+}
