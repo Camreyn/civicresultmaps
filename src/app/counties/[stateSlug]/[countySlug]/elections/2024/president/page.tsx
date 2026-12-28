@@ -5,6 +5,7 @@ import { pageMetadata } from "@/lib/seo";
 import { stateBySlug, countyBySlug, countyElectionPath, stateElectionPath, datasetPath } from "@/lib/seo-geography";
 import { loadSeoResults, countyResultRows, resultsAreIndexable } from "@/lib/seo-data";
 import { CountyMapLink, Landing, ResultTable, SourceNotes } from "@/app/seo/landing";
+import { CountyResultAtAGlance } from "@/app/county/county-result-summary";
 type Props = { params: Promise<{ stateSlug: string; countySlug: string }> };
 export const dynamic = "force-dynamic";
 async function data({ params }: Props) {
@@ -27,6 +28,7 @@ export default async function CountyElectionPage(props: Props) {
     <p>{county.caveat}</p>
     <CountyCardShare fips={county.fips} path={countyElectionPath(county)} />
     <p><a href={stateElectionPath(state)}>All {state.name} 2024 presidential results</a> · <a href={datasetPath(state)}>State result dataset</a> · <a href={`/county/${county.fips}`}>Detailed multi-year profile</a></p>
+    <CountyResultAtAGlance rows={rows} caveats={[county.caveat]} />
     <ResultTable rows={rows} /><SourceNotes rows={rows} />
   </Landing>;
 }

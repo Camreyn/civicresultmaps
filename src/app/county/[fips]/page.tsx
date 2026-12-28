@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { countyTrends } from "@/lib/county-trends";
 import { profileReturnLink } from "@/lib/county-navigation";
 import { workspaceNavigationHref } from "@/lib/workspace-navigation";
-import type { CountySourceReference } from "@/lib/county-profile-core";
+import type { CountyProfileYear, CountySourceReference } from "@/lib/county-profile-core";
 import { LocalDetailLinks } from "./local-detail-links";
 import { pageMetadata, publicSourceUrl } from "@/lib/seo";
 import { notFound } from "next/navigation";
@@ -34,6 +34,7 @@ import type { DataConfidence } from "@/lib/data-confidence";
 import { citeCountyYear, countyTurnoutInputs } from "@/lib/result-sharing";
 import { turnoutStep } from "@/lib/result-verification";
 import styles from "./county-profile.module.css";
+import { CountyHistoryCards, CountyResultAtAGlance } from "../county-result-summary";
 
 type CountyPageProps = {
   params: Promise<{ fips: string }>;
@@ -200,8 +201,15 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
               ))}
             </div>
           ) : <p className={styles.empty}>Two comparable county results are needed to show changes in vote share.</p>}
-          <div className={styles.tableWrap}>
-            <table className={styles.resultsTable}>
+          {current ? <CountyResultAtAGlance history={current} /> : null}
+          <CountyHistoryCards
+            history={profile.history}
+            yearHref={(year: CountyProfileYear) => workspaceNavigationHref({ ...map, year })}
+          />
+          <details className={styles.historyTableDisclosure}>
+            <summary>View the full history table</summary>
+            <div className={styles.tableWrap}>
+              <table className={styles.resultsTable}>
               <thead>
                 <tr>
                   <th>Year</th>
@@ -253,8 +261,9 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
                   </tr>
                 ))}
               </tbody>
-            </table>
-          </div>
+              </table>
+            </div>
+          </details>
           <p className={styles.footnote}>
             Changes are in percentage points (pp) of all presidential votes, using the displayed shares.
             “Other” includes all other loaded presidential candidates and write-ins. Margin is the absolute gap between the
