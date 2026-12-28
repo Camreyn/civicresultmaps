@@ -59,6 +59,14 @@ export async function proxy(request: NextRequest, event: NextFetchEvent) {
     return NextResponse.redirect(secureUrl, 308);
   }
 
+  // The standalone publisher document has neither a workspace nor a layout visitor.
+  if (request.nextUrl.pathname === "/embed/map") {
+    const response = NextResponse.next();
+    response.headers.set("X-Robots-Tag", "noindex, follow");
+    response.headers.set("Referrer-Policy", "no-referrer");
+    return response;
+  }
+
   if (authenticatedProxy && (isPrivateAdminPath(request.nextUrl.pathname) || request.nextUrl.pathname.startsWith("/api/admin/connections"))) {
     const response = await authenticatedProxy(request, event);
     if (response) return response;
