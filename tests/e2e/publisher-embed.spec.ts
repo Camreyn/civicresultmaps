@@ -7,12 +7,28 @@ test.describe("publisher county vote embed", () => {
     const response = await page.goto("/embed/map?state=WI&year=2024&mode=votes-3d");
     expect(response?.status()).toBe(200);
     expect(response?.headers()["content-type"]).toContain("text/html");
-    expect(response?.headers()["content-security-policy"]).toContain("frame-ancestors 'self' https: http:");
+    expect(response?.headers()["content-security-policy"]).toBe("frame-ancestors 'self' https:");
+    expect(response?.headers()["x-robots-tag"]).toContain("noindex");
+    expect(await page.context().cookies()).toEqual([]);
     await expect(page.locator("h1")).toContainText("Wisconsin 2024 presidential county votes");
     await expect(page.locator("[data-county]").first()).toBeVisible();
     expect(await page.locator("script[src]").count()).toBe(0);
     expect((await page.locator("body").innerText()).toLowerCase()).not.toMatch(/analytics|visitor tracking/);
     expect(requests.some((url) => /analytics|plausible|googletagmanager|segment/i.test(url))).toBe(false);
+  });
+
+  test("a publisher can frame the map but ordinary pages stay same-origin", async ({ page, baseURL, request }) => {
+    const ordinary = await request.get("/county/55025");
+    expect(ordinary.headers()["content-security-policy"]).toBe("frame-ancestors 'self'");
+    await page.route("https://publisher.example/**", route => route.fulfill({
+      contentType: "text/html",
+      body: `<iframe width="320" height="680" src="${baseURL}/embed/map?state=WI&amp;year=2024&amp;mode=votes-3d&amp;fips=55025"></iframe>`,
+    }));
+    await page.goto("https://publisher.example/");
+    const map = page.frameLocator("iframe");
+    await expect(map.locator("[data-readout-name]")).toContainText("Dane");
+    await expect(map.locator("[data-workspace-link]")).toHaveAttribute("target", "_blank");
+    expect(await map.locator("html").evaluate(root => root.scrollWidth <= root.clientWidth)).toBe(true);
   });
 
   test("supports pointer and keyboard county selection and links back to the selected workspace", async ({ page }) => {
@@ -32,6 +48,8 @@ test.describe("publisher county vote embed", () => {
   test("rejects unsupported, malformed, and cross-state embed parameters", async ({ request }) => {
     for (const query of [
       "state=WI&year=2010&mode=votes-3d",
+      "state=WI&year=2024&mode=votes-3d&year=2016",
+      "state=WI&year=2024&mode=votes-3d&race=senate",
       "state=WI&year=2024&mode=winner",
       "state=WI&year=2024&mode=votes-3d&fips=not-a-fips",
       "state=WI&year=2024&mode=votes-3d&fips=06001",

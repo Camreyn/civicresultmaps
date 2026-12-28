@@ -3,6 +3,10 @@
 .controls label { display: grid; gap: .3rem; color: var(--muted); font-size: .77rem; min-width: 0; }
 .controls select { max-width: 100%; }
 .controls input { accent-color: #d5b46d; max-width: 8rem; }
+.embed { min-width: 0; font-size: .84rem; }
+.embed[open] { flex: 1 0 100%; }
+.embed summary { cursor: pointer; text-decoration: underline; text-underline-offset: .2em; }
+.embed textarea { box-sizing: border-box; display: block; width: 100%; margin-top: .5rem; font: .8rem/1.5 monospace; resize: vertical; }
 .scene { position: relative; background: #131820; border: 1px solid #38404c; border-radius: .6rem; overflow: hidden; }
 .scene svg { display: block; width: 100%; aspect-ratio: 800 / 510; }
 .caption { position: absolute; top: .8rem; left: .9rem; display: grid; color: #f5f6ff; pointer-events: none; }

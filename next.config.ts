@@ -23,6 +23,14 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        source: "/:path*",
+        headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'" }],
+      },
+      {
+        source: "/embed/map",
+        headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self' https:" }],
+      },
+      {
         source: "/elections/2026/north-carolina/precincts",
         headers: [
           { key: "Cache-Control", value: "private, no-store" },
@@ -43,6 +51,7 @@ const nextConfig: NextConfig = {
   },
   typedRoutes: true,
   outputFileTracingIncludes: {
+    "/embed/map": ["./public/data/national-counties.geojson", "./data/canonical-jurisdictions.json"],
     "/api/**/*": ["./data/canonical-jurisdictions.json"],
     "/api/admin/setup-database": ["./drizzle/**/*"],
     "/api/social-card": ["./public/data/national-counties.geojson", "./data/map-thumbnail-paths/*.json.gz", "./data/ak-2024-legacy-house-district-overlay.json"],

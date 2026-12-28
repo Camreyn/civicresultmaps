@@ -8,6 +8,7 @@ import type { NationalCountyFeature, NationalCountyFeatureCollection } from "@/l
 import { buildVotePrisms, voteMapBox, type VotePrism } from "@/lib/county-vote-prisms";
 import { mapProfileHref } from "@/lib/county-navigation";
 import { ResultSharing } from "./result-sharing";
+import { PublisherEmbed } from "./publisher-embed";
 import { resultSources } from "@/lib/result-sharing";
 import type { SupportedPresidentialYear } from "@/lib/api-version";
 import { notifyWorkspaceContextChange, workspaceNavigationHref } from "@/lib/workspace-navigation";
@@ -93,6 +94,9 @@ export function CountyVoteMap({ state, year, races, sources, dataRevision }: {
         <label>Rotate view
           <input aria-label="Rotate 3D map" type="range" min="-180" max="180" step="3" value={bearing} onChange={e => setBearing(Number(e.target.value))} />
         </label>
+        {race.id === "president" && joined > 0 && (
+          <PublisherEmbed key={pinned?.id ?? "all"} state={state} year={year} fips={pinned?.id} />
+        )}
       </div>
       <div className={styles.scene}>
         <div className={styles.caption}><span>{state} / {year}</span><strong>{race.label}</strong></div>

@@ -33,7 +33,7 @@ function safeExternalUrl(value: string | null | undefined) {
   }
 }
 
-function errorResponse(message: string, status: 400 | 404 = 400) {
+function errorResponse(message: string, status: 400 | 404 | 503 = 400) {
   return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>County map embed unavailable</title></head><body><main><h1>County map embed unavailable</h1><p>${escapeHtml(message)}</p></main></body></html>`, {
     status,
     headers: {
@@ -51,21 +51,26 @@ type ParsedEmbedRequest =
 
 function parseRequest(request: NextRequest): ParsedEmbedRequest {
   const params = request.nextUrl.searchParams;
-  const stateParam = params.get("state")?.trim() ?? "";
+  for (const key of params.keys()) {
+    if (!["state", "year", "mode", "fips"].includes(key) || params.getAll(key).length !== 1) {
+      return { error: "Use state, year, mode and optional fips only once." };
+    }
+  }
+  const stateParam = params.get("state")?.toUpperCase() ?? "";
   if (!/^[a-z]{2}$/i.test(stateParam)) return { error: "state must be a two-letter state code" } as const;
   const state = stateByCode(stateParam);
   if (!state) return { error: "state is not a recognized U.S. state code" } as const;
 
   const year = Number(params.get("year"));
-  if (!Number.isInteger(year) || !isSupportedPresidentialYear(year)) {
+  if (!/^\d{4}$/.test(params.get("year") ?? "") || !isSupportedPresidentialYear(year)) {
     return { error: "year must be one of 2012, 2016, 2020 or 2024" } as const;
   }
   if (params.get("mode") !== "votes-3d") {
     return { error: "mode must be votes-3d" } as const;
   }
 
-  const fipsParam = params.get("fips")?.trim() ?? "";
-  if (fipsParam && !/^\d{5}$/.test(fipsParam)) return { error: "fips must be a five-digit county FIPS code" } as const;
+  const fipsParam = params.get("fips") ?? "";
+  if (params.has("fips") && !/^\d{5}$/.test(fipsParam)) return { error: "fips must be a five-digit county FIPS code" } as const;
   const county = fipsParam ? countyByTag(`county:${fipsParam}`) : undefined;
   if (fipsParam && (!county || county.state !== state.code)) {
     return { error: "fips must identify a county in the selected state" } as const;
@@ -99,7 +104,7 @@ function renderEmbed({
   fips,
   prisms,
   viewBox,
-  sourceCount,
+  sample,
   sources,
 }: {
   state: string;
@@ -108,7 +113,7 @@ function renderEmbed({
   fips?: string;
   prisms: VotePrism[];
   viewBox: string;
-  sourceCount: number;
+  sample: boolean;
   sources: ReturnType<typeof resultSources>;
 }) {
   const joined = prisms.filter((prism) => prism.vote).length;
@@ -188,7 +193,7 @@ function renderEmbed({
     header p { margin: 0; color: #9daaa7; font-size: .92rem; text-align: right; }
     .panel { border: 1px solid #31413e; border-radius: 14px; background: #16201f; overflow: hidden; }
     .scene { padding: clamp(8px, 2vw, 20px); background: #111b1a; }
-    svg { display: block; width: 100%; height: auto; min-height: 240px; max-height: min(68vh, 650px); }
+    svg { display: block; width: 100%; height: auto; min-height: 205px; max-height: min(46vh, 520px); }
     .county { cursor: pointer; outline: none; }
     .county .roof, .county path { transition: filter .12s ease, stroke-width .12s ease; }
     .county:hover .roof, .county:focus .roof { filter: brightness(1.16); }
@@ -227,7 +232,8 @@ function renderEmbed({
       </div>
       <div class="notes">
         <p>Height shows reported presidential votes, not population density or turnout. The scale is linear and resets for this state and year.</p>
-        <p${noData ? ` class="warning"` : ""}>${noData ? "No presidential county totals are available for this state and year. Boundaries remain visible; statewide or incompatible reporting units are not assigned to counties." : `${joined} of ${prisms.length} county boundaries have presidential totals. ${sourceCount} source record${sourceCount === 1 ? "" : "s"} is linked for this state and year.`}</p>
+        ${sample ? '<p class="warning">Sample data · Not published election results.</p>' : ""}
+        <p${noData ? ` class="warning"` : ""}>${noData ? "No presidential county totals are available for this state and year. Statewide or incompatible reporting units are not assigned to counties." : `${joined} of ${prisms.length} county boundaries have presidential totals. Select a county to check its source.`}</p>
         <p>This embed uses presidential county totals only and does not substitute another contest. Source records and caveats are maintained in the full workspace.</p>
       </div>
     </section>
@@ -242,7 +248,7 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   const parsed = parseRequest(request);
   if ("error" in parsed) return errorResponse(parsed.error);
-  return publicSnapshotResponse(async () => {
+  const response = await publicSnapshotResponse(async revision => {
     const [results, baselines, sources, geometryText] = await Promise.all([
       listResults({ state: parsed.state, year: parsed.year, level: "county", office: "president" }),
       parsed.year === 2024 ? Promise.resolve([]) : listAllHistoricalRows({ state: parsed.state, year: parsed.year, includeVerification: true }),
@@ -263,7 +269,7 @@ export async function GET(request: NextRequest) {
       fips: parsed.fips,
       prisms,
       viewBox,
-      sourceCount: sourceIndex.size,
+      sample: revision === "seed-data",
       sources: sourceIndex,
     });
     return new Response(html, {
@@ -275,4 +281,6 @@ export async function GET(request: NextRequest) {
       },
     });
   });
+  if (!response.ok) return errorResponse("The county results are temporarily unavailable. Please try again later.", 503);
+  return response;
 }

@@ -10,6 +10,12 @@ test("3D vote layer: inspect a sourced county, rotate, follow a deep link, and r
   await dane.press("Enter");
   await expect(page.getByLabel("Inspect 3D county")).toHaveValue("55025");
   await expect(page).toHaveURL(/fips=55025/);
+  await page.getByText("Embed this map", { exact: true }).click();
+  const snippet = page.getByLabel("Map embed code");
+  await expect(snippet).toHaveValue(/src="https:\/\/www\.civicresultmaps\.org\/embed\/map\?state=WI&amp;year=2024&amp;mode=votes-3d&amp;fips=55025"/);
+  await page.getByRole("button", { name: "Copy embed code" }).click();
+  await expect(page.getByText(/Embed code copied|Select and copy the code below/)).toBeVisible();
+  await page.getByText("Embed this map", { exact: true }).click();
   await expect(page.getByRole("link", {name:/Wisconsin Elections Commission/}).first()).toBeVisible();
   const roof = dane.locator("path").last();
   const before = await roof.getAttribute("d");
