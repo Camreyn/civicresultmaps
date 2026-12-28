@@ -77,8 +77,10 @@ test("2026 release status is accessible on mobile and matches the public catalog
   await expect(page.locator("main")).not.toContainText(/fixture-canvass|fixture-update|Synthetic question/i);
   expect(JSON.stringify(all.data)).not.toMatch(/fixture-canvass|fixture-update|Synthetic question/i);
   if (all.data.length === 0) {
-    await expect(page.getByLabel("Publication status")).toContainText("No 2026 results published here yet");
+    await expect(page.getByLabel("Publication status")).toContainText("No general releases in the public catalog yet");
     await expect(page.getByText(/Missing results are not zero votes/)).toBeVisible();
+    await expect(page.getByRole("link", { name: /Florida 2026 retained snapshot/i })).toHaveAttribute("href", "/elections/2026-midterms/florida");
+    await expect(page.getByText(/seven counties only/i)).toBeVisible();
     await expect(page.locator("[data-release-results], table")).toHaveCount(0);
     await expect(page.locator("main")).not.toContainText(/President/i);
   } else {
