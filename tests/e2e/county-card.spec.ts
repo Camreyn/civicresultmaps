@@ -12,9 +12,22 @@ test.describe("county result social cards", () => {
     const response = await request.get("/api/county-social-card?fips=55025&year=2024");
     expect(response.status()).toBe(200);
     expect(response.headers()["content-type"]).toContain("image/png");
+    expect(response.headers()["set-cookie"]).toBeUndefined();
     const png = await response.body();
     expect(png.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
     expect(png.readUInt32BE(16)).toBe(1200);
     expect(png.readUInt32BE(20)).toBe(630);
+    await test.info().attach("Dane County 2024", { body: png, contentType: "image/png" });
+  });
+
+  test("all three county pages share the exact-year card and download the image", async ({ page }) => {
+    const path = "/api/county-social-card?fips=55087&year=2024";
+    for (const url of ["/county/55087", "/counties/wisconsin/outagamie", "/counties/wisconsin/outagamie/elections/2024/president"]) {
+      await page.goto(url);
+      for (const selector of ['meta[property="og:image"]', 'meta[name="twitter:image"]']) {
+        await expect(page.locator(selector)).toHaveAttribute("content", "https://www.civicresultmaps.org" + path);
+      }
+      await expect(page.getByRole("link", { name: "Download PNG" })).toHaveAttribute("href", path);
+    }
   });
 });

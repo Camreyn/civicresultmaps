@@ -2,6 +2,7 @@ import { findCanonicalCountyByFips } from "@/lib/county-search";
 import { loadCountyProfile } from "@/lib/county-profile";
 import type { CountyElectionHistory, CountyProfile } from "@/lib/county-profile-core";
 import { readThumbnailPaths, type ThumbnailShape } from "@/lib/social-map-assets";
+import { mapViewBox } from "@/lib/social-map-geometry";
 import { ImageResponse } from "next/og";
 import { NextRequest } from "next/server";
 
@@ -44,7 +45,10 @@ function formatPct(value: number | null) {
 }
 
 function firstCaveat(profile: CountyProfile, row: CountyElectionHistory) {
-  return row.caveats[0] || profile.caveats[0] || "Source-linked result; see the county profile for full provenance and limitations.";
+  const note = row.caveats[0] || profile.caveats[0];
+  if (note && note.length <= 140) return note;
+  return note ? "Coverage limitations apply. See the county profile for all source notes."
+    : "See the county profile for sources and limitations.";
 }
 
 function resultLabel(row: CountyElectionHistory) {
@@ -64,7 +68,7 @@ function countyMap(features: ThumbnailShape[], fips: string) {
   const selected = features.find(feature => feature.properties.GEOID === fips);
   if (!selected) return null;
   return (
-    <svg height="420" viewBox="0 0 700 420" width="700">
+    <svg height="350" viewBox={`0 0 ${mapViewBox.width} ${mapViewBox.height}`} width="580">
       <rect fill="#111a1a" height="420" rx="10" width="700" x="0" y="0" />
       {features.map((feature, index) => {
         const isSelected = feature.properties.GEOID === fips;
@@ -94,7 +98,7 @@ async function loadCountyMap(profile: CountyProfile) {
 }
 
 function renderCard(profile: CountyProfile, row: CountyElectionHistory, map: React.ReactNode) {
-  const source = row.source?.title || row.source?.authority || "Source unavailable";
+  const source = row.source?.authority || row.source?.title || "Source unavailable";
   const caveat = firstCaveat(profile, row);
   return new ImageResponse(
     <div style={{ background: colors.background, color: colors.text, display: "flex", fontFamily: "Arial, sans-serif", height: "100%", padding: "38px 44px", width: "100%" }}>
@@ -123,12 +127,12 @@ function renderCard(profile: CountyProfile, row: CountyElectionHistory, map: Rea
           </div>
           <div style={{ color: colors.muted, display: "flex", fontSize: 14, lineHeight: 1.35 }}>{caveat}</div>
         </div>
-        <div style={{ color: colors.muted, display: "flex", fontSize: 13, lineHeight: 1.3 }}>Advisory indicators and source caveats are review context, not findings of fraud or misconduct.</div>
+        <div style={{ color: colors.muted, display: "flex", fontSize: 15 }}>civicresultmaps.org/county/{profile.fips}</div>
       </div>
       <div style={{ background: colors.card, border: `1px solid ${colors.border}`, borderRadius: 12, display: "flex", flex: 1, flexDirection: "column", padding: 20 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 12 }}>
           <div style={{ display: "flex", fontSize: 21, fontWeight: 900 }}>County boundary</div>
-          <div style={{ color: colors.muted, display: "flex", fontSize: 14 }}>{source}</div>
+          <div style={{ color: colors.muted, display: "flex", fontSize: 15 }}>Source: {source}</div>
         </div>
         <div style={{ alignItems: "center", display: "flex", flex: 1, justifyContent: "center" }}>
           {map || <div style={{ color: colors.muted, display: "flex", fontSize: 24 }}>Map geometry unavailable</div>}
@@ -144,10 +148,10 @@ export async function GET(request: NextRequest) {
   const params = request.nextUrl.searchParams;
   const fips = params.get("fips") ?? "";
   const year = params.get("year");
-  if (!/^\d{5}$/.test(fips)) {
+  if (!/^\d{5}$/.test(fips) || params.getAll("fips").length !== 1) {
     return new Response("fips must be a five-digit canonical county GEOID", { status: 400 });
   }
-  if (year !== "2024") {
+  if (year !== "2024" || params.getAll("year").length !== 1) {
     return new Response("year must be 2024; this card does not substitute another election", { status: 400 });
   }
 
