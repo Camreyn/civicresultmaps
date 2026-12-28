@@ -6,6 +6,7 @@ import { useEffect } from "react";
 const actions = [
   "county_map_open", "county_select", "state_change", "precinct_select", "layer_change",
   "comparison_pin", "comparison_year_change", "source_open", "download",
+  "county_share", "neighbor_compare", "embed_copy",
 ] as const;
 type Action = typeof actions[number];
 
@@ -39,11 +40,14 @@ export function ExplorerLinkAnalytics() {
   useEffect(() => {
     function onLink(event: MouseEvent) {
       if (!event.isTrusted || !(event.target instanceof Element)) return;
-      const link = event.target.closest<HTMLAnchorElement>("a[data-action-link], a[download]");
+      const link = event.target.closest<HTMLElement>("a[data-action-link], button[data-action-link], a[download]");
       if (!link || link.closest("[data-disable-actions]")) return;
       if (link.hasAttribute("download")) recordAction("download");
       else if (link.dataset.actionLink === "source") recordAction("source_open");
       else if (link.dataset.actionLink === "county-map") recordAction("county_map_open");
+      else if (link.dataset.actionLink === "county-share") recordAction("county_share");
+      else if (link.dataset.actionLink === "neighbor-compare") recordAction("neighbor_compare");
+      else if (link.dataset.actionLink === "embed-copy") recordAction("embed_copy");
     }
     document.addEventListener("click", onLink, true);
     return () => document.removeEventListener("click", onLink, true);

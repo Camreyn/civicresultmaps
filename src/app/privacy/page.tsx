@@ -67,7 +67,8 @@ export default function PrivacyPage() {
             </p>
             <p>
               We also count actions such as opening the map, changing states or layers, selecting counties or precincts,
-              pinning counties or changing comparison years, opening a source and requesting a download. These events record the action type,
+              pinning or comparing neighboring counties, changing comparison years, opening a source, requesting a download,
+              sharing a county page or copying an embed snippet. These events record the action type,
               not which place, candidate, source or file you selected. We do not add a tracking cookie for them.
             </p>
             <p>

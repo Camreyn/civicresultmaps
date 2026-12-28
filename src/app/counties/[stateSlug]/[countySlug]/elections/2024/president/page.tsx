@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { CountyCardShare } from "@/app/county-card-share";
+import { countyCardImage } from "@/lib/county-card";
 import { pageMetadata } from "@/lib/seo";
 import { stateBySlug, countyBySlug, countyElectionPath, stateElectionPath, datasetPath } from "@/lib/seo-geography";
 import { loadSeoResults, countyResultRows, resultsAreIndexable } from "@/lib/seo-data";
@@ -14,7 +16,8 @@ async function data({ params }: Props) {
 }
 export async function generateMetadata(props: Props) {
   const { state, county, rows } = await data(props);
-  return pageMetadata({ title: `${county.displayName}, ${state.code} 2024 Presidential Election Results`, description: `Read 2024 presidential candidate votes for ${county.displayName}, ${state.name}, with source records and geography caveats.`, path: countyElectionPath(county), index: resultsAreIndexable(rows) });
+  return pageMetadata({ title: `${county.displayName}, ${state.code} 2024 Presidential Election Results`, description: `Read 2024 presidential candidate votes for ${county.displayName}, ${state.name}, with source records and geography caveats.`, path: countyElectionPath(county), index: resultsAreIndexable(rows),
+    image: countyCardImage(county.fips, county.displayName) });
 }
 export default async function CountyElectionPage(props: Props) {
   const { state, county, rows } = await data(props);
@@ -22,6 +25,7 @@ export default async function CountyElectionPage(props: Props) {
     breadcrumbs={[{ name: "Home", path: "/" }, { name: "Counties", path: "/counties" }, { name: state.name, path: `/counties/${state.slug}` }, { name: county.displayName, path: county.path }, { name: "2024 President", path: countyElectionPath(county) }]}>
     <CountyMapLink state={state.code} fips={county.fips} name={county.displayName} />
     <p>{county.caveat}</p>
+    <CountyCardShare fips={county.fips} path={countyElectionPath(county)} />
     <p><a href={stateElectionPath(state)}>All {state.name} 2024 presidential results</a> · <a href={datasetPath(state)}>State result dataset</a> · <a href={`/county/${county.fips}`}>Detailed multi-year profile</a></p>
     <ResultTable rows={rows} /><SourceNotes rows={rows} />
   </Landing>;

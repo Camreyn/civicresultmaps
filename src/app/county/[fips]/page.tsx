@@ -19,6 +19,8 @@ import {
   Vote,
 } from "lucide-react";
 import { ResultSharing } from "@/app/result-sharing";
+import { CountyCardShare } from "@/app/county-card-share";
+import { countyCardImage } from "@/lib/county-card";
 import { GlobalCountySearch } from "@/app/global-county-search";
 import { findCanonicalCountyByFips } from "@/lib/county-search";
 import { countyByTag } from "@/lib/seo-geography";
@@ -53,6 +55,7 @@ export async function generateMetadata({ params }: CountyPageProps): Promise<Met
     title: `${county.displayName}, ${county.state} election profile`,
     description: `Presidential vote history, turnout, provenance, equipment context, and advisory review context for ${county.displayName}, FIPS ${county.fips}.`,
     path: `/county/${county.fips}`,
+    image: countyCardImage(county.fips, county.displayName),
   });
 }
 
@@ -143,6 +146,7 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
               {profile.equipment.length > 0 && <a href="#equipment-context">Voting equipment</a>}
               {profile.sources.length > 0 && <a href="#profile-provenance">Sources</a>}
             </div>
+            <CountyCardShare fips={profile.fips} path={`/county/${profile.fips}`} />
           </div>
           <aside className={styles.heroSearch}>
             <Search aria-hidden size={20} />

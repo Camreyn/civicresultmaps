@@ -91,7 +91,9 @@ jobs:
 
       - name: Workspace analytics contract tests
         id: analytics_contract
-        run: npm run test:analytics
+        run: |
+          npm run test:analytics
+          python -m unittest discover -s tests/python -p test_traffic_report.py
 
       - name: Workspace layout contract tests
         id: layout
@@ -187,7 +189,7 @@ jobs:
         # Exercise the build's on-demand county routes, not dev-server route discovery.
         env:
           PLAYWRIGHT_USE_BUILD: "1"
-        run: npx playwright test tests/e2e/seo.spec.ts --workers=1
+        run: npx playwright test tests/e2e/seo.spec.ts tests/e2e/county-card.spec.ts tests/e2e/county-mobile.spec.ts --workers=1
 
       - name: News and shared navigation browser checks
         # The public News, RSS and equipment routes are in the compiled build.

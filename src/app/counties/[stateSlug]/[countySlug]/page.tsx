@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { CountyCardShare } from "@/app/county-card-share";
+import { countyCardImage } from "@/lib/county-card";
 import { pageMetadata, publicSourceUrl } from "@/lib/seo";
 import { stateBySlug, countyBySlug, countyElectionPath, stateElectionPath } from "@/lib/seo-geography";
 import { loadCountyLandingCoverage } from "@/lib/seo-data";
@@ -15,7 +17,8 @@ async function geography({ params }: Props) {
 }
 export async function generateMetadata(props: Props) {
   const { state, county } = await geography(props);
-  return pageMetadata({ title: `${county.displayName}, ${state.code} election data and geography`, description: `Find ${county.displayName}, ${state.name} election-data links, canonical FIPS ${county.fips}, source context, and geography caveats.`, path: county.path });
+  return pageMetadata({ title: `${county.displayName}, ${state.code} election data and geography`, description: `Find ${county.displayName}, ${state.name} election-data links, canonical FIPS ${county.fips}, source context, and geography caveats.`, path: county.path,
+    image: countyCardImage(county.fips, county.displayName) });
 }
 export default async function CountyLandingPage(props: Props) {
   const { state, county } = await geography(props);
@@ -36,5 +39,6 @@ export default async function CountyLandingPage(props: Props) {
       { name: `${state.name} county directory`, path: `/counties/${state.slug}` },
       ...(coverage?.state ? [{ name: `${state.name} 2024 presidential results`, path: stateElectionPath(state) }] : []),
     ]} />
+    <CountyCardShare fips={county.fips} path={county.path} />
   </Landing>;
 }
