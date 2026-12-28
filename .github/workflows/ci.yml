@@ -91,9 +91,10 @@ jobs:
 
       - name: Workspace analytics contract tests
         id: analytics_contract
-        run: |
-          npm run test:analytics
-          python -m unittest discover -s tests/python -p test_traffic_report.py
+        run: npm run test:analytics
+
+      - name: Aggregate traffic report tests
+        run: python -m unittest discover -s tests/python -p test_traffic_report.py
 
       - name: Workspace layout contract tests
         id: layout
