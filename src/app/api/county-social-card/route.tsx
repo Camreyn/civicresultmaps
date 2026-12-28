@@ -1,6 +1,8 @@
 import { findCanonicalCountyByFips } from "@/lib/county-search";
-import { loadCountyProfile } from "@/lib/county-profile";
-import type { CountyElectionHistory, CountyProfile } from "@/lib/county-profile-core";
+import { listResults, listSources, readPublicSnapshot } from "@/lib/api";
+import { historyForYear, type CountyElectionHistory } from "@/lib/county-profile-core";
+import type { CanonicalJurisdiction } from "@/lib/jurisdiction-tags";
+import { stateNameForCode } from "@/lib/us-states";
 import { readThumbnailPaths, type ThumbnailShape } from "@/lib/social-map-assets";
 import { mapViewBox } from "@/lib/social-map-geometry";
 import { ImageResponse } from "next/og";
@@ -44,8 +46,8 @@ function formatPct(value: number | null) {
   return value == null ? "Unavailable" : `${value.toFixed(2)}%`;
 }
 
-function firstCaveat(profile: CountyProfile, row: CountyElectionHistory) {
-  const note = row.caveats[0] || profile.caveats[0];
+function firstCaveat(profile: CanonicalJurisdiction, row: CountyElectionHistory) {
+  const note = row.caveats[0] || profile.caveat;
   if (note && note.length <= 140) return note;
   return note ? "Coverage limitations apply. See the county profile for all source notes."
     : "See the county profile for sources and limitations.";
@@ -88,7 +90,7 @@ function countyMap(features: ThumbnailShape[], fips: string) {
   );
 }
 
-async function loadCountyMap(profile: CountyProfile) {
+async function loadCountyMap(profile: CanonicalJurisdiction) {
   try {
     const { counties } = await readThumbnailPaths(profile.state);
     return countyMap(counties, profile.fips);
@@ -97,7 +99,7 @@ async function loadCountyMap(profile: CountyProfile) {
   }
 }
 
-function renderCard(profile: CountyProfile, row: CountyElectionHistory, map: React.ReactNode) {
+function renderCard(profile: CanonicalJurisdiction, row: CountyElectionHistory, map: React.ReactNode, sample: boolean) {
   const source = row.source?.authority || row.source?.title || "Source unavailable";
   const caveat = firstCaveat(profile, row);
   return new ImageResponse(
@@ -116,7 +118,7 @@ function renderCard(profile: CountyProfile, row: CountyElectionHistory, map: Rea
           <div style={{ color: colors.accent, display: "flex", fontSize: 22, fontWeight: 900 }}>2024 PRESIDENTIAL RESULTS</div>
           <div style={{ display: "flex", flexDirection: "column", gap: 7 }}>
             <div style={{ display: "flex", fontSize: 42, fontWeight: 900, lineHeight: 1.03 }}>{profile.displayName}</div>
-            <div style={{ color: colors.muted, display: "flex", fontSize: 19 }}>{profile.stateName} · FIPS {profile.fips}</div>
+            <div style={{ color: colors.muted, display: "flex", fontSize: 19 }}>{stateNameForCode(profile.state)} · FIPS {profile.fips}</div>
           </div>
           <div style={{ background: colors.card, border: `1px solid ${colors.border}`, borderRadius: 10, display: "flex", flexDirection: "column", gap: 10, padding: "15px 17px" }}>
             <div style={{ color: resultColor(row), display: "flex", fontSize: 25, fontWeight: 900 }}>{resultLabel(row)}</div>
@@ -137,7 +139,9 @@ function renderCard(profile: CountyProfile, row: CountyElectionHistory, map: Rea
         <div style={{ alignItems: "center", display: "flex", flex: 1, justifyContent: "center" }}>
           {map || <div style={{ color: colors.muted, display: "flex", fontSize: 24 }}>Map geometry unavailable</div>}
         </div>
-        <div style={{ borderTop: `1px solid ${colors.border}`, color: colors.muted, display: "flex", fontSize: 14, paddingTop: 12 }}>2024 · Presidential contest · County-level reporting</div>
+        <div style={{ borderTop: `1px solid ${colors.border}`, color: colors.muted, display: "flex", fontSize: 16, paddingTop: 12 }}>
+          {sample ? "Sample data · Not a published result" : "2024 · Presidential contest · " + row.confidence.shortLabel}
+        </div>
       </div>
     </div>,
     { headers: { "Cache-Control": "public, max-age=0, s-maxage=900, stale-while-revalidate=86400" }, ...size },
@@ -161,12 +165,21 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const profile = await loadCountyProfile(fips, "standard");
-    if (!profile) return new Response("County profile unavailable", { status: 404 });
-    const row = profile.history.find(history => history.year === 2024);
-    if (!row) return new Response("2024 presidential result is unavailable", { status: 503 });
-    const map = await loadCountyMap(profile);
-    return renderCard(profile, row, map);
+    // Crawler requests need only the current result and its provenance.
+    const [{ row, sample }, map] = await Promise.all([
+      readPublicSnapshot(async revision => {
+        const [currentResults, sources] = await Promise.all([
+          listResults({ state: county.state, year: 2024, office: "president", level: "county" }),
+          listSources({ state: county.state, year: 2024 }),
+        ]);
+        return {
+          row: historyForYear({ county, currentResults, sources, historicalRows: [] }, 2024),
+          sample: revision === "seed-data",
+        };
+      }),
+      loadCountyMap(county),
+    ]);
+    return renderCard(county, row, map, sample);
   } catch {
     return new Response("County result card is temporarily unavailable", { status: 503 });
   }

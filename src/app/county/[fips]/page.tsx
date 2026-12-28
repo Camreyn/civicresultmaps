@@ -159,6 +159,7 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
           </aside>
         </section>
 
+        {current ? <CountyResultAtAGlance history={current} /> : null}
         {profile.caveats.length ? (
           <section aria-labelledby="geography-notes" className={styles.notice}>
             <ShieldCheck aria-hidden size={20} />
@@ -201,15 +202,12 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
               ))}
             </div>
           ) : <p className={styles.empty}>Two comparable county results are needed to show changes in vote share.</p>}
-          {current ? <CountyResultAtAGlance history={current} /> : null}
           <CountyHistoryCards
             history={profile.history}
             yearHref={(year: CountyProfileYear) => workspaceNavigationHref({ ...map, year })}
           />
-          <details className={styles.historyTableDisclosure}>
-            <summary>View the full history table</summary>
-            <div className={styles.tableWrap}>
-              <table className={styles.resultsTable}>
+          <div className={styles.tableWrap}>
+            <table className={styles.resultsTable}>
               <thead>
                 <tr>
                   <th>Year</th>
@@ -261,9 +259,8 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
                   </tr>
                 ))}
               </tbody>
-              </table>
-            </div>
-          </details>
+            </table>
+          </div>
           <p className={styles.footnote}>
             Changes are in percentage points (pp) of all presidential votes, using the displayed shares.
             “Other” includes all other loaded presidential candidates and write-ins. Margin is the absolute gap between the

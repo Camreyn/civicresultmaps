@@ -279,14 +279,6 @@
   scroll-margin-block: 90px;
 }
 
-.historyTableDisclosure:not([open]) > .tableWrap {
-  display: block;
-}
-
-.historyTableDisclosure > summary {
-  display: none;
-}
-
 .resultSource {
   min-width: 180px;
   max-width: 300px;
@@ -686,6 +678,18 @@
 
 @media (max-width: 700px) {
 
+  .panelHead {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .panelHead > span,
+  .hero h1 {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
   .hero h1 {
     font-size: 40px;
   }
@@ -698,26 +702,6 @@
   .advisoryGrid,
   .provenanceGrid {
     grid-template-columns: 1fr;
-  }
-
-  .historyTableDisclosure > summary {
-    background: var(--panel-strong);
-    border: 1px solid var(--line);
-    border-radius: 7px;
-    color: var(--accent);
-    cursor: pointer;
-    display: block;
-    font-size: 12px;
-    font-weight: 800;
-    padding: 11px 12px;
-  }
-
-  .historyTableDisclosure:not([open]) > .tableWrap {
-    display: none;
-  }
-
-  .historyTableDisclosure[open] > .tableWrap {
-    margin-top: 10px;
   }
 
   .footer {
