@@ -159,7 +159,7 @@ export function ResultsTable({
                 <span>{indicatorsEvaluated ? formatIndicatorScopeSummary(pinnedMapIndicatorSummary) : "Not evaluated"}</span>
                 <a href="#selected-result-sharing" onClick={showSharing}>Cite or share</a>
                 {pinnedSource?.sourceUrl && (
-                  <a href={pinnedSource.sourceUrl} rel="noreferrer" target="_blank">
+                  <a data-action-link="source" href={pinnedSource.sourceUrl} rel="noreferrer" target="_blank">
                     <ExternalLink aria-hidden size={14} />
                     Source
                   </a>
@@ -278,7 +278,7 @@ export function ResultsTable({
                     </td>
                     <td className="mono">
                       {selectedSourceUrl(row.sourceId) ? (
-                        <a className="table-source-link" href={selectedSourceUrl(row.sourceId)} rel="noreferrer" target="_blank">
+                        <a data-action-link="source" className="table-source-link" href={selectedSourceUrl(row.sourceId)} rel="noreferrer" target="_blank">
                           {row.sourceId}
                         </a>
                       ) : (

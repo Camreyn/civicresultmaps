@@ -9,6 +9,56 @@ async function stateLoadEvents(page: Page) {
 
 test.beforeEach(prepareWorkspacePage);
 
+async function actions(page: Page) {
+  return page.evaluate(() => (window.vaq ?? [])
+    .filter(([kind, event]) => kind === "event" && (event as { name?: string })?.name === "explorer_action")
+    .map(([, event]) => (event as { data: unknown }).data));
+}
+
+test("a county link records intent before navigation and selection survives a full reload", async ({ page }) => {
+  await page.goto("/county/55025");
+  const link = page.locator('a[data-action-link="county-map"]');
+  await expect(link).toHaveAttribute("href", /state=WI.*tab=map.*fips=55025/);
+  await expect(page.locator('script[data-sdkn="@vercel/analytics/next"]')).toHaveCount(1);
+  await link.evaluate(a => a.addEventListener("click", event => event.preventDefault(), { once: true }));
+  await link.click();
+  expect(await actions(page)).toEqual([{ action: "county_map_open" }]);
+  await link.click();
+  await expect(page.getByLabel("Workspace geography", { exact: true })).toHaveValue("55025");
+  await expect.poll(() => stateLoadEvents(page)).toHaveLength(1);
+  const shape = page.locator(".map-shape").filter({ hasText: "Waukesha" }).first();
+  await shape.focus();
+  expect(await actions(page)).toEqual([]);
+  await shape.press("Enter");
+  await page.getByRole("button", { name: "Winner", exact: true }).click();
+  expect(await actions(page)).toEqual([{ action: "county_select" }]);
+  await page.getByRole("button", { name: "Margin", exact: true }).click();
+  expect(await actions(page)).toEqual([{ action: "county_select" }, { action: "layer_change" }]);
+});
+
+test("changing comparison years records an action, restoring a URL does not", async ({ page }) => {
+  await page.goto("/compare?from=2020&to=2024&state=WI&fips=55025");
+  await expect(page.locator('script[data-sdkn="@vercel/analytics/next"]')).toHaveCount(1);
+  expect(await actions(page)).toEqual([]);
+  await page.getByLabel("Comparison start year").selectOption("2016");
+  expect(await actions(page)).toEqual([{ action: "comparison_year_change" }]);
+});
+
+test("Florida maps remain usable on mobile; source and download events send only verbs", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/elections/2026-midterms/florida");
+  await expect(page.locator('script[data-sdkn="@vercel/analytics/next"]')).toHaveCount(1);
+  await expect(page.locator("[data-geoid]")).toHaveCount(67);
+  await expect(page.locator('section[id^="county-"]')).toHaveCount(7);
+  await page.locator('[data-geoid="12083"]').press("Enter");
+  await page.locator("#fl-map-race").selectOption({ index: 1 });
+  await page.evaluate(() => document.addEventListener("click", event => event.preventDefault(), true));
+  await page.locator('#result-map a[data-action-link="source"]').click();
+  await page.locator("a[download]").first().click();
+  expect(await actions(page)).toEqual(["county_select", "layer_change", "source_open", "download"].map(action => ({ action })));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test.afterEach(async ({ page }) => {
   await expect(page.locator("[data-nextjs-dialog], .nextjs-error-overlay, #webpack-dev-server-client-overlay"))
     .toHaveCount(0);
@@ -41,6 +91,7 @@ test("URL state/year loads and state navigation use only resolved properties", a
 
   await page.getByLabel("Workspace state", { exact: true }).selectOption("WI");
   await expect(page.getByLabel("Workspace state", { exact: true })).toHaveValue("WI");
+  expect(await actions(page)).toEqual([{ action: "state_change" }]);
   // Client navigation keeps the same analytics queue. Each state contributes
   // exactly one event, and the raw URL and county selection stay out of both.
   await expect.poll(() => stateLoadEvents(page)).toEqual([

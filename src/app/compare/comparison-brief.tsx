@@ -42,9 +42,9 @@ export function BriefSources({ counties, data }: { counties: PinnedCounty[]; dat
           <p key={pin.fips + result.year}>
             <strong>{pin.county}, {pin.state} · {result.year}</strong> — {result.source.authority || result.source.id || "Source unavailable"}
             {result.sourceLocation && " · " + result.sourceLocation}
-            {source && <> · <a href={source}>{source}</a></>}
+            {source && <> · <a data-action-link="source" href={source}>{source}</a></>}
             {result.turnout && <> · Turnout: {turnout
-              ? <a href={turnout}>{turnout}</a> : "source link unavailable"}</>}
+              ? <a data-action-link="source" href={turnout}>{turnout}</a> : "source link unavailable"}</>}
           </p>
         );
       }))}

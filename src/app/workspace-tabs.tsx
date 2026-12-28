@@ -2112,7 +2112,7 @@ export function WorkspaceTabs({
                     </div>
                     <p>{electronicAuditArtifact?.tamperDetectionUse ?? "Audit context has not been registered."}</p>
                     {electronicAuditArtifact?.sourceUrl ? (
-                      <a href={electronicAuditArtifact.sourceUrl} rel="noreferrer" target="_blank">
+                      <a data-action-link="source" href={electronicAuditArtifact.sourceUrl} rel="noreferrer" target="_blank">
                         Open source
                       </a>
                     ) : (
@@ -2147,7 +2147,7 @@ export function WorkspaceTabs({
                     <tbody>
                       {electronicArtifacts.map((artifact) => (
                         <tr key={artifact.type}>
-                          <td>{artifact.sourceUrl ? <a href={artifact.sourceUrl} rel="noreferrer" target="_blank">{electronicArtifactLabel(artifact.type)}</a> : electronicArtifactLabel(artifact.type)}</td>
+                          <td>{artifact.sourceUrl ? <a data-action-link="source" href={artifact.sourceUrl} rel="noreferrer" target="_blank">{electronicArtifactLabel(artifact.type)}</a> : electronicArtifactLabel(artifact.type)}</td>
                           <td>{evidenceStatusLabel(artifact.status)}</td>
                           <td>{artifact.granularity}</td>
                           <td>{artifact.reconciliationStatus}</td>
@@ -2334,7 +2334,7 @@ export function WorkspaceTabs({
                   </div>
                   <p>{family.detail}</p>
                   {family.href ? (
-                    <a href={family.href} rel="noreferrer" target="_blank">
+                    <a data-action-link="source" href={family.href} rel="noreferrer" target="_blank">
                       Open source
                     </a>
                   ) : (

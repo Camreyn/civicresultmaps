@@ -16,6 +16,23 @@ statement about what the authority has published.
 - These statuses are independent of archive availability, source discovery,
   ingestion success, certification of other contests and presidential datasets.
 
+## Previously published Florida county snapshots
+
+`/elections/2026-midterms/florida` is a separate, static seven-county
+publication recovered from the December 10, 2026 production build. It does
+not add releases to the catalog or publish the offline statewide review.
+The public download `public/data/midterms/fl-midterms-2026-retained-seven-dec3.json`
+must match both the original digest in `src/lib/florida-midterm-release.ts`
+and the approved source/contest bindings. Keep the file byte-identical.
+The page retains its report editions, source links, noncounting choices and
+unknown totals. Shading covers only those county reports, not a statewide
+canvass or precinct allocation. Missing counties are not zero votes.
+
+Run `npm run test:analytics` for the snapshot and map fixtures. After building
+and starting the site locally, run
+`node --experimental-strip-types scripts/verify-florida-route.mjs http://127.0.0.1:3000`.
+The production workflow checks the canonical URL and download automatically.
+
 ## Reviewing a new entry
 
 Only after public release has been explicitly approved, append a new entry in

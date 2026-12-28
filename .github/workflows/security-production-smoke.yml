@@ -22,6 +22,9 @@ jobs:
         with:
           node-version: 22
 
+      - name: Verify the Florida snapshot page and pinned download
+        run: node --experimental-strip-types scripts/verify-florida-route.mjs
+
       - name: Verify the public election data API
         run: >-
           node scripts/verify-public-api-deployment.mjs

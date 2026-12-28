@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { pageMetadata, publicSourceUrl } from "@/lib/seo";
 import { stateBySlug, countyBySlug, countyElectionPath, stateElectionPath } from "@/lib/seo-geography";
 import { loadCountyLandingCoverage } from "@/lib/seo-data";
-import { Landing, LinkDirectory } from "@/app/seo/landing";
+import { CountyMapLink, Landing, LinkDirectory } from "@/app/seo/landing";
 type Props = { params: Promise<{ stateSlug: string; countySlug: string }> };
 // Only registry facts and link availability are shared; vote totals live on separate routes.
 export const dynamic = "force-static";
@@ -23,10 +23,11 @@ export default async function CountyLandingPage(props: Props) {
   const source = publicSourceUrl(county.source);
   return <Landing title={`${county.displayName}, ${state.code} election data`} description={`A geography guide to ${county.displayName}, ${state.name}, and the available source-linked election records.`}
     breadcrumbs={[{ name: "Home", path: "/" }, { name: "Counties", path: "/counties" }, { name: state.name, path: `/counties/${state.slug}` }, { name: county.displayName, path: county.path }]}>
+    {coverage?.county && <CountyMapLink state={state.code} fips={county.fips} name={county.displayName} />}
     <h2>Geography and coverage</h2>
     <p>Canonical FIPS: <code>{county.fips}</code>. Registry tag: <code>{county.jurisdictionTag}</code>. Administrative level: {county.level.replaceAll("_", " ")}.</p>
     <p>{county.caveat || "Election reporting units and historical geography may differ from current Census county boundaries."}</p>
-    <p>{source ? <a href={source}>Geography source</a> : county.source} · <a href={`/api/jurisdictions?state=${state.code}&fips=${county.fips}`}>Canonical registry record (JSON)</a></p>
+    <p>{source ? <a data-action-link="source" href={source}>Geography source</a> : county.source} · <a href={`/api/jurisdictions?state=${state.code}&fips=${county.fips}`}>Canonical registry record (JSON)</a></p>
     {coverage === null ? <p>Result availability could not be verified.</p> :
       !coverage.county ? <p>No explicitly tagged county-grain 2024 presidential results are currently available for this geography. Do not infer totals from town, district, or statewide rows.</p> : null}
     <LinkDirectory items={[

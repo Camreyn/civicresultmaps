@@ -4,6 +4,14 @@ import { breadcrumbJsonLd, type Breadcrumb } from "@/lib/seo-structured-data";
 import { countyByTag, countyElectionPath } from "@/lib/seo-geography";
 import { resultSources, type SeoCandidateRow } from "@/lib/seo-data";
 import styles from "./landing.module.css";
+import { workspaceNavigationHref } from "@/lib/workspace-navigation";
+
+export function CountyMapLink({ state, fips, name }: { state: string; fips: string; name: string }) {
+  return <a className={styles.mapLink} data-action-link="county-map"
+    href={workspaceNavigationHref({ state, fips, year: 2024, tab: "map" })}>
+    Explore {name} on the interactive map <span aria-hidden="true">→</span>
+  </a>;
+}
 
 export function JsonLd({ value }: { value: unknown }) {
   return <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(value) }} />;
@@ -41,7 +49,7 @@ export function ResultTable({ rows }: { rows: SeoCandidateRow[] }) {
       return <tr key={row.id}>
         <th scope="row">{county?.state === row.state ? <a href={countyElectionPath(county)}>{row.jurisdictionName}</a> : row.jurisdictionName}</th>
         <td>{row.level.replaceAll("_", " ")}</td><td>{row.candidate}</td><td>{Number(row.votes).toLocaleString("en-US")}</td>
-        <td>{url ? <a href={url}>{row.authority || row.sourceTitle || "Source record"}</a> : "Source link unavailable"}</td>
+        <td>{url ? <a data-action-link="source" href={url}>{row.authority || row.sourceTitle || "Source record"}</a> : "Source link unavailable"}</td>
       </tr>;
     })}</tbody>
   </table></div>;
@@ -54,7 +62,7 @@ export function SourceNotes({ rows }: { rows: SeoCandidateRow[] }) {
     <ul className={styles.sources}>{sources.map((source) => {
       const url = publicSourceUrl(source.sourceUrl);
       return <li key={source.sourceId}>
-        <h3>{url ? <a href={url}>{source.sourceTitle}</a> : source.sourceTitle}</h3>
+        <h3>{url ? <a data-action-link="source" href={url}>{source.sourceTitle}</a> : source.sourceTitle}</h3>
         <p>{source.authority} · Source status: {source.sourceStatus}</p>
         {source.confidence ? <p>{source.confidence}</p> : null}
         {source.timestampBasis ? <p>Source timing: {source.timestampBasis}</p> : null}

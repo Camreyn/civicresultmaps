@@ -55,3 +55,44 @@ Run `npm run test:analytics`, `npm run typecheck`, and the focused browser suite
 `npm run test:e2e -- tests/e2e/workspace-analytics.spec.ts` before release. Browser
 tests intercept the analytics script and inspect its queue; they do not send test
 events to Vercel. Production ingestion must be checked after an authorized deployment.
+
+## Intentional actions
+
+In Analytics → Events, group `explorer_action` by its only custom property,
+`action`. The allowed verbs are `county_map_open`, `county_select`, `state_change`,
+`layer_change`, `precinct_select`, `comparison_pin`, `comparison_year_change`,
+`source_open` and `download`. These count attempts, not unique users, successful
+file transfers or completed visits. The SDK still records the normal page context.
+No selection name, geographic ID, target URL, file name or search term is added.
+Native controls remain usable if analytics is blocked. Do not count hovers,
+initial URL selections, automatic layer fallback or browser history restoration.
+Counts are not backfilled; zero before rollout says nothing about usage.
+
+## Reproducible audience report
+
+Run with Python 3.11+, a local Vercel project link and a signed-in Vercel CLI
+available via `npx --no-install vercel`. Confirm the linked project first with
+`npx vercel project inspect --non-interactive`. Use `npm.cmd run report:traffic`
+for the last 30 complete UTC dates. Optional arguments:
+
+```powershell
+npm.cmd run report:traffic -- --end YYYY-MM-DD --link .vercel/project.json --search-console .etl/Chart.csv
+```
+
+This only reads production aggregates. Visitor-days are not distinct people.
+The report preserves the raw baseline and separately groups dates with at least
+500 views, at least three times the 30-day median, and at least 90% of views
+without a referrer. This is a conservative review heuristic, not a bot verdict.
+It can include real traffic, miss automation, and flag popular private shares.
+Check the flagged dates against hourly patterns and aggregate CDN metrics;
+never subtract request counts from visitors or block providers based on this.
+
+For the optional Google report, export Performance → Search results for the
+CivicResultMaps property, Web search, United States, including the final 14
+dates. Use the English daily Chart.csv with Clicks, Impressions and Position.
+Keep it outside Git. The report compares the two weeks, calculates CTR from
+totals, and approximates position by weighting daily averages by impressions.
+Missing dates are reported, not zero-filled. Google reporting dates and UTC
+referrals are not an exact join. No export means `searchConsole: null`, not
+zero impressions. Compare impressions, position and CTR by county page and
+query in Search Console before attributing referral changes to ranking.

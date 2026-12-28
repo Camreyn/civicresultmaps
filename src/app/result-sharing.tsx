@@ -57,11 +57,11 @@ export function ResultVerification({ results, citation }: { results: CitationRes
             <div key={row.year}>
               <strong>{row.year} · {row.contest} · {row.jurisdiction}, {row.state}</strong>
               <Equations steps={steps} />
-              {url ? <a href={url} target="_blank" rel="noreferrer">{row.year} · Open original document</a>
+              {url ? <a data-action-link="source" href={url} target="_blank" rel="noreferrer">{row.year} · Open original document</a>
                 : <p>{row.year} · Original document link unavailable.</p>}
               {row.sourceLocation && <p>{row.sourceLocation}</p>}
               {row.turnout && (turnoutUrl
-                ? <a href={turnoutUrl} target="_blank" rel="noreferrer">{row.year} · Open turnout document</a>
+                ? <a data-action-link="source" href={turnoutUrl} target="_blank" rel="noreferrer">{row.year} · Open turnout document</a>
                 : <p>Turnout document link unavailable.</p>)}
             </div>
           );

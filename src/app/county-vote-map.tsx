@@ -1,5 +1,6 @@
 "use client";
 
+import { recordAction } from "@/app/explorer-actions";
 import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { CountyVoteRace } from "@/lib/county-vote-races";
@@ -21,6 +22,7 @@ function describe(p: VotePrism) {
 }
 
 function changeQuery(key: "race" | "fips", value: string) {
+  if (value) recordAction(key === "race" ? "layer_change" : "county_select");
   const url = new URL(window.location.href);
   if (value) url.searchParams.set(key, value);
   else url.searchParams.delete(key);
@@ -126,7 +128,7 @@ export function CountyVoteMap({ state, year, races, sources, dataRevision }: {
         <strong>{inspected?.name ?? "Inspect a county"}</strong>
         <span>{inspected ? describe(inspected) : "Hover, focus or select a county for its exact count and source."}</span>
         {inspected?.vote && (source?.sourceUrl
-          ? <a href={source.sourceUrl} target="_blank" rel="noreferrer" title={source.confidence}>{source.authority || source.title} ↗</a>
+          ? <a data-action-link="source" href={source.sourceUrl} target="_blank" rel="noreferrer" title={source.confidence}>{source.authority || source.title} ↗</a>
           : <small>Source: {inspected.vote.sourceId}</small>)}
         {pinned && <a href={mapProfileHref(pinned.id, year, "votes-3d", race.id)}>Open county profile</a>}
         {pinned && <button type="button" onClick={() => changeQuery("fips", "")}>Clear selection</button>}

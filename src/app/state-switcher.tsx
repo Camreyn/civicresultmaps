@@ -1,5 +1,6 @@
 "use client";
 
+import { recordAction } from "@/app/explorer-actions";
 import {
   BarChart3,
   Database,
@@ -516,7 +517,10 @@ export function StateSwitcher({
               className="state-button"
               key={state.code}
               scroll={false}
-              onClick={rememberStateListScroll}
+              onClick={() => {
+                if (state.code !== selectedState) recordAction("state_change");
+                rememberStateListScroll();
+              }}
               onKeyDown={(event) => {
                 if (event.key === "Enter" || event.key === " ") {
                   rememberStateListScroll();

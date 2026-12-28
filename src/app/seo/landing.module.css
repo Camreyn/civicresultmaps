@@ -2,6 +2,8 @@
 .shell a { color: #87ded2; text-underline-offset: 4px; }
 .shell a:hover { color: #fff; }
 .shell a:focus-visible { outline: 2px solid #eacb80; outline-offset: 5px; }
+.shell .mapLink { display: inline-block; padding: 12px 16px; border-radius: 8px; background: #87ded2; color: #071c20; font-weight: 700; text-decoration: none; }
+.shell .mapLink:hover { background: #b4f4e9; color: #071c20; text-decoration: underline; }
 .content { max-width: 1180px; margin: auto; padding: 28px 5vw 64px; }
 .content h1 { font-size: clamp(2rem, 4.5vw, 3.6rem); line-height: 1.1; letter-spacing: -.025em; max-width: 1000px; margin: 32px 0 20px; }
 .content h2 { margin: 36px 0 16px; font-size: 1.45rem; }

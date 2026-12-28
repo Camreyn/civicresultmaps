@@ -1,5 +1,6 @@
 "use client";
 
+import { recordAction } from "@/app/explorer-actions";
 import { useEffect, useMemo, useState } from "react";
 import type { SupportedPresidentialYear } from "@/lib/api-version";
 import type { PrecinctGeometryManifestView } from "@/lib/precinct-geography";
@@ -653,7 +654,10 @@ export function PrecinctDetailMap({
                       d={precinctPath(feature, viewport)}
                       fill={precinctFill(result)}
                       key={feature.properties.geometryFeatureId}
-                      onClick={() => setSelectedResultUnitCode(resultUnitCode)}
+                      onClick={() => {
+                        recordAction("precinct_select");
+                        setSelectedResultUnitCode(resultUnitCode);
+                      }}
                     >
                       <title>
                         {feature.properties.displayName}:{" "}
@@ -689,8 +693,10 @@ export function PrecinctDetailMap({
               {unitLabel[0].toUpperCase() + unitLabel.slice(1)} to inspect
               <select
                 id="precinct-detail-selection"
-                onChange={(event) =>
-                  setSelectedResultUnitCode(event.target.value)}
+                onChange={(event) => {
+                  if (event.target.value) recordAction("precinct_select");
+                  setSelectedResultUnitCode(event.target.value);
+                }}
                 value={effectiveResultUnitCode}
               >
                 {rows.map(({ feature, result }) => (
@@ -783,7 +789,7 @@ export function PrecinctDetailMap({
             {currentManifestLoad.manifest.geography.boundaryVintage}
           </span>
           <a
-            href={currentManifestLoad.manifest.source.url}
+            data-action-link="source" href={currentManifestLoad.manifest.source.url}
             rel="noreferrer"
             target="_blank"
           >
@@ -830,8 +836,10 @@ export function PrecinctDetailMap({
             House District to map
             <select
               id="precinct-detail-parent-selection"
-              onChange={(event) =>
-                setSelectedAlaskaHouseDistrict(event.target.value)}
+              onChange={(event) => {
+                recordAction("layer_change");
+                setSelectedAlaskaHouseDistrict(event.target.value);
+              }}
               value={selectedAlaskaHouseDistrict}
             >
               {ALASKA_HOUSE_DISTRICT_PARENT_IDS.map((districtId) => (

@@ -2,6 +2,7 @@ import { precinctReviewEnabled } from "@/lib/nc-2026-precinct-access";
 import type { Metadata } from "next";
 import { homeTitle, homeDescription, siteOrigin, identityJsonLd, serializeJsonLd } from "@/lib/seo";
 import { Analytics } from "@vercel/analytics/next";
+import { ExplorerLinkAnalytics } from "./explorer-actions";
 import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 import { equipmentCatalogMetadata } from "@/lib/equipment-catalog";
@@ -55,9 +56,10 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const analytics = !precinctReviewEnabled();
   return (
     <html lang="en">
-      <body>
+      <body data-public-analytics={analytics ? "" : undefined}>
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(identityJsonLd) }} />
         <SiteHeader equipmentEnabled={isEquipmentExplorerEnabled({
           catalogChannel: equipmentCatalogMetadata.channel,
@@ -65,7 +67,7 @@ export default function RootLayout({
         })} />
         {children}
         <SiteFooter />
-        {!precinctReviewEnabled() && <Analytics />}
+        {analytics && <><Analytics /><ExplorerLinkAnalytics /></>}
       </body>
     </html>
   );

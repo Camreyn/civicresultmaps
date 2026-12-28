@@ -1,5 +1,15 @@
 # Precinct GIS Implementation Program
 
+### 2026-12-27 - Public navigation and engagement measurement
+
+- County links open the existing workspace with a canonical state and county
+  FIPS. They do not select a precinct or grant access to additional layers.
+  Count deliberate precinct interaction separately from automatic data loads;
+  no county, precinct identifier, coordinates or result values are event properties.
+- The restored Florida 2026 snapshot uses the existing national county shapes
+  for display only. The seven dated county reports are not precinct data and
+  do not activate a 2026 precinct manifest, crosswalk or statewide result.
+
 ### 2026-12-17 - Florida congressional and legislative registration review
 
 - Use the October 5 congressional registration workbook as a county-part
