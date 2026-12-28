@@ -80,8 +80,10 @@ jobs:
 
       - name: County vote and map preview tests
         id: county_votes
+        run: npm run test:county-votes
+
+      - name: Census adjacency and neighbor lookup
         run: |
-          npm run test:county-votes
           node scripts/build-county-neighbors.mjs --check
           node --experimental-strip-types --test tests/api/county-neighbors.test.mjs
 
