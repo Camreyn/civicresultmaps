@@ -61,12 +61,15 @@ events to Vercel. Production ingestion must be checked after an authorized deplo
 In Analytics → Events, group `explorer_action` by its only custom property,
 `action`. The allowed verbs are `county_map_open`, `county_select`, `state_change`,
 `layer_change`, `precinct_select`, `comparison_pin`, `comparison_year_change`,
-`source_open` and `download`. These count attempts, not unique users, successful
+`source_open`, `download`, `county_share`, `neighbor_compare` and `embed_copy`.
+These count attempts, not unique users, successful
 file transfers or completed visits. The SDK still records the normal page context.
 No selection name, geographic ID, target URL, file name or search term is added.
 Native controls remain usable if analytics is blocked. Do not count hovers,
 initial URL selections, automatic layer fallback or browser history restoration.
-Counts are not backfilled; zero before rollout says nothing about usage.
+Counts are not backfilled; zero before rollout says nothing about usage. The last
+three verbs are reserved for their corresponding share, neighbor-comparison and
+embed-copy controls, so an absent row is not evidence that nobody used the control.
 
 ## Reproducible audience report
 
@@ -86,6 +89,29 @@ without a referrer. This is a conservative review heuristic, not a bot verdict.
 It can include real traffic, miss automation, and flag popular private shares.
 Check the flagged dates against hourly patterns and aggregate CDN metrics;
 never subtract request counts from visitors or block providers based on this.
+
+In addition to the unchanged daily totals, the report includes
+`weeklyBreakdowns.latestSevenDays` and `weeklyBreakdowns.previousSevenDays`.
+Each is a complete seven-day UTC period with sanitized aggregate rows for
+`route`, `deviceType`, and `referrerHostname`, plus `explorerActions` grouped by
+the `eventData/action` field and filtered to `eventName eq 'explorer_action'`.
+Visit rows contain Vercel's aggregate `visitors` and `pageviews` values; action
+rows contain event `count` and, when supplied, aggregate `visitors`. The report
+uses only the production aggregate endpoint and the `route`, `deviceType`, and
+`referrerHostname` visit dimensions individually; it does not request visitor
+IDs, event IDs, URL query strings, or per-visitor records. Route query strings
+and fragments are removed, and referrers are reduced to a hostname before they
+are printed.
+
+Every weekly breakdown has `status: "ok"`, `"missing"`, or `"error"`. A missing
+aggregate is reported with an empty `rows` array and is not silently converted
+to zero traffic. Errors use a generic message so a copied report cannot expose
+CLI arguments, project identifiers, URLs, or stderr. In a successful action
+breakdown, every allowlisted verb is present; `observed: false` and `count: 0`
+mean that the verb was not returned for that period, not that there was no
+usage. This is especially important before a verb's rollout, because Vercel
+does not backfill custom events. No report JSON or Google export is written to
+the repository.
 
 For the optional Google report, export Performance → Search results for the
 CivicResultMaps property, Web search, United States, including the final 14
