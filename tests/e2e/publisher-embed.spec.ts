@@ -17,12 +17,18 @@ test.describe("publisher county vote embed", () => {
     expect(requests.some((url) => /analytics|plausible|googletagmanager|segment/i.test(url))).toBe(false);
   });
 
-  test("a publisher can frame the map but ordinary pages stay same-origin", async ({ page, baseURL, request }) => {
+  test("a publisher can frame the map but ordinary pages stay same-origin", async ({ page, request }) => {
     const ordinary = await request.get("/county/55025");
     expect(ordinary.headers()["content-security-policy"]).toBe("frame-ancestors 'self'");
+    // Serve the real Next response and headers at a second HTTPS test origin.
+    // A public HTTPS page cannot load an HTTP loopback subframe in Chromium.
+    await page.route("https://maps.example/**", async route => {
+      const { pathname, search } = new URL(route.request().url());
+      await route.fulfill({ response: await request.get(pathname + search) });
+    });
     await page.route("https://publisher.example/**", route => route.fulfill({
       contentType: "text/html",
-      body: `<iframe width="320" height="680" src="${baseURL}/embed/map?state=WI&amp;year=2024&amp;mode=votes-3d&amp;fips=55025"></iframe>`,
+      body: '<iframe width="320" height="680" src="https://maps.example/embed/map?state=WI&amp;year=2024&amp;mode=votes-3d&amp;fips=55025"></iframe>',
     }));
     await page.goto("https://publisher.example/");
     const map = page.frameLocator("iframe");

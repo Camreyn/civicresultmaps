@@ -18,6 +18,8 @@ For the private workspace layout editor, immutable revision model, protected Ver
 
 For state workspace usage events, default-state caveats, privacy limits, and Vercel reporting, read [`docs/developer/workspace-analytics.md`](workspace-analytics.md).
 
+For publisher iframe code, supported map selections, attribution and framing restrictions, read [Publisher county maps](publisher-maps.md).
+
 For the guarded layout MCP endpoint, constrained LLM operation vocabulary, authentication, and Codex plugin, read [`docs/developer/layout-agent-tooling.md`](layout-agent-tooling.md).
 
 For the private local ChatGPT/Codex STDIO server that exposes guarded repository inventory, ETL, staging, comparison, and validator tools, read [`docs/developer/local-mcp.md`](local-mcp.md).
