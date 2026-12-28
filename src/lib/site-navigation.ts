@@ -7,6 +7,7 @@ export const siteNavigation = [
   { id: "evidence", label: "Evidence", href: "/evidence", group: "primary", prefixes: ["/evidence", "/timeline"] },
   { id: "news", label: "News", href: "/news", group: "primary", prefixes: ["/news"] },
   { id: "security", label: "Security", href: "/security", group: "Tools", prefixes: ["/security"] },
+  { id: "methodology", label: "Methodology", href: "/methodology", group: "Tools", prefixes: ["/methodology"] },
   { id: "compactness", label: "District compactness", href: "/district-compactness", group: "Tools", prefixes: ["/district-compactness"] },
   { id: "elections", label: "Elections", href: "/elections", group: "Browse", prefixes: ["/elections"] },
   { id: "states", label: "States", href: "/states", group: "Browse", prefixes: ["/states"] },

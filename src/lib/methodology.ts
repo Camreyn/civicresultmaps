@@ -1,3 +1,5 @@
+import { glossaryEntries, methodologyGuides } from "@/app/workspace/guides";
+
 export type MethodologySection = {
   heading: string;
   paragraphs: string[];
@@ -31,7 +33,7 @@ export const methodologyArticles = [
       {
         heading: "Start with one definition",
         paragraphs: [
-          "For two choices A and B, signed margin is (A votes − B votes) ÷ (A votes + B votes) × 100. A positive value means A leads; a negative value means B leads. The denominator is the two-choice total, so other choices and undervotes should remain visible in the caveat.",
+          "Compare calculates (Democratic votes − Republican votes) ÷ all reported presidential votes × 100. The denominator includes other candidates and reported write-ins. A positive margin favors Democrats; a negative margin favors Republicans. The county profile also shows the size of the gap without its sign.",
           "A swing is current signed margin minus the earlier signed margin, expressed in percentage points. It is not the same thing as a change in either candidate's vote count or a change in turnout.",
         ],
         bullets: [
@@ -48,16 +50,16 @@ export const methodologyArticles = [
       },
     ],
     workedExample: {
-      title: "Worked example: one county, same two-choice basis",
+      title: "Worked example: a shift without a flip",
       rows: [
-        { label: "2020 margin", value: "540 − 440 = 100; 100 ÷ 980 = +10.20 points" },
-        { label: "2024 margin", value: "490 − 470 = 20; 20 ÷ 960 = +2.08 points" },
-        { label: "Swing", value: "+2.08 − +10.20 = −8.12 percentage points" },
+        { label: "2020 margin", value: "540 D, 440 R and 20 other: (540 − 440) ÷ 1,000 × 100 = +10 points" },
+        { label: "2024 margin", value: "490 D, 470 R and 40 other: (490 − 470) ÷ 1,000 × 100 = +2 points" },
+        { label: "Swing", value: "+2 − (+10) = −8 percentage points" },
       ],
-      takeaway: "The leading side still has a positive margin, but its lead narrowed by about 8.12 points. This example does not show whether turnout, candidates, or reporting changed.",
+      takeaway: "The Democratic candidate led in both years, but the gap narrowed by eight points. Compare labels that change R +8.00 pp swing. It does not mean eight percent of voters switched parties.",
     },
     appLinks: [
-      { label: "Open Compare", href: "/compare" },
+      { label: "Open the swing map", href: "/compare?mapMode=swing" },
       { label: "Browse result datasets", href: "/datasets" },
       { label: "Read the flips API", href: "/api/v1/flips?from=2020&to=2024" },
     ],
@@ -71,11 +73,12 @@ export const methodologyArticles = [
     title: "Compare turnout denominators responsibly",
     summary: "Why ballots cast divided by registered voters is only a useful rate after denominator timing, scope, and voter-status rules are checked.",
     reviewedOn: "2026-12-27",
-    intro: "Turnout is a ratio, not a single universal field. Civic Result Maps treats the registered-voter count as a turnout denominator only when its source definition and timing are documented well enough for the comparison.",
+    intro: "Turnout is a ratio. Before comparing percentages, check which ballots and which voters the source counted.",
     sections: [
       {
         heading: "Name both parts of the ratio",
         paragraphs: [
+          ...glossaryEntries.filter(entry => entry.term === "Turnout denominator").map(entry => entry.term + ": " + entry.definition),
           "A common rate is ballots cast ÷ registered voters × 100. Ballots cast can mean ballots counted, voters voting, or another election-level field; registered voters can mean active voters, all registered voters, a report-of-registration snapshot, or a source-specific list. Those definitions are not interchangeable.",
           "Before comparing jurisdictions, record the election, reporting grain, denominator date, active/inactive treatment, same-day registration treatment, and whether the numerator covers the same population. A missing denominator is a data gap, not permission to substitute zero.",
         ],
@@ -107,7 +110,7 @@ export const methodologyArticles = [
       { label: "Open the public sources API", href: "/api/sources?state=WI&year=2024" },
     ],
     sources: [
-      { label: "EAC datasets, codebooks, and surveys", href: "https://www.eac.gov/research-and-data/datasets-codebooks-and-surveys", detail: "Official codebooks are the starting point for field definitions, timing, and survey limitations." },
+      ...methodologyGuides.filter(guide => guide.id === "turnout-registration").flatMap(guide => guide.links),
       { label: "Civic Result Maps turnout collection inventory", href: "/readiness", detail: "The public readiness view records whether a turnout source is loaded, partial, candidate, or missing." },
     ],
   },

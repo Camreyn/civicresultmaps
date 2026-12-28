@@ -51,6 +51,7 @@ export default async function ComparePage({ searchParams }: PageProps) {
         <p>
           Follow the same five-digit Census county identifier across election years, inspect candidate totals and
           margins, and keep missing or non-comparable geography visible instead of silently filling it in.
+          {" "}<a href="/methodology/signed-margins-and-swings">How to read margins and swings</a>
         </p>
       </section>
 

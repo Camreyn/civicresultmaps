@@ -7,6 +7,7 @@ import { equipmentDossierSections } from "@/app/equipment/[slug]/dossier-navigat
 import { listTrackedEquipmentStates } from "@/lib/equipment-social-preview";
 import { isEquipmentExplorerEnabled } from "@/lib/equipment-explorer-config";
 import { newsEntries } from "@/lib/news";
+import { methodologyArticles } from "@/lib/methodology";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/district-compactness", "/news", "/elections/2026-midterms/florida",
   ]);
   for (const entry of newsEntries) paths.add(`/news/${entry.slug}`);
+  paths.add("/methodology");
+  for (const article of methodologyArticles) paths.add(`/methodology/${article.slug}`);
   // Preserve existing equipment discovery, but never list disabled/404 pages.
   if (isEquipmentExplorerEnabled({ catalogChannel: equipmentCatalogMetadata.channel, productionReady: equipmentCatalogMetadata.productionReady })) {
     paths.add("/equipment");
