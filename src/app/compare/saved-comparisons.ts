@@ -17,13 +17,14 @@ function inRange(raw: string | null, min: number, max: number) {
 function validView(query: string) {
   if (query.length > 1500) return false;
   const p = new URLSearchParams(query);
-  const keys = ["direction", "from", "to", "sort", "order", "page", "pageSize", "state", "q", "pins", "fips"];
+  const keys = ["direction", "from", "to", "sort", "order", "page", "pageSize", "state", "q", "pins", "fips", "mapMode"];
   const from = p.get("from"), to = p.get("to");
   const pins = p.get("pins");
   const years = supportedPresidentialYears.map(String);
   return p.toString() === query && [...p.keys()].every(key => keys.includes(key) && p.getAll(key).length === 1) &&
     years.includes(from ?? "") && years.includes(to ?? "") && Number(from) < Number(to) &&
     ["all", "blue_to_red", "red_to_blue", "no_flip"].includes(p.get("direction") ?? "") &&
+    ["flip", "swing"].includes(p.get("mapMode") ?? "flip") &&
     ["asc", "desc"].includes(p.get("order") ?? "") &&
     ["county", "state", "direction", "swing", "fromTotal", "toTotal", "voteChange", "confidence"].includes(p.get("sort") ?? "") &&
     inRange(p.get("page"), 1, 10000) && inRange(p.get("pageSize"), 25, 100) &&

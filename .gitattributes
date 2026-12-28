@@ -184,3 +184,5 @@
 
 # Compact, reproducible server-side map thumbnail boundaries.
 /data/map-thumbnail-paths/*.json.gz -text -diff
+/data/geography/county_adjacency2026.txt -text -diff
+/data/county-neighbors.json text eol=lf

@@ -308,6 +308,38 @@
   margin: 6px 0 0;
 }
 
+.mapHeaderTools {
+  align-items: flex-end;
+  display: grid;
+  gap: 10px;
+  justify-items: end;
+}
+
+.mapModeControls {
+  display: inline-flex;
+  gap: 4px;
+}
+
+.mapModeControls button {
+  background: #111312;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 10px;
+  font-weight: 900;
+  min-height: 30px;
+  padding: 0 10px;
+}
+
+.mapModeControls button:hover,
+.mapModeControls button:focus-visible,
+.mapModeControls button.mapModeActive {
+  background: var(--accent-soft);
+  border-color: var(--accent-line);
+  color: var(--accent);
+}
+
 .tablePanel > header p {
   color: var(--muted);
   font-size: 12px;
@@ -350,6 +382,32 @@
 .legendHeldRed { background: #6f383c; }
 .legendTie { background: #b8964e; }
 .legendMissing { background: #252a28; }
+
+.swingLegend {
+  display: grid;
+  gap: 4px;
+  min-width: 270px;
+}
+
+.swingLegendBar {
+  background: linear-gradient(90deg, #d65b5f 0%, #b8964e 50%, #4f95e8 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 3px;
+  height: 10px;
+}
+
+.swingLegendLabels {
+  color: var(--muted);
+  display: flex;
+  font-size: 10px;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.swingLegend small {
+  color: var(--quiet);
+  font-size: 10px;
+}
 
 .mapLayout {
   display: grid;
@@ -765,6 +823,12 @@
   .tablePanel > header {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .mapHeaderTools {
+    align-items: flex-start;
+    justify-items: start;
+    width: 100%;
   }
 
   .legend {

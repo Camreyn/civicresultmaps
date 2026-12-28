@@ -28,6 +28,7 @@ const directions = [
 ] as const;
 
 type DirectionFilter = (typeof directions)[number]["value"];
+type MapMode = "flip" | "swing";
 type Confidence = "exact" | "derived" | "partial" | "proxy" | "unavailable";
 type SortKey = "county" | "state" | "direction" | "swing" | "fromTotal" | "toTotal" | "voteChange" | "confidence";
 type SortOrder = "asc" | "desc";
@@ -35,6 +36,7 @@ type SortOrder = "asc" | "desc";
 export type CompareInitialState = {
   direction?: string;
   fips?: string;
+  mapMode?: string;
   pins?: string;
   from?: string;
   order?: string;
@@ -86,6 +88,10 @@ function normalizePair(fromValue?: string, toValue?: string) {
 function normalizeDirectionFilter(value?: string): DirectionFilter {
   const normalized = String(value ?? "").replaceAll("-", "_") as DirectionFilter;
   return directions.some((entry) => entry.value === normalized) ? normalized : "all";
+}
+
+function normalizeMapMode(value?: string): MapMode {
+  return value === "swing" ? "swing" : "flip";
 }
 
 function normalizeSort(value?: string): SortKey {
@@ -254,7 +260,25 @@ function makeFeaturePath(feature: NationalFeature, project: (state: string, poin
     .join(" ");
 }
 
-function mapFill(row: ComparisonRow | undefined) {
+function mixHex(left: string, right: string, amount: number) {
+  const parse = (hex: string) => hex.slice(1).match(/.{2}/g)!.map(value => Number.parseInt(value, 16));
+  const from = parse(left);
+  const to = parse(right);
+  return `#${from.map((value, index) => Math.round(value + (to[index] - value) * amount).toString(16).padStart(2, "0")).join("")}`;
+}
+
+function swingFill(row: ComparisonRow | undefined, scale: number) {
+  if (!row) return "#252a28";
+  if (row.marginSwingPct == null) return "#505652";
+  if (row.marginSwingPct === 0) return "#b8964e";
+  const amount = Math.max(0.18, Math.min(1, Math.abs(row.marginSwingPct) / scale));
+  return row.marginSwingPct > 0
+    ? mixHex("#173957", "#4f95e8", amount)
+    : mixHex("#4c272b", "#d65b5f", amount);
+}
+
+function mapFill(row: ComparisonRow | undefined, mapMode: MapMode, swingScale: number) {
+  if (mapMode === "swing") return swingFill(row, swingScale);
   if (!row) return "#252a28";
   if (row.direction === "red_to_blue") return "#4f95e8";
   if (row.direction === "blue_to_red") return "#d65b5f";
@@ -315,6 +339,7 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
   const requestedFips = initialState.fips ?? "";
   const initialFips = /^\d{5}$/.test(requestedFips) ? requestedFips : null;
   const [toYear, setToYear] = useState<number>(initialPair.to);
+  const [mapMode, setMapMode] = useState<MapMode>(normalizeMapMode(initialState.mapMode));
   const [direction, setDirection] = useState<DirectionFilter>(normalizeDirectionFilter(initialState.direction));
   const [state, setState] = useState(initialStateCode);
   const [query, setQuery] = useState(initialState.query ?? "");
@@ -423,12 +448,13 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
       sort,
       to: String(toYear),
     });
+    if (mapMode === "swing") params.set("mapMode", mapMode);
     if (state) params.set("state", state);
     if (query.trim()) params.set("q", query.trim());
     if (selectedFips) params.set("fips", selectedFips);
     if (pins.length) params.set("pins", pins.join(","));
     return params.toString();
-  }, [direction, fromYear, order, page, pageSize, pins, query, selectedFips, sort, state, toYear]);
+  }, [direction, fromYear, mapMode, order, page, pageSize, pins, query, selectedFips, sort, state, toYear]);
 
   useEffect(() => {
     window.history[pushHistory.current ? "pushState" : "replaceState"](null, "", `/compare?${viewQuery}`);
@@ -445,6 +471,7 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
       pushHistory.current = false;
       setFromYear(pair.from);
       setToYear(pair.to);
+      setMapMode(normalizeMapMode(p.get("mapMode") ?? ""));
       setDirection(normalizeDirectionFilter(p.get("direction") ?? ""));
       setState(usStateOptions.some(([key]) => key === code) ? code : "");
       setQuery(p.get("q") ?? "");
@@ -469,6 +496,12 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
     setRefreshKey(key => key + 1);
   }
 
+  function selectMapMode(next: MapMode) {
+    if (next === mapMode) return;
+    pushHistory.current = true;
+    setMapMode(next);
+  }
+
   const sortedRows = useMemo(() => [...rows].sort((left, right) => {
     const compared = compareRows(left, right, sort);
     return order === "asc" ? compared : -compared;
@@ -477,6 +510,8 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
   const effectivePage = Math.min(page, pageCount);
   const visibleRows = sortedRows.slice((effectivePage - 1) * pageSize, effectivePage * pageSize);
   const rowsByFips = useMemo(() => new Map(rows.map((row) => [row.fips, row])), [rows]);
+  const swingScale = useMemo(() => Math.max(1, ...rows
+    .map((row) => row.marginSwingPct == null ? 0 : Math.abs(row.marginSwingPct))), [rows]);
   function inspectCounty(fips: string) {
     recordAction("county_select");
     setSelectedFips(fips);
@@ -677,15 +712,43 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
         <header>
           <div>
             <span className={styles.sectionLabel}>Geographic view</span>
-            <h2>{fromYear} → {toYear} county movement</h2>
+            <h2>{fromYear} → {toYear} {mapMode === "swing" ? "county margin swing" : "county movement"}</h2>
           </div>
-          <div className={styles.legend} aria-label="Map legend">
-            <span><i className={styles.legendRedToBlue} />Red → blue</span>
-            <span><i className={styles.legendBlueToRed} />Blue → red</span>
-            <span><i className={styles.legendHeldBlue} />Held blue</span>
-            <span><i className={styles.legendHeldRed} />Held red</span>
-            <span><i className={styles.legendTie} />Tie in either year</span>
-            <span><i className={styles.legendMissing} />Unavailable / filtered</span>
+          <div className={styles.mapHeaderTools}>
+            <div className={styles.mapModeControls} aria-label="Map mode" role="group">
+              <button
+                aria-pressed={mapMode === "flip"}
+                className={mapMode === "flip" ? styles.mapModeActive : undefined}
+                onClick={() => selectMapMode("flip")}
+                type="button"
+              >Flip map</button>
+              <button
+                aria-pressed={mapMode === "swing"}
+                className={mapMode === "swing" ? styles.mapModeActive : undefined}
+                onClick={() => selectMapMode("swing")}
+                type="button"
+              >Swing map</button>
+            </div>
+            {mapMode === "swing" ? (
+              <div className={styles.swingLegend} aria-label="Margin swing map legend" role="group">
+                <div className={styles.swingLegendBar} />
+                <div className={styles.swingLegendLabels}>
+                  <span>R −{swingScale.toFixed(2)} pp</span>
+                  <span>0 pp</span>
+                  <span>D +{swingScale.toFixed(2)} pp</span>
+                </div>
+                <small>Gold is zero swing; gray is unavailable or filtered. The scale adjusts to the current results.</small>
+              </div>
+            ) : (
+              <div className={styles.legend} aria-label="Map legend">
+                <span><i className={styles.legendRedToBlue} />Red → blue</span>
+                <span><i className={styles.legendBlueToRed} />Blue → red</span>
+                <span><i className={styles.legendHeldBlue} />Held blue</span>
+                <span><i className={styles.legendHeldRed} />Held red</span>
+                <span><i className={styles.legendTie} />Tie in either year</span>
+                <span><i className={styles.legendMissing} />Unavailable / filtered</span>
+              </div>
+            )}
           </div>
         </header>
         <div className={styles.mapLayout}>
@@ -696,7 +759,7 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
               <div className={styles.mapLoading}><LoaderCircle aria-hidden className={styles.spin} size={24} />{pending ? "Loading comparison…" : "Building national map…"}</div>
             ) : (
               <svg aria-labelledby="national-map-title national-map-description" className={styles.map} role="group" viewBox="0 0 1000 620">
-                <title id="national-map-title">U.S. county presidential result movement from {fromYear} to {toYear}</title>
+                <title id="national-map-title">U.S. county presidential {mapMode === "swing" ? "margin swing" : "result movement"} from {fromYear} to {toYear}</title>
                 <desc id="national-map-description">
                   All 3,144 canonical counties and county equivalents are present. Use Tab to enter the map, arrow keys to move
                   through FIPS order, and Enter or Space to inspect a county.
@@ -713,7 +776,7 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
                         aria-label={label}
                         className={selected ? styles.selectedShape : styles.mapShape}
                         d={path}
-                        fill={mapFill(row)}
+                        fill={mapFill(row, mapMode, swingScale)}
                         fillRule="evenodd"
                         key={fips}
                         onClick={() => inspectCounty(fips)}

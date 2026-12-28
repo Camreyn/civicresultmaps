@@ -82,6 +82,11 @@ jobs:
         id: county_votes
         run: npm run test:county-votes
 
+      - name: Census adjacency and neighbor lookup
+        run: |
+          node scripts/build-county-neighbors.mjs --check
+          node --experimental-strip-types --test tests/api/county-neighbors.test.mjs
+
       - name: Connections research contract tests
         id: connections
         run: npm run test:connections
@@ -184,13 +189,15 @@ jobs:
 
       - name: Workspace analytics browser tests
         id: analytics_browser
+        env:
+          PLAYWRIGHT_USE_BUILD: "1"
         run: npx playwright test tests/e2e/workspace-analytics.spec.ts --workers=1
 
       - name: SEO browser checks
         # Exercise the build's on-demand county routes, not dev-server route discovery.
         env:
           PLAYWRIGHT_USE_BUILD: "1"
-        run: npx playwright test tests/e2e/seo.spec.ts tests/e2e/county-card.spec.ts tests/e2e/county-mobile.spec.ts --workers=1
+        run: npx playwright test tests/e2e/seo.spec.ts tests/e2e/county-card.spec.ts tests/e2e/county-mobile.spec.ts tests/e2e/county-neighbors.spec.ts tests/e2e/swing-map.spec.ts --workers=1
 
       - name: News and shared navigation browser checks
         # The public News, RSS and equipment routes are in the compiled build.
