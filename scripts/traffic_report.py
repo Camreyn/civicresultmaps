@@ -4,18 +4,27 @@ import csv
 import json
 import math
 import os
+import re
 import statistics
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 
-def fetch_days(start, end, project, series):
-    kind, where = series
+BREAKDOWN_DIMENSIONS = ("route", "deviceType", "referrerHostname")
+EXPLORER_ACTION_VERBS = (
+    "county_map_open", "county_select", "state_change", "layer_change",
+    "precinct_select", "comparison_pin", "comparison_year_change", "source_open",
+    "download", "county_share", "neighbor_compare", "embed_copy",
+)
+_SAFE_LABEL = re.compile(r"[^\w./:@()\[\]\- ]", re.UNICODE)
+
+
+def fetch_aggregate(start, end, project, kind, *, by, where=""):
     params = dict(projectId=project, since=f"{start}T00:00:00Z", until=f"{end}T23:59:59.999Z",
-                  by="day", limit=100)
+                  by=by, limit=100)
     if where:
         params["filter"] = where
     url = f"/v1/query/web-analytics/{kind}/aggregate?" + urlencode(params)
@@ -29,8 +38,16 @@ def fetch_days(start, end, project, series):
     result = subprocess.run(args, check=True, env={**os.environ, "CRM_QUERY": url},
                             capture_output=True, text=True, timeout=90)
     response = json.loads(result.stdout)
+    if not isinstance(response.get("data"), list):
+        raise ValueError("Vercel aggregate response is missing data rows")
+    return response["data"]
+
+
+def fetch_days(start, end, project, series):
+    kind, where = series
+    data = fetch_aggregate(start, end, project, kind, by="day", where=where)
     rows = {}
-    for row in response["data"]:
+    for row in data:
         day = date.fromisoformat(row["timestamp"][:10])
         if day in rows or day < start or day > end:
             raise ValueError(f"Unexpected analytics bucket {day}")
@@ -58,6 +75,185 @@ def summarize(rows):
     }
 
 
+def _safe_label(value, fallback):
+    """Keep aggregate labels useful without echoing URLs, query strings, or control text."""
+    if value is None:
+        return fallback
+    text = str(value).strip()
+    if not text:
+        return fallback
+    text = text.split("?", 1)[0].split("#", 1)[0]
+    text = _SAFE_LABEL.sub("", text)
+    return text[:200] or fallback
+
+
+def _safe_route(value):
+    text = _safe_label(value, "(unknown)")
+    if text.startswith(("http://", "https://")):
+        text = urlsplit(text).path or "/"
+    return text if text.startswith(("/", "(")) else f"/{text}"
+
+
+def _safe_hostname(value):
+    if value is None or not str(value).strip():
+        return "(direct)"
+    text = str(value).strip()
+    # Vercel returns a hostname, but parsing a scheme-bearing value keeps a
+    # malformed or fixture value from reintroducing a path or query string.
+    parsed = urlsplit(text if "://" in text else f"//{text}")
+    hostname = parsed.hostname
+    if not hostname:
+        return "(unknown)"
+    return _safe_label(hostname.lower().rstrip("."), "(unknown)")
+
+
+def _metric(row, key):
+    value = row.get(key)
+    if isinstance(value, bool):
+        return None
+    try:
+        number = int(value)
+    except (TypeError, ValueError):
+        return None
+    return number if number >= 0 else None
+
+
+def _visit_rows(rows, dimension):
+    buckets = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        if dimension == "route":
+            label = _safe_route(row.get(dimension))
+        elif dimension == "referrerHostname":
+            label = _safe_hostname(row.get(dimension))
+        else:
+            label = _safe_label(row.get(dimension), "(unknown)")
+        bucket = buckets.setdefault(label, {})
+        for key in ("visitors", "pageviews"):
+            value = _metric(row, key)
+            if value is not None:
+                bucket[key] = bucket.get(key, 0) + value
+
+    normalized = []
+    for label, metrics in buckets.items():
+        if not metrics:
+            continue
+        normalized.append({dimension: label, **metrics})
+    return sorted(normalized, key=lambda row: (
+        -row.get("pageviews", row.get("visitors", 0)),
+        -row.get("visitors", 0),
+        row[dimension],
+    ))
+
+
+def _action_rows(rows):
+    counts = {}
+    visitors = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            continue
+        action = row.get("eventData/action", row.get("action"))
+        if action not in EXPLORER_ACTION_VERBS:
+            continue
+        count = _metric(row, "count")
+        if count is None:
+            continue
+        counts[action] = counts.get(action, 0) + count
+        visitor_count = _metric(row, "visitors")
+        if visitor_count is not None:
+            visitors[action] = visitors.get(action, 0) + visitor_count
+
+    normalized = []
+    for action in EXPLORER_ACTION_VERBS:
+        row = {"action": action, "count": counts.get(action, 0),
+               "observed": action in counts}
+        if action in visitors:
+            row["visitors"] = visitors[action]
+        normalized.append(row)
+    return normalized
+
+
+def _breakdown_result(rows, dimension, *, is_action=False):
+    if not rows:
+        return {
+            "status": "missing",
+            "rows": [],
+            "message": "No aggregate rows returned; this is not a zero-usage assertion.",
+        }
+    return {
+        "status": "ok",
+        "rows": _action_rows(rows) if is_action else _visit_rows(rows, dimension),
+    }
+
+
+def _breakdown_error():
+    # Do not echo CLI arguments, URLs, project identifiers, or stderr into a
+    # report that may be copied into a public issue or review note.
+    return {
+        "status": "error",
+        "rows": [],
+        "message": "Aggregate query failed; verify the Vercel CLI and project link.",
+    }
+
+
+def weekly_breakdowns(project, dates, fetcher=None):
+    """Return sanitized aggregate dimensions for the two complete UTC weeks."""
+    if len(dates) < 14:
+        raise ValueError("At least 14 complete UTC dates are required for weekly breakdowns")
+    fetcher = fetcher or fetch_aggregate
+    periods = {
+        "latestSevenDays": dates[-7:],
+        "previousSevenDays": dates[-14:-7],
+    }
+    queries = {}
+    for period_name, period_dates in periods.items():
+        start, end = period_dates[0], period_dates[-1]
+        for dimension in BREAKDOWN_DIMENSIONS:
+            queries[(period_name, dimension)] = (start, end, "visits", dimension, "")
+        queries[(period_name, "explorerActions")] = (
+            start, end, "events", "eventData/action", "eventName eq 'explorer_action'",
+        )
+
+    def run(item):
+        period_name, dimension = item
+        start, end, kind, by, where = queries[item]
+        try:
+            rows = fetcher(start, end, project, kind, by=by, where=where)
+            result = _breakdown_result(rows, dimension, is_action=dimension == "explorerActions")
+        except Exception:
+            result = _breakdown_error()
+        return period_name, dimension, {
+            "start": start.isoformat(), "end": end.isoformat(), **result,
+        }
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(run, queries))
+    breakdowns = {period_name: {} for period_name in periods}
+    for period_name, dimension, result in results:
+        breakdowns[period_name][dimension] = result
+    return breakdowns
+
+
+def _unavailable_report(dates, status, message):
+    """Keep an unavailable baseline explicit without exposing CLI/URL details."""
+    return {
+        "status": status,
+        "start": dates[0].isoformat(),
+        "end": dates[-1].isoformat(),
+        "raw": None,
+        "suspectedAutomationDays": None,
+        "otherDays": None,
+        "flaggedDates": None,
+        "minimumDailyViews": None,
+        "latestSevenDays": None,
+        "previousSevenDays": None,
+        "message": message,
+        "interpretation": "No traffic totals were calculated because the daily baseline was unavailable; "
+                          "this is not a zero-usage assertion.",
+    }
+
+
 def audience(project, dates):
     filters = {
         "all": ("visits", ""),
@@ -67,10 +263,20 @@ def audience(project, dates):
         "loads": ("events", "eventName eq 'state_loaded'"),
         "actions": ("events", "eventName eq 'explorer_action'"),
     }
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        runs = {key: pool.submit(fetch_days, dates[0], dates[-1], project, series)
-                for key, series in filters.items()}
-        data = {key: run.result() for key, run in runs.items()}
+    try:
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            runs = {key: pool.submit(fetch_days, dates[0], dates[-1], project, series)
+                    for key, series in filters.items()}
+            data = {key: run.result() for key, run in runs.items()}
+    except Exception:
+        return _unavailable_report(
+            dates, "error", "Daily baseline aggregate query failed; verify the Vercel CLI and project link.",
+        )
+    missing_baseline = [day.isoformat() for day in dates if day not in data["all"]]
+    if missing_baseline:
+        return _unavailable_report(
+            dates, "missing", "Daily baseline aggregate is missing complete UTC dates; no totals were calculated.",
+        )
     rows = []
     for day in dates:
         # A missing baseline is not zero traffic. Filtered series may omit empty buckets.
@@ -81,7 +287,9 @@ def audience(project, dates):
                          unattributed=value("unknown", "pageviews"), usVisitorDays=value("us", "visitors"),
                          usGoogleVisitorDays=value("google", "visitors"), workspaceLoads=value("loads", "count"),
                          explorerActions=value("actions", "count")))
-    return summarize(rows)
+    report = summarize(rows)
+    report["weeklyBreakdowns"] = weekly_breakdowns(project, dates)
+    return report
 
 
 def search_console(stream, dates):

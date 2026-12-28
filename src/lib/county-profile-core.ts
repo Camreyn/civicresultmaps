@@ -247,7 +247,10 @@ function unavailableHistory(year: CountyProfileYear, caveat: string): CountyElec
   };
 }
 
-function historyForYear(input: CountyProfileBuildInput, year: CountyProfileYear): CountyElectionHistory {
+export function historyForYear(
+  input: Pick<CountyProfileBuildInput, "county" | "sources" | "currentResults" | "historicalRows">,
+  year: CountyProfileYear,
+): CountyElectionHistory {
   const { county, sources } = input;
   if (year === 2024) {
     const rows = presidentialRows(input.currentResults, county.state, year)

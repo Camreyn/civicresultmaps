@@ -678,6 +678,18 @@
 
 @media (max-width: 700px) {
 
+  .panelHead {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .panelHead > span,
+  .hero h1 {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
   .hero h1 {
     font-size: 40px;
   }

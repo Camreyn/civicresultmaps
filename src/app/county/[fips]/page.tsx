@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { countyTrends } from "@/lib/county-trends";
 import { profileReturnLink } from "@/lib/county-navigation";
 import { workspaceNavigationHref } from "@/lib/workspace-navigation";
-import type { CountySourceReference } from "@/lib/county-profile-core";
+import type { CountyProfileYear, CountySourceReference } from "@/lib/county-profile-core";
 import { LocalDetailLinks } from "./local-detail-links";
 import { pageMetadata, publicSourceUrl } from "@/lib/seo";
 import { notFound } from "next/navigation";
@@ -19,6 +19,8 @@ import {
   Vote,
 } from "lucide-react";
 import { ResultSharing } from "@/app/result-sharing";
+import { CountyCardShare } from "@/app/county-card-share";
+import { countyCardImage } from "@/lib/county-card";
 import { GlobalCountySearch } from "@/app/global-county-search";
 import { findCanonicalCountyByFips } from "@/lib/county-search";
 import { countyByTag } from "@/lib/seo-geography";
@@ -32,6 +34,7 @@ import type { DataConfidence } from "@/lib/data-confidence";
 import { citeCountyYear, countyTurnoutInputs } from "@/lib/result-sharing";
 import { turnoutStep } from "@/lib/result-verification";
 import styles from "./county-profile.module.css";
+import { CountyHistoryCards, CountyResultAtAGlance } from "../county-result-summary";
 
 type CountyPageProps = {
   params: Promise<{ fips: string }>;
@@ -53,6 +56,7 @@ export async function generateMetadata({ params }: CountyPageProps): Promise<Met
     title: `${county.displayName}, ${county.state} election profile`,
     description: `Presidential vote history, turnout, provenance, equipment context, and advisory review context for ${county.displayName}, FIPS ${county.fips}.`,
     path: `/county/${county.fips}`,
+    image: countyCardImage(county.fips, county.displayName),
   });
 }
 
@@ -143,6 +147,7 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
               {profile.equipment.length > 0 && <a href="#equipment-context">Voting equipment</a>}
               {profile.sources.length > 0 && <a href="#profile-provenance">Sources</a>}
             </div>
+            <CountyCardShare fips={profile.fips} path={`/county/${profile.fips}`} />
           </div>
           <aside className={styles.heroSearch}>
             <Search aria-hidden size={20} />
@@ -154,6 +159,7 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
           </aside>
         </section>
 
+        {current ? <CountyResultAtAGlance history={current} /> : null}
         {profile.caveats.length ? (
           <section aria-labelledby="geography-notes" className={styles.notice}>
             <ShieldCheck aria-hidden size={20} />
@@ -196,6 +202,10 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
               ))}
             </div>
           ) : <p className={styles.empty}>Two comparable county results are needed to show changes in vote share.</p>}
+          <CountyHistoryCards
+            history={profile.history}
+            yearHref={(year: CountyProfileYear) => workspaceNavigationHref({ ...map, year })}
+          />
           <div className={styles.tableWrap}>
             <table className={styles.resultsTable}>
               <thead>

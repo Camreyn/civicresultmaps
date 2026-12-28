@@ -36,6 +36,14 @@ test("a county link records intent before navigation and selection survives a fu
   expect(await actions(page)).toEqual([{ action: "county_select" }, { action: "layer_change" }]);
 });
 
+test("sharing a county sends only an action, never the link or county", async ({ page }) => {
+  await page.goto("/county/55025?origin=compare&q=private");
+  await expect(page.locator('script[data-sdkn="@vercel/analytics/next"]')).toHaveCount(1);
+  expect(await actions(page)).toEqual([]);
+  await page.locator('button[data-action-link="county-share"]').first().press("Enter");
+  expect(await actions(page)).toEqual([{ action: "county_share" }]);
+});
+
 test("changing comparison years records an action, restoring a URL does not", async ({ page }) => {
   await page.goto("/compare?from=2020&to=2024&state=WI&fips=55025");
   await expect(page.locator('script[data-sdkn="@vercel/analytics/next"]')).toHaveCount(1);

@@ -46,6 +46,7 @@ const nextConfig: NextConfig = {
     "/api/**/*": ["./data/canonical-jurisdictions.json"],
     "/api/admin/setup-database": ["./drizzle/**/*"],
     "/api/social-card": ["./public/data/national-counties.geojson", "./data/map-thumbnail-paths/*.json.gz", "./data/ak-2024-legacy-house-district-overlay.json"],
+    "/api/county-social-card": ["./public/data/national-counties.geojson", "./data/map-thumbnail-paths/*.json.gz"],
   },
   outputFileTracingExcludes: {
     "/elections/2026/north-carolina/precincts": ["./.etl/**/*"],
