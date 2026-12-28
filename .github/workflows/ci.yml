@@ -189,6 +189,8 @@ jobs:
 
       - name: Workspace analytics browser tests
         id: analytics_browser
+        env:
+          PLAYWRIGHT_USE_BUILD: "1"
         run: npx playwright test tests/e2e/workspace-analytics.spec.ts --workers=1
 
       - name: SEO browser checks
