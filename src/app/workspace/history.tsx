@@ -203,6 +203,7 @@ export function HistoryCharts({ selection, countyLabel, selectedStateCode, state
             <div>
               <strong>Largest County Dem-Share Movement</strong>
               <span>Change between earliest and latest enabled historical year</span>
+              <a href={`/compare?state=${encodeURIComponent(selectedStateCode)}&mapMode=swing`}>Open swing map in Compare</a>
               <Eli5>
                 This is like asking which counties moved their chair the farthest between the first selected
                 year and the last selected year. Blue means movement toward Democrats; red means movement away.

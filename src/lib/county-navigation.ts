@@ -28,7 +28,7 @@ export function profileReturnLink(state: string, fips: string, query: ProfileQue
   if (query.origin === "compare") {
     const pins = countyPins(typeof query.pins === "string" ? query.pins : undefined);
     if (pins.length) params.set("pins", pins.join(","));
-    for (const key of ["direction", "from", "order", "page", "pageSize", "sort", "to", "q"]) {
+    for (const key of ["direction", "from", "mapMode", "order", "page", "pageSize", "sort", "to", "q"]) {
       const value = query[key];
       if (typeof value === "string" && value.length <= 100) params.set(key, value);
     }
