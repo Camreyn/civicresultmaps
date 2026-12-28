@@ -17,10 +17,10 @@ type CountyNeighborsArtifact = {
     pointContacts: number;
     isolated: number;
   };
-  neighbors: Record<string, [string, number][]>;
+  neighbors: Record<string, (string | number)[][]>;
 };
 
-const artifact = neighborsArtifact as CountyNeighborsArtifact;
+const artifact: CountyNeighborsArtifact = neighborsArtifact;
 
 export type CountyNeighbor = {
   fips: string;
@@ -42,8 +42,9 @@ function resolvedCounty(fips: string) {
   return countyByTag(`county:${fips}`);
 }
 
-function neighborRecord(fips: string, sharedMeters: number): CountyNeighbor | null {
-  if (!/^\d{5}$/.test(fips) || !Number.isFinite(sharedMeters) || sharedMeters < 0) {
+function neighborRecord(fips: unknown, sharedMeters: unknown): CountyNeighbor | null {
+  if (typeof fips !== "string" || !/^\d{5}$/.test(fips) ||
+    typeof sharedMeters !== "number" || !Number.isFinite(sharedMeters) || sharedMeters < 0) {
     return null;
   }
   const county = resolvedCounty(fips);
@@ -102,4 +103,3 @@ export function getCountyNeighbors(fips: string): CountyNeighborsResult | null {
 
 // A descriptive alias for callers that prefer the lookup terminology.
 export const lookupCountyNeighbors = getCountyNeighbors;
-

@@ -17,4 +17,3 @@ export function CountyNeighbors({ fips }: { fips: string }) {
     />
   );
 }
-

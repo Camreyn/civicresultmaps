@@ -80,7 +80,10 @@ jobs:
 
       - name: County vote and map preview tests
         id: county_votes
-        run: npm run test:county-votes
+        run: |
+          npm run test:county-votes
+          node scripts/build-county-neighbors.mjs --check
+          node --experimental-strip-types --test tests/api/county-neighbors.test.mjs
 
       - name: Connections research contract tests
         id: connections
@@ -189,7 +192,7 @@ jobs:
         # Exercise the build's on-demand county routes, not dev-server route discovery.
         env:
           PLAYWRIGHT_USE_BUILD: "1"
-        run: npx playwright test tests/e2e/seo.spec.ts tests/e2e/county-card.spec.ts tests/e2e/county-mobile.spec.ts --workers=1
+        run: npx playwright test tests/e2e/seo.spec.ts tests/e2e/county-card.spec.ts tests/e2e/county-mobile.spec.ts tests/e2e/county-neighbors.spec.ts tests/e2e/swing-map.spec.ts --workers=1
 
       - name: News and shared navigation browser checks
         # The public News, RSS and equipment routes are in the compiled build.

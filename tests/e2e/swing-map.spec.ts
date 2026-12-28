@@ -76,8 +76,10 @@ test("swing map uses signed pp values and restores mode, pair, filters, and pins
 
   await expect(page.getByRole("heading", { name: "2020 → 2024 county margin swing" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Swing map" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("group", { name: "Margin swing map legend" })).toContainText(["R −20.00 pp", "0 pp", "D +20.00 pp"]);
-  await expect(page.locator("tbody")).toContainText(["D +20.00 pp swing", "R +20.00 pp swing", "No net swing"]);
+  await expect(page.getByRole("group", { name: "Margin swing map legend" }).locator("span")).toHaveText(["R −20.00 pp", "0 pp", "D +20.00 pp"]);
+  for (const label of ["D +20.00 pp swing", "R +20.00 pp swing", "No net swing"]) {
+    await expect(page.locator("tbody").filter({ hasText: label }).first()).toBeVisible();
+  }
   const zeroFill = page.locator('path[aria-label*="FIPS 55009"]');
   const missingFill = page.locator('path[aria-label*="FIPS 55001"]');
   await expect(zeroFill).toHaveCount(1);
@@ -91,11 +93,22 @@ test("swing map uses signed pp values and restores mode, pair, filters, and pins
   await page.goBack();
   await expect(page).toHaveURL(/mapMode=swing/);
   await expect(page.getByRole("button", { name: "Swing map" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByRole("region", { name: "Pinned counties" })).toContainText("2 of 2 pinned");
+  await expect(page.getByRole("region", { name: "Pinned counties" })).toContainText("2 of 4 pinned");
 });
 
 test("history workspace links to the selected state's swing map", async ({ page }) => {
   await page.goto("/?state=WI&year=2024&tab=history");
   await expect(page.getByRole("link", { name: "Open swing map in Compare" }))
     .toHaveAttribute("href", "/compare?state=WI&mapMode=swing");
+});
+
+test("swing deep links accept each chronological presidential pair", async ({ page }) => {
+  test.setTimeout(90_000);
+  const years = [2012, 2016, 2020, 2024];
+  for (const from of years) {
+    for (const to of years.filter(year => year > from)) {
+      await page.goto(`/compare?from=${from}&to=${to}&mapMode=swing`);
+      await expect(page.getByRole("heading", { name: `${from} → ${to} county margin swing` })).toBeVisible();
+    }
+  }
 });

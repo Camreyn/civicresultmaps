@@ -50,4 +50,3 @@ test("client selector receives no national adjacency index", async () => {
   assert.doesNotMatch(source, /county-neighbors\.json/);
   assert.doesNotMatch(source, /neighborsArtifact/);
 });
-

@@ -1758,6 +1758,7 @@ export function WorkspaceTabs({
             {captureProduction("historical-summary", (<div className="panel-header">
               <div>
                 <h2>Historical Baselines</h2>
+                <a href={`/compare?state=${encodeURIComponent(selectedStateCode)}&mapMode=swing`}>Open swing map in Compare</a>
                 <span>
                   {historicalRows.length
                     ? `${historicalRows.length.toLocaleString()} rows across ${historySelection.historicalYears.length} election years`

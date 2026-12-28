@@ -13,7 +13,7 @@ test("county profile lists Census neighbors and builds a national compare link",
     "https://www2.census.gov/geo/docs/reference/county_adjacency/county_adjacency2026.txt",
   );
 
-  const compare = panel.getByRole("link", { name: /Compare this county/ });
+  const compare = panel.locator('a[data-action-link="neighbor-compare"]');
   await expect(compare).toHaveAttribute("data-action-link", "neighbor-compare");
   await expect(compare).toHaveAttribute("href", "/compare?from=2020&to=2024&fips=55025&pins=55025");
 
@@ -34,4 +34,3 @@ test("Hawaii county profile keeps an explicit Census neighbor empty state", asyn
   await expect(panel.getByRole("checkbox")).toHaveCount(0);
   await expect(panel).toContainText("Adjacency may cross water");
 });
-

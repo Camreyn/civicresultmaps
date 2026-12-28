@@ -737,7 +737,7 @@ export function CompareExplorer({ initialState }: { initialState: CompareInitial
                   <span>0 pp</span>
                   <span>D +{swingScale.toFixed(2)} pp</span>
                 </div>
-                <small>Gold is zero swing; gray is unavailable or filtered.</small>
+                <small>Gold is zero swing; gray is unavailable or filtered. The scale adjusts to the current results.</small>
               </div>
             ) : (
               <div className={styles.legend} aria-label="Map legend">

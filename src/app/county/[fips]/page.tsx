@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import { ResultSharing } from "@/app/result-sharing";
 import { CountyCardShare } from "@/app/county-card-share";
+import { CountyNeighbors } from "@/app/county/county-neighbors";
 import { countyCardImage } from "@/lib/county-card";
 import { GlobalCountySearch } from "@/app/global-county-search";
 import { findCanonicalCountyByFips } from "@/lib/county-search";
@@ -183,6 +184,8 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
           </a>
         </section>
 
+        <CountyNeighbors fips={profile.fips} />
+
         <section aria-labelledby="presidential-history" className={styles.panel}>
           <div className={styles.panelHead}>
             <div>
@@ -202,6 +205,7 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
               ))}
             </div>
           ) : <p className={styles.empty}>Two comparable county results are needed to show changes in vote share.</p>}
+          <p><a className={styles.sourceLink} href={compareHref(2020, 2024) + "&mapMode=swing"}>Explore the 2020–2024 margin swing map</a></p>
           <CountyHistoryCards
             history={profile.history}
             yearHref={(year: CountyProfileYear) => workspaceNavigationHref({ ...map, year })}
