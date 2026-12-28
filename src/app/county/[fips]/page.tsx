@@ -182,6 +182,7 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
           <a className={styles.sourceLink} href={`/readiness/counties?state=${profile.state}`}>
             Check Compare coverage for {profile.stateName}
           </a>
+          {" · "}<a className={styles.sourceLink} href="/methodology/source-status-and-missing-results">How to read missing results</a>
         </section>
 
         <CountyNeighbors fips={profile.fips} />
@@ -305,6 +306,7 @@ export default async function CountyPage({ params, searchParams }: CountyPagePro
                   {inputs && (
                     <details className={styles.contextNote}>
                       <summary>How to verify turnout</summary>
+                      <a className={styles.sourceLink} href="/methodology/comparing-turnout-denominators">Compare turnout denominators</a>
                       Ballots cast ÷ turnout denominator × 100, rounded to two decimals.
                       <p>{turnoutStep(inputs).formula}</p>
                     </details>

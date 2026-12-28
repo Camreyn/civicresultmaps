@@ -26,8 +26,8 @@ export default async function FloridaMidtermSnapshotPage() {
     <FloridaResultMap counties={mapCounties} shapes={shapes} />
     <aside className={styles.notice}>
       <h2>What this release covers</h2>
-      <p>These are dated report snapshots, not a live feed, race calls, or a claim that Florida or all county results are complete or certified. Local contest rows cover only the county-reported contest portion; do not add overlapping contests or treat selections as voters.</p>
-      <p>Snapshot package dated <time dateTime={release.publishedAtCentral}>{release.publishedAtCentral}</time> (America/Chicago). Source edition times below retain the publisher’s stated time; unstated time zones remain unknown.</p>
+      <p>This is a separate publication from the <a href="/elections/2026">2026 general-election release hub</a>. These are dated report snapshots, not a live feed, race calls, or a claim that Florida or all county results are complete or certified. The retained package covers seven counties only. Local contest rows cover only the county-reported contest portion; do not add overlapping contests or treat selections as voters.</p>
+      <p>Snapshot package published <time dateTime={release.publishedAtCentral}>{release.publishedAtCentral}</time> (America/Chicago). Retained county source editions are dated November 3–13, 2026; source edition times below retain the publisher’s stated time, and unstated time zones remain unknown.</p>
       <p><a href={`/data/midterms/${release.releaseId}.json`} download>Download this reviewed pooled snapshot (JSON)</a>. Source originals and private review records are not included.</p>
       <ul>{release.caveats.map((note) => <li key={note}>{note}</li>)}</ul>
     </aside>

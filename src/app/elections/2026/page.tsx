@@ -86,11 +86,21 @@ export default function MidtermReleasesPage() {
               </>
             ) : (
               <>
-                <strong>No 2026 results published here yet</strong>
-                <p>This describes coverage on CivicResultMaps, not whether election offices have reported results. Missing results are not zero votes.</p>
+                <strong>No general releases in the public catalog yet</strong>
+                <p>The reviewed general-election catalog is empty. A separate Florida retained snapshot is published below; this status does not describe whether election offices have reported results. Missing results are not zero votes.</p>
               </>
             )}
           </aside>
+        </section>
+        <section className={styles.section} aria-labelledby="published-snapshots">
+          <div className={styles.sectionHead}><h2 id="published-snapshots">Published separate snapshots</h2></div>
+          <article className={styles.card}>
+            <h3><a href="/elections/2026-midterms/florida">Florida 2026 retained snapshot — seven counties</a></h3>
+            <p>This is a separate reviewed publication, not a general-release catalog entry and not a statewide Florida result. It contains dated retained report editions for seven counties only.</p>
+            <p>Published <time dateTime="2026-12-03T20:10:10-06:00">December 3, 2026, 8:10:10 p.m. Central</time>. The retained county source editions are dated November 3–13, 2026; source time-zone and date details remain as stated by each publisher.</p>
+            <p>Scope limits: pooled candidate/choice selections from county-reported contest portions only. This is not a live feed, race call, statewide completion, or latest certified result.</p>
+            <p><a className={styles.secondaryButton} href="/elections/2026-midterms/florida">Open the Florida snapshot</a></p>
+          </article>
         </section>
         {publicMidtermReleases.length > 0 && (
           <section className={styles.section} aria-labelledby="history">
