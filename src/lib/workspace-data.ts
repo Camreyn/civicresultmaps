@@ -4,7 +4,7 @@ import {
   listSources, listStates, listVoteMethodRows, readPublicSnapshot,
 } from "./api";
 import type { SupportedPresidentialYear } from "./api-version";
-import { listAllEquipmentRows, listAllHistoricalRows, listAllReviewRows, listAllTurnoutRows } from "./complete-rows";
+import { createPageRevisionProbe, listAllEquipmentRows, listAllHistoricalRows, listAllReviewRows, listAllTurnoutRows } from "./complete-rows";
 import { loadElectionOverview } from "./election-data";
 import { PublicPageError } from "./public-data-pagination";
 import { matchesWorkspaceCounts } from "./result-coverage";
@@ -32,6 +32,7 @@ export function loadWorkspaceData(state: string, year: SupportedPresidentialYear
   const needsReviewRows = plan.review || tab === "history";
   const identity = { includeReportingUnitIdentity: tab === "history" };
   return readPublicSnapshot(async revision => {
+    const probe = createPageRevisionProbe();
     const [
       overview, completenessReport, importRuns, indicators, reviewRows, turnoutRows, history,
       voteMethodRows, equipmentRows, securityIncidents, adminSourceStatuses, electronicIntegrityArtifacts,
@@ -41,11 +42,11 @@ export function loadWorkspaceData(state: string, year: SupportedPresidentialYear
       listCompletenessReport({ year: context.year }),
       plan.imports ? listImportRuns() : [],
       plan.review ? listIndicators(scope) : [],
-      needsReviewRows ? listAllReviewRows({ ...scope, ...identity, includeMetrics: true }) : [],
-      plan.history ? listAllTurnoutRows({ ...scope, ...identity }) : [],
-      plan.history ? listAllHistoricalRows({ state }) : [],
+      needsReviewRows ? listAllReviewRows({ ...scope, ...identity, includeMetrics: true }, probe) : [],
+      plan.history ? listAllTurnoutRows({ ...scope, ...identity }, probe) : [],
+      plan.history ? listAllHistoricalRows({ state }, probe) : [],
       plan.methods ? listVoteMethodRows({ ...scope, complete: true }) : [],
-      plan.equipment ? listAllEquipmentRows(scope) : [],
+      plan.equipment ? listAllEquipmentRows(scope, probe) : [],
       plan.security ? listSecurityIncidents({ ...scope, complete: true }) : [],
       listAdminSourceStatuses(context),
       listElectronicIntegrityArtifacts(context),

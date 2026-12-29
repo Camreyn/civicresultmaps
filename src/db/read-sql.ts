@@ -94,6 +94,12 @@ export function hasReadableDatabase() {
   return Boolean(configuredReadDatabaseUrl());
 }
 
+// Never share public projections with a local clone, strict check or scoped rehearsal.
+export function canReusePublicReads() {
+  return process.env.NODE_ENV === "production" && !rehearsalReadScope.getStore()
+    && process.env.CRM_DATABASE_STRICT !== "true" && getReadDatabaseDriver() === "neon-http";
+}
+
 export function rethrowReadErrorIfStrict(error: unknown): void {
   if (rehearsalReadScope.getStore()) throw error;
   if (process.env.CRM_DATABASE_STRICT === "true") throw error;
