@@ -6,11 +6,27 @@ import { fileURLToPath } from "node:url";
 
 const root = new URL("../../", import.meta.url);
 const src = new URL("src/", root);
+const fixtureCache = "data:text/javascript," + encodeURIComponent(`
+  export const entries = new Map();
+  export const waitUntil = () => {};
+  export let offline = false;
+  export function setOffline(value) { offline = value; }
+  export const getCache = () => ({
+    async get(key) {
+      if (offline) throw new Error("unavailable");
+      return structuredClone(entries.get(key)?.value);
+    },
+    async set(key, value, options) {
+      if (offline) throw new Error("unavailable");
+      entries.set(key, structuredClone({ value, options }));
+    },
+  });
+`);
 const fixtureDriver = "data:text/javascript," + encodeURIComponent(`
-  let sql;
-  export function useSql(value) { sql = value; }
+  let sql, reusable;
+  export function useSql(value, reuse = true) { sql = value; reusable = reuse; }
   export const hasReadableDatabase = () => Boolean(sql);
-  export const canReusePublicReads = () => Boolean(sql);
+  export const canReusePublicReads = () => Boolean(sql) && reusable;
   export const getReadSql = () => sql;
   export function rethrowReadErrorIfStrict() {}
 `);
@@ -19,6 +35,11 @@ const fixtureDriver = "data:text/javascript," + encodeURIComponent(`
 // source aliases, extensionless imports, and JSON imports as the app bundler.
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
+    if (specifier === "@vercel/functions") return nextResolve(fixtureCache, context);
+    // Each simulated worker gets fresh process-local storage, but shares the regional fixture.
+    if (specifier === "./county-profile-cache" && context.parentURL?.includes("county-profile.ts?worker=")) {
+      return nextResolve(new URL("lib/county-profile-cache.ts" + new URL(context.parentURL).search, src).href, context);
+    }
     if (specifier === "@/db/read-sql") return nextResolve(fixtureDriver, context);
     if (specifier === "next/cache") {
       // No Next server cache exists in this process; run the underlying read.
@@ -413,6 +434,92 @@ test("coverage verifies only one matching presidential import, never an unrelate
   }
 });
 
+test("2024 maps reuse only complete scoped rows, with fresh counts and revision fences", async (t) => {
+  const { loadWorkspaceData } = await import("../../src/lib/workspace-data.ts");
+  const { useSql } = await import(fixtureDriver);
+  t.after(() => useSql(undefined));
+  let revision = 850, expected = 1, failAt, fault, extra;
+  let checks, review, equipment;
+  const driver = async (strings, ...params) => {
+    const query = strings.join("");
+    if (query.includes("public_data_revisions")) {
+      return [{ revision: String(revision + Number(++checks === failAt)) }];
+    }
+    const states = [{ code: "HI" }, { code: "AK" }];
+    if (query.includes("with result_counts as")) {
+      return states.map(row => ({ ...row, reviewRowCount: expected, equipmentRowCount: 1 }));
+    }
+    if (query.includes("from states")) return states;
+    const state = params.includes("AK") ? "AK" : "HI";
+    const county = { state, jurisdictionTag: state === "AK" ? "county:02020" : "county:15005" };
+    if (query.includes("from review_rows")) {
+      review++;
+      if (fault) throw new Error("review unavailable");
+      return [{ ...county, id: "review", metrics: { marker: revision, extra }, demVotes: null }];
+    }
+    if (query.includes("from equipment_rows")) {
+      equipment++;
+      return [{ ...county, id: "equipment", metrics: { marker: revision } }];
+    }
+    return [];
+  };
+  useSql(driver);
+  function load(state = "HI", tab = "map", year = 2024) {
+    checks = review = equipment = 0;
+    return loadWorkspaceData(state, year, tab);
+  }
+  const first = await load();
+  const missChecks = checks;
+  assert.deepEqual([review, equipment], [1, 1]);
+  first.reviewRows[0].metrics.marker = 0;
+  first.equipmentRows.length = 0;
+  const warm = await load();
+  // React does not coalesce the other readers' initial checks outside a render.
+  const warmChecks = checks;
+  assert.ok(warmChecks >= 2 && warmChecks < missChecks);
+  assert.deepEqual([review, equipment], [0, 0]);
+  assert.equal(warm.reviewRows[0].metrics.marker, revision);
+  assert.equal(warm.reviewRows[0].demVotes, null);
+  assert.equal(warm.equipmentRows[0].metrics.marker, revision);
+  expected = 2;
+  await assert.rejects(load(), /incomplete_workspace_rows/);
+  expected = 1;
+  failAt = warmChecks;
+  await assert.rejects(load(), /data_revision_changed/);
+  failAt = undefined;
+  assert.equal((await load("AK")).reviewRows[0].state, "AK");
+  assert.deepEqual([review, equipment], [1, 1]);
+  await load("HI", "exports");
+  assert.deepEqual([review, equipment], [1, 1]);
+  await load("HI", "map", 2020);
+  assert.deepEqual([review, equipment], [1, 0]);
+  revision++;
+  failAt = missChecks;
+  await assert.rejects(load(), /data_revision_changed/);
+  failAt = undefined;
+  expected = 2;
+  await assert.rejects(load(), /incomplete_workspace_rows/);
+  assert.deepEqual([review, equipment], [1, 1]);
+  expected = 1;
+  fault = true;
+  await assert.rejects(load(), /database_read_unavailable/);
+  fault = false;
+  assert.equal((await load()).reviewRows[0].metrics.marker, revision);
+  assert.deepEqual([review, equipment], [1, 1]);
+  await load();
+  assert.deepEqual([checks, review, equipment], [warmChecks, 0, 0]);
+  useSql(driver, false);
+  await load();
+  assert.deepEqual([review, equipment], [1, 1]);
+  useSql(driver);
+  revision++;
+  extra = "a".repeat(8 * 1024 * 1024);
+  for (let i = 0; i < 2; i++) {
+    assert.equal((await load()).reviewRows[0].metrics.extra.length, extra.length);
+    assert.deepEqual([review, equipment], [1, 1]);
+  }
+});
+
 test("History retains matching reporting-unit identities beyond 20,000 review and turnout rows", async () => {
   const { loadWorkspaceData } = await import("../../src/lib/workspace-data.ts");
   const { useSql } = await import(fixtureDriver);
@@ -659,6 +766,71 @@ test("county cache separates scopes and FIPS, rechecks hits and publishes only v
   } finally {
     useSql(undefined);
   }
+});
+
+test("fresh county workers share only verified, intact profiles for the same deployment and revision", async (t) => {
+  const { entries, setOffline } = await import(fixtureCache);
+  const { useSql } = await import(fixtureDriver);
+  const env = process.env;
+  process.env = { ...env, VERCEL: "1", VERCEL_DEPLOYMENT_ID: "deployment-a" };
+  t.after(() => { process.env = env; useSql(undefined); entries.clear(); setOffline(false); });
+  let worker = 0, revision = 713, checks, reads, changeAt;
+  useSql(async strings => {
+    if (strings.join("").includes("public_data_revisions")) {
+      return [{ revision: String(revision + Number(++checks === changeAt)) }];
+    }
+    reads++;
+    return [];
+  });
+  async function render(range = "all", fips = "15005") {
+    checks = reads = 0;
+    const { loadCountyProfile } = await import("../../src/lib/county-profile.ts?worker=" + ++worker);
+    return loadCountyProfile(fips, range);
+  }
+  const first = await render();
+  assert.ok(reads > 0);
+  const missChecks = checks;
+  assert.equal(entries.size, 1);
+  const [[key, stored]] = entries;
+  assert.ok(stored.options.ttl > 0 && stored.options.ttl <= 900);
+  const warm = await render();
+  assert.deepEqual(JSON.parse(JSON.stringify(warm)), JSON.parse(JSON.stringify(first)));
+  assert.deepEqual([checks, reads], [2, 0]);
+  warm.history.length = 0;
+  assert.equal((await render()).history.length, 4);
+  changeAt = 2;
+  await assert.rejects(render(), /data_revision_changed/);
+  assert.equal(reads, 0);
+  changeAt = undefined;
+  assert.equal((await render("standard")).history.length, 3);
+  assert.ok(reads > 0);
+  assert.equal((await render("all", "09110")).fips, "09110");
+  assert.ok(reads > 0);
+  process.env.VERCEL_DEPLOYMENT_ID = "deployment-b";
+  await render();
+  assert.ok(reads > 0);
+  process.env.VERCEL_DEPLOYMENT_ID = "deployment-a";
+  for (const change of [{ json: "{}" }, { expires: 0 }, { json: "x".repeat(65537) }]) {
+    entries.set(key, { value: { ...stored.value, ...change } });
+    assert.equal((await render()).history.length, 4);
+    assert.ok(reads > 0);
+  }
+  revision++;
+  entries.clear();
+  changeAt = missChecks;
+  await assert.rejects(render(), /data_revision_changed/);
+  assert.equal(entries.size, 0);
+  changeAt = undefined;
+  assert.equal((await render()).dataRevision, "public:714");
+  assert.ok(reads > 0);
+  setOffline(true);
+  assert.equal((await render()).history.length, 4);
+  assert.ok(reads > 0);
+  setOffline(false);
+  delete process.env.VERCEL_DEPLOYMENT_ID;
+  entries.clear();
+  await render();
+  assert.equal(entries.size, 0);
 });
 
 test("workspace review, turnout, historical and equipment loaders consume all SQL pages in order", async () => {

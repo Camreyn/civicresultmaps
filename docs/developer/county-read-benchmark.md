@@ -1,9 +1,60 @@
 # County read pilot: measured local HTTP round trips
 
-Compared with `8c9bd1d56c06694ff3aed93d529c08b0ff6363b3` (#417).
+Original pilot (#418) compared with `8c9bd1d56c06694ff3aed93d529c08b0ff6363b3` (#417).
 No production traffic, credentials, database or billing changes. Not a cost forecast.
 
-## Results
+## Follow-up: regional profiles and homepage reuse
+
+Base: `bb629c743d8ff24bb428b9440f927c8fd153f48f` (#418). Use the reproduction
+steps below with that base and the candidate, not the older #417 comparison.
+The normal 39 GETs yielded identical normalized text, links and API bodies
+(`1fc8e55454d04b6fb2988e651c130b05894135cf7b0d8aacc31a6410e0668564`).
+The WI map went from 13 to 5 warm DB POSTs and 1,013 to 5 returned rows;
+both cold runs used 18 POSTs. The same-process 39-request total fell from
+434 to 418 POSTs (6,329 to 4,313 returned rows); county hits were already
+cached on that path. WI warm times were 265/186 → 107/116 ms on loopback.
+
+Two additional **candidate-only controls** run against the local build:
+
+```powershell
+node --experimental-strip-types scripts/benchmark-county-reads.mjs --regional
+node --experimental-strip-types scripts/benchmark-county-reads.mjs --default-home --sql
+```
+
+- `--regional` starts three fresh processes with identical fixture revisions:
+  prime, empty regional cache, then the primed regional cache. Next's build
+  directory is retained. The installed SDK talks to a fetch stub, not Vercel.
+  Normalized page text and links must match in all three processes. Only
+  loopback DB POSTs are counted below, not cache GETs or background SETs.
+- `--default-home` adds a synthetic WA fixture (5,007 review rows, no election
+  totals; row count only approximates local staging). It requests `/`, loads
+  HI and AK to evict WA from the two-entry map cache, then compares `/`
+  with a warm Next cache before and after a map hit. The eviction traffic is
+  excluded. Cold: 31 DB POSTs. The three WA responses agree.
+
+| Control | DB POSTs, miss → hit | Returned rows, miss → hit | Local ms, miss → hit |
+| --- | ---: | ---: | ---: |
+| /county/55063 | 25 → 5 | 1,019 → 2 | 716 → 109 |
+| /county/15005 | 19 → 2 | 11 → 2 | 483 → 381 |
+| /county/02020 | 19 → 2 | 11 → 2 | 93 → 50 |
+| /county/09110 | 19 → 2 | 11 → 2 | 101 → 47 |
+| / (synthetic WA) | 24 → 4 | 5,028 → 3 | 615 → 205 |
+
+Regional sharing requires Vercel and a deployment ID. Only a verified county
+profile (≤64 KiB) is eligible, keyed by deployment, revision, FIPS and range.
+Refilling local memory never extends the original 15-minute deadline. A
+regional outage, corrupt entry or absent deployment ID falls back to the
+original read path. Live local-map publication gates stay outside the cache.
+
+For 2024 maps only, each process can retain two verified review/equipment
+snapshots (≤10,000 rows and ≤8 MiB each, 15 minutes). No statewide rows enter
+the regional cache. Hits still validate completeness and the public revision.
+Oversize states, other tabs, exports and historical views retain full paging.
+Neither cache applies to seed, local DB clones, rehearsal or strict reads.
+Measure actual regional hit rates, cache usage, memory, latency and Neon POSTs
+per route after approval. The fixture does not model concurrency or billing.
+
+## Original #418 results
 
 Each cell is **baseline → candidate**. Calls count actual POSTs made by the
 Neon HTTP driver to a loopback simulator running PostgreSQL (PGlite), not
@@ -88,7 +139,7 @@ does not represent complete statewide coverage or the production hit rate.
   public no-store headers. Standard starts in 2016; all starts in 2012.
 - Only a successful final revision check permits cache insertion. A hit still
   reads the revision twice. Cache keys include revision, FIPS and scope.
-  No sharing across builds or workers. Expiry is 15 minutes; at most 128
+  In #418 there was no sharing across builds or workers. Expiry is 15 minutes; at most 128
   projections of at most 64 KiB serialized each per module instance.
   An unverified vote-method row count bypasses storage. Local clones, strict
   reads, seed fallback and rehearsals do not use the profile cache.

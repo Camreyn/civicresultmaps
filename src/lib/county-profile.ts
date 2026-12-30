@@ -5,19 +5,13 @@ import {
   listResults,
   listSources,
   listVoteMethodRows,
-  publicDataRevalidateSeconds,
   readPublicSnapshot,
 } from "./api";
 import { createPageRevisionProbe, listAllEquipmentRows, listAllHistoricalRows, listAllTurnoutRows } from "./complete-rows";
 import { findCanonicalCountyByFips } from "./county-search";
+import { cachedProfile, cacheVerifiedProfile, profileCacheKey } from "./county-profile-cache";
 import type { CanonicalJurisdiction } from "./jurisdiction-tags";
 import { buildCountyProfile, countyProfileYears, type CountyHistoryRange, type CountyProfile } from "./county-profile-core";
-
-// Module-local: static CSVs, geography and aliases belong to this build. Never
-// persist statewide input rows or share this projection across deployments.
-const profiles = new Map<string, { expires: number; profile: CountyProfile }>();
-const maxProfiles = 128;
-const maxProfileBytes = 64 * 1024;
 
 export async function loadCountyProfile(fips: string, range: CountyHistoryRange = "standard"): Promise<(CountyProfile & { dataRevision: string }) | null> {
   const county = findCanonicalCountyByFips(fips);
@@ -28,11 +22,9 @@ export async function loadCountyProfile(fips: string, range: CountyHistoryRange 
   const start = Date.now();
   const result = await readPublicSnapshot(async dataRevision => {
     const key = dataRevision.startsWith("public:") && canReusePublicReads()
-      ? [dataRevision, county.fips, range].join(":") : null;
-    const hit = key && profiles.get(key);
-    if (hit && hit.expires > start) {
-      return { profile: structuredClone(hit.profile), dataRevision, publish: null };
-    }
+      ? profileCacheKey(dataRevision, county.fips, range) : null;
+    const hit = key && await cachedProfile(key);
+    if (hit) return { profile: hit, dataRevision, publish: null };
     const { profile, voteMethodCount } = await readCountyProfile(county, range);
     // The CSV reader returns [] on file failure. Don't retain a missing or
     // partial file for a state that should have vote-method evidence.
@@ -42,11 +34,7 @@ export async function loadCountyProfile(fips: string, range: CountyHistoryRange 
 
   // Publish only after the final uncached revision check, including on misses.
   const { profile, dataRevision, publish } = result;
-  if (publish && Buffer.byteLength(JSON.stringify(profile)) <= maxProfileBytes) {
-    profiles.delete(publish);
-    if (profiles.size >= maxProfiles) profiles.delete(profiles.keys().next().value!);
-    profiles.set(publish, { profile: structuredClone(profile), expires: start + publicDataRevalidateSeconds * 1000 });
-  }
+  if (publish) cacheVerifiedProfile(publish, profile, start);
   return { ...profile, dataRevision };
 }
 
