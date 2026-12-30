@@ -1,12 +1,40 @@
 // Local only. See docs/developer/county-read-benchmark.md. No credentials,
 // external DB or environment-file loader needed. Run against a fresh build.
 import assert from "node:assert/strict";
+import { fork } from "node:child_process";
 import { createHash, randomInt } from "node:crypto";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import * as schema from "../src/db/schema.ts";
+
+// Fresh processes share only Next's build directory and a simulated regional
+// cache, never the module-local profile map. All use identical fixture revisions.
+const regional = process.argv.includes("--regional");
+const defaultHome = process.argv.includes("--default-home");
+if (regional && !process.send) {
+  const revisionBase = randomInt(1_000_000, 1_000_000_000);
+  let entries = [], digest;
+  for (const phase of ["prime", "isolated", "shared"]) {
+    const child = fork(new URL(import.meta.url), ["--regional"]);
+    const exit = once(child, "exit");
+    child.send({ phase, revisionBase, entries: phase === "shared" ? entries : [] });
+    const [result] = await Promise.race([once(child, "message"), exit]);
+    assert.ok(result?.digest, "fixture process did not return results");
+    assert.equal((await exit)[0], 0);
+    digest ??= result.digest;
+    assert.equal(result.digest, digest, phase);
+    if (phase === "prime") entries = result.entries;
+    if (phase === "shared") assert.equal(result.hits, entries.length);
+  }
+  assert.ok(entries.length > 0, "regional fixture was never populated");
+  console.log("Regional fixture parity:", digest, "profiles:", entries.length);
+  process.exit(0);
+}
+const fixture = regional ? (await once(process, "message"))[0] : null;
+const cache = new Map(fixture?.entries);
+let hits = 0;
 
 const { generateDrizzleJson, generateMigration } = createRequire(import.meta.url)("drizzle-kit/api");
 
@@ -15,7 +43,7 @@ const { PGlite } = requireBench("@electric-sql/pglite");
 const db = new PGlite();
 const fetchLocal = globalThis.fetch;
 const loopback = "127.0.0.1";
-const revisionBase = randomInt(1_000_000, 1_000_000_000);
+const revisionBase = fixture?.revisionBase ?? randomInt(1_000_000, 1_000_000_000);
 let queries = [];
 let sqlErrors = 0;
 
@@ -58,6 +86,16 @@ try {
   const ddl = await generateMigration(generateDrizzleJson({}), generateDrizzleJson(schema));
   await db.exec(ddl.join("\n"));
   await db.exec(await readFile(new URL("../tests/fixtures/county-reads.sql", import.meta.url), "utf8"));
+  if (defaultHome) {
+    // Approximate staging's WA review-row count, not its contents, byte sizes or results.
+    await db.exec(`
+      insert into states(code,name,authority) values ('WA','Washington','Synthetic fixture');
+      insert into capability_flags(state_code,election_year,map,review_graphs) values ('WA',2024,true,true);
+      insert into review_rows(id,state_code,election_year,jurisdiction_code,jurisdiction_name,local_unit,level)
+        select md5('wa-test-'||i)::uuid,'WA',2024,'test-'||i,'Synthetic unit '||i,'unit '||i,'local'
+        from generate_series(1,5007) i;
+    `);
+  }
   const dbOrigin = await listen(gateway);
   // Serve only a dummy Neon endpoint. No credential or URL from the shell
   // is forwarded; abort any unexpected external fetch.
@@ -65,12 +103,27 @@ try {
     NODE_ENV: "production", NEXT_TELEMETRY_DISABLED: "1", CRM_DATABASE_DRIVER: "neon-http",
     DATABASE_URL: "postgresql://fixture:fixture@db.bench.invalid/fixture", POSTGRES_URL: "",
     CRM_DATABASE_STRICT: "", VERCEL_OIDC_TOKEN: "",
+    VERCEL: regional ? "1" : "", VERCEL_DEPLOYMENT_ID: regional ? "dpl_fixture" : "",
+    RUNTIME_CACHE_ENDPOINT: "https://cache.bench.invalid/", RUNTIME_CACHE_HEADERS: "{}",
+    RUNTIME_CACHE_DISABLE_BUILD_CACHE: "false",
     EDGE_CONFIG: "", CLERK_SECRET_KEY: "", CONNECTIONS_DATABASE_URL: "",
     NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "", VERCEL_ENV: "", CRM_PRECINCT_REHEARSAL: "",
   });
   delete process.env.FLAGS;
   globalThis.fetch = (input, init) => {
     const url = new URL(input.url ?? input);
+    if (regional && url.hostname === "cache.bench.invalid") {
+      if (init.method === "POST") {
+        cache.set(url.pathname, init.body);
+        return Promise.resolve(new Response(null));
+      }
+      assert.equal(init.method, "GET");
+      const value = cache.get(url.pathname);
+      if (value) hits++;
+      return Promise.resolve(new Response(value, {
+        status: value ? 200 : 404, headers: { "x-vercel-cache-state": "fresh" },
+      }));
+    }
     if (url.hostname === "api.bench.invalid" && url.pathname === "/sql") {
       return fetchLocal(dbOrigin + "/sql", { method: "POST", body: init.body });
     }
@@ -88,13 +141,24 @@ try {
   const paths = Object.keys(counties).flatMap(fips =>
     ["/county/" + fips, "/api/counties/" + fips, "/api/counties/" + fips + "?history=all"]);
   paths.push("/?state=WI&year=2024&tab=map");
+  if (defaultHome) paths.splice(0, paths.length, "/");
   const parity = createHash("sha256");
   for (const [i, path] of paths.entries()) {
+    if (regional && !path.startsWith("/county/")) continue;
     if (process.argv.includes("--home") && !path.startsWith("/?")) continue;
     const fips = path.match(/\/(\d{5})/)?.[1];
     let cold;
     await db.query("update public_data_revisions set revision = $1", [revisionBase + i]);
-    for (const phase of ["cold", "warm", "warm"]) {
+    const phases = defaultHome ? ["cold", "evicted", "warm"] : ["cold", "warm", "warm"];
+    for (const phase of regional ? [fixture.phase] : phases) {
+      if (phase === "evicted") {
+        // Leave Next's normal caches warm, evict only the two-entry map cache.
+        for (const state of ["HI", "AK"]) {
+          const other = await fetchLocal(origin + "/?state=" + state + "&year=2024&tab=map");
+          assert.equal(other.status, 200);
+          await other.text();
+        }
+      }
       queries = [];
       const start = performance.now();
       const response = await fetchLocal(origin + path);
@@ -141,21 +205,24 @@ try {
         if (fips) assert.ok(text.includes(revision), path);
         normalized = JSON.stringify({ text, links }).replaceAll(revision, "REVISION")
           .replaceAll(encodeURIComponent(revision), "REVISION");
-        assert.ok(normalized.includes(fips ? counties[fips][1] : "Wisconsin"), path);
+        assert.ok(normalized.includes(fips ? counties[fips][1] : defaultHome ? "Washington" : "Wisconsin"), path);
         if (fips === "55063") assert.ok(normalized.includes("72,261"));
         if (!fips) {
           assert.ok(!text.includes("Reload before reviewing"));
-          assert.ok(body.includes("La Crosse") && body.includes("72261"));
+          if (defaultHome) assert.ok(body.includes("Synthetic unit 5007"));
+          else assert.ok(body.includes("La Crosse") && body.includes("72261"));
         }
       }
       const digest = createHash("sha256").update(normalized).digest("hex");
-      parity.update(JSON.stringify([path, phase, digest]));
+      parity.update(JSON.stringify([path, regional ? "regional" : phase, digest]));
       console.log(JSON.stringify({ ...stats, digest }));
       cold ??= digest;
       assert.equal(digest, cold, path);
     }
   }
-  console.log("Normalized response set SHA-256:", parity.digest("hex"));
+  const digest = parity.digest("hex");
+  console.log("Normalized response set SHA-256:", digest);
+  if (regional) process.send({ digest, entries: [...cache], hits });
 } catch (error) {
   console.error(error);
   process.exitCode = 1;
