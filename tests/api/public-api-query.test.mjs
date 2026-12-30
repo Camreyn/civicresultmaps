@@ -10,6 +10,7 @@ const fixtureDriver = "data:text/javascript," + encodeURIComponent(`
   let sql;
   export function useSql(value) { sql = value; }
   export const hasReadableDatabase = () => Boolean(sql);
+  export const canReusePublicReads = () => Boolean(sql);
   export const getReadSql = () => sql;
   export function rethrowReadErrorIfStrict() {}
 `);
@@ -490,6 +491,171 @@ test("county profile API rejects a change between otherwise stable family reads"
     const response = await GET(new Request("http://localhost/api/counties/55025"), { params: Promise.resolve({ fips: "55025" }) });
     assert.equal(response.status, 409);
     assert.equal((await response.json()).error, "data_revision_changed");
+  } finally {
+    useSql(undefined);
+  }
+});
+
+test("public projection reuse excludes development, local clones and strict reads", async () => {
+  // Direct path deliberately bypasses the fixture's @/db/read-sql alias.
+  const { canReusePublicReads } = await import("../../src/db/read-sql.ts");
+  const original = process.env.NODE_ENV;
+  try {
+    process.env.NODE_ENV = "development";
+    assert.equal(canReusePublicReads(), false);
+    process.env.NODE_ENV = "production";
+    assert.equal(canReusePublicReads(), true);
+    process.env.CRM_DATABASE_DRIVER = "postgres";
+    assert.equal(canReusePublicReads(), false);
+    process.env.CRM_DATABASE_DRIVER = "neon-http";
+    process.env.CRM_DATABASE_STRICT = "true";
+    assert.equal(canReusePublicReads(), false);
+  } finally {
+    if (original === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = original;
+    delete process.env.CRM_DATABASE_DRIVER;
+    delete process.env.CRM_DATABASE_STRICT;
+  }
+});
+
+test("page probes share queued checks but never join SQL already in progress or another snapshot", async () => {
+  const { createPageRevisionProbe } = await import("../../src/lib/complete-rows.ts");
+  const { useSql } = await import(fixtureDriver);
+  const gate = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  let reads = 0;
+  useSql(async () => {
+    const revision = String(++reads);
+    if (reads === 1) {
+      started.resolve();
+      await gate.promise;
+    }
+    return [{ revision }];
+  });
+  try {
+    const probe = createPageRevisionProbe();
+    const first = probe();
+    assert.equal(probe(), first);
+    await started.promise;
+    const after = probe();
+    assert.notEqual(after, first);
+    const other = createPageRevisionProbe()();
+    gate.resolve();
+    assert.deepEqual(await Promise.all([first, after, other]), ["public:1", "public:2", "public:3"]);
+    assert.equal(await probe(), "public:4");
+  } finally {
+    gate.resolve();
+    useSql(undefined);
+  }
+});
+
+test("a late page cannot borrow a sibling's already-started after check", async () => {
+  const { createPageRevisionProbe, listAllReviewRows, listAllEquipmentRows } = await import("../../src/lib/complete-rows.ts");
+  const { useSql } = await import(fixtureDriver);
+  const releaseReview = Promise.withResolvers();
+  const releaseCheck = Promise.withResolvers();
+  const checking = Promise.withResolvers();
+  let revision = "21";
+  let checks = 0;
+  useSql(async strings => {
+    const sql = strings.join("");
+    if (sql.includes("public_data_revisions")) {
+      const observed = revision;
+      if (++checks === 2) {
+        checking.resolve();
+        await releaseCheck.promise;
+      }
+      return [{ revision: observed }];
+    }
+    if (sql.includes("from review_rows")) await releaseReview.promise;
+    return [];
+  });
+  try {
+    const scope = { state: "WI", year: 2024 };
+    const probe = createPageRevisionProbe();
+    const rejected = assert.rejects(listAllReviewRows(scope, probe), /data_revision_changed/);
+    const equipment = listAllEquipmentRows(scope, probe);
+    await checking.promise;
+    revision = "22";
+    releaseReview.resolve();
+    await new Promise(resolve => setImmediate(resolve));
+    releaseCheck.resolve();
+    assert.deepEqual(await equipment, []);
+    await rejected;
+    assert.equal(checks, 3);
+  } finally {
+    releaseReview.resolve();
+    releaseCheck.resolve();
+    useSql(undefined);
+  }
+});
+
+test("county cache separates scopes and FIPS, rechecks hits and publishes only verified projections", async () => {
+  const { GET } = await import("../../src/app/api/counties/[fips]/route.ts");
+  const { useSql } = await import(fixtureDriver);
+  let revision = 610;
+  let revisions, reads, failAt, fault;
+  useSql(async (strings, ...params) => {
+    const sql = strings.join("");
+    if (sql.includes("public_data_revisions")) {
+      revisions++;
+      if (fault === "offline") return [];
+      return [{ revision: String(revision + Number(revisions === failAt)) }];
+    }
+    reads++;
+    if (sql.includes("from equipment_rows")) {
+      if (fault === "error") throw new Error("fixture unavailable");
+      if (fault === "short" || fault === "duplicate") {
+        const offset = params.at(-1);
+        const count = offset === 0 ? 1001 : Number(fault === "duplicate");
+        return Array.from({ length: count }, (_, i) => ({ id: String(i), state: "HI", metrics: {} }));
+      }
+    }
+    return [];
+  });
+  async function request(status, fips = "15005", history = "standard") {
+    revisions = reads = 0;
+    const response = await GET(new Request("http://localhost/api/counties/" + fips + "?history=" + history),
+      { params: Promise.resolve({ fips }) });
+    assert.equal(response.status, status);
+    assert.equal(response.headers.get("cache-control"), "no-store");
+    return response.json();
+  }
+  try {
+    const first = await request(200);
+    assert.ok(reads > 0);
+    const missRevisions = revisions;
+    assert.deepEqual((await request(200)).data, first.data);
+    assert.equal(reads, 0);
+    assert.equal(revisions, 2);
+    assert.equal((await request(200, "15005", "all")).data.history[0].year, 2012);
+    assert.ok(reads > 0);
+    assert.equal((await request(200, "09110")).data.fips, "09110");
+    assert.ok(reads > 0);
+    failAt = 2;
+    assert.equal((await request(409)).error, "data_revision_changed");
+    assert.equal(reads, 0);
+    fault = "offline";
+    await request(503);
+    fault = undefined;
+    revision++;
+    failAt = missRevisions;
+    await request(409);
+    failAt = undefined;
+    assert.equal((await request(200)).data.dataRevision, "public:611");
+    assert.ok(reads > 0, "a torn result must not be cached");
+    for (const problem of ["error", "short", "duplicate"]) {
+      revision++;
+      fault = problem;
+      const { error } = await request(503);
+      assert.equal(error, { error: "database_read_unavailable", short: "incomplete_public_rows",
+        duplicate: "missing_or_duplicate_row" }[problem]);
+      fault = undefined;
+      await request(200);
+      assert.ok(reads > 0);
+      await request(200);
+      assert.equal(reads, 0);
+    }
   } finally {
     useSql(undefined);
   }
